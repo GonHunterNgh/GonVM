@@ -289,6 +289,8 @@ public final class MachineCreatorModel {
     private let service: any VirtualMachineService
     private let jobs: any JobService
     private let hostLocaleSource: (any HostLocaleSource)?
+    // Asked as the password changes, so a macOS machine's form shows this Mac's password policy (ADR-0080).
+    private let macAccountPolicy: (any MacAccountPolicy)?
     private let host: HostCapacity
     // The view gives them again as the library changes while the form is open.
     public var taken: MachineNameIndex { didSet { refreshProblems() } }
@@ -308,7 +310,8 @@ public final class MachineCreatorModel {
     public init(
         service: any VirtualMachineService, jobs: any JobService, templates: [MachineTemplate], host: HostCapacity,
         taken: MachineNameIndex, defaultUser: String, availableKeys: [String] = [], timing: Timing = Timing(),
-        hostLocaleSource: (any HostLocaleSource)? = nil, templateMachines: [TemplateMachine] = [],
+        hostLocaleSource: (any HostLocaleSource)? = nil, macAccountPolicy: (any MacAccountPolicy)? = nil,
+        templateMachines: [TemplateMachine] = [],
         templateSources: [VirtualMachineID: ImageSource] = [:],
         organizationImages: (any OrganizationImageService)? = nil, logins: Logins? = nil,
         discChoice: @escaping @Sendable (URL) throws -> URL = { $0 },
@@ -328,6 +331,7 @@ public final class MachineCreatorModel {
         self.host = host
         self.taken = taken
         self.defaultUser = defaultUser
+        self.macAccountPolicy = macAccountPolicy
         keyChoices = Self.unique(availableKeys.compactMap(PublicKey.init))
         self.timing = timing
         unlistedChoices = templates.filter { $0.source == .cloudImage && $0.becomesTemplate }.map {
@@ -1248,7 +1252,8 @@ public final class MachineCreatorModel {
             template: template, host: host, media: fileInfo?.windows, restoreImage: restoreImage,
             freeSpace: estimate?.available, taken: taken,
             imageSize: imageInput == .file ? imageInfo?.virtualSize : nil,
-            keyboardLayouts: installedLayouts.isEmpty ? nil : installedLayouts)
+            keyboardLayouts: installedLayouts.isEmpty ? nil : installedLayouts,
+            accountRefusal: accountRefusal(of: request, template: template))
         if template.source == .diskImage, imageInput == .url {
             if !imageURL.trimmingCharacters(in: .whitespaces).isEmpty, enteredURL == nil {
                 found.append(MachineRequestProblem(.image, .imageNotHTTPS))
@@ -1302,6 +1307,11 @@ public final class MachineCreatorModel {
             found.append(MachineRequestProblem(.installationFile, .installationFileRequired))
         }
         problems = found
+    }
+
+    private func accountRefusal(of request: MachineRequest, template: MachineTemplate) -> MacAccountRefusal? {
+        guard template.system == .macOS, let password = request.password, !password.isEmpty else { return nil }
+        return macAccountPolicy?.refusal(user: request.user ?? defaultUser, password: password)
     }
 
     // The file chosen in the open panel, which osmatesd checks through its descriptor. A file chosen while another is

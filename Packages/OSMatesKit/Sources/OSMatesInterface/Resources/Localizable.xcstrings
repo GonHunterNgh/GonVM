@@ -7267,6 +7267,9 @@
     "This Mac lacks the layout, so OSMates pastes text there." : {
 
     },
+    "This Mac refuses this account name: %@" : {
+
+    },
     "This Mac runs %@." : {
 
     },
@@ -7304,6 +7307,9 @@
 
     },
     "This Mac's Layouts (%@)" : {
+
+    },
+    "This Mac's password policy asks for more: %@" : {
 
     },
     "This Mac's Region" : {

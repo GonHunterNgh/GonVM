@@ -58,6 +58,10 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, CustomStringCo
         // covers at most this many bytes of UTF-8 (ADR-0215).
         case passwordHasControlCharacter
         case passwordTooLong(maximum: Int)
+        // What Virtualization's check of a macOS guest's account says, in this Mac's words: its password policy, which
+        // an administrator or a configuration profile can raise, decides (ADR-0080).
+        case passwordRefusedByMac(String)
+        case userRefusedByMac(String)
         case tooFewCPUs(minimum: Int)
         case tooManyCPUs(maximum: Int)
         case tooLittleMemory(minimum: UInt64)
@@ -209,6 +213,10 @@ public struct MachineRequestProblem: Codable, Hashable, Sendable, CustomStringCo
             "The password cannot have a control character, such as a tab or a line break."
         case .passwordTooLong(let maximum):
             "The password has at most \(maximum) bytes in UTF-8."
+        case .passwordRefusedByMac(let rule):
+            "This Mac's password policy refuses the password: \(rule)"
+        case .userRefusedByMac(let rule):
+            "This Mac refuses the account name: \(rule)"
         case .tooFewCPUs(let minimum):
             "The machine needs at least \(minimum) CPUs."
         case .tooManyCPUs(let maximum):
@@ -412,7 +420,7 @@ extension MachineRequest {
         template: MachineTemplate, host: HostCapacity, media: WindowsMediaReading? = nil,
         restoreImage: RestoreImage? = nil, freeSpace: UInt64? = nil,
         taken: MachineNameIndex = MachineNameIndex(), imageSize: UInt64? = nil,
-        keyboardLayouts: [HostKeyboardLayout]? = nil
+        keyboardLayouts: [HostKeyboardLayout]? = nil, accountRefusal: MacAccountRefusal? = nil
     ) -> [MachineRequestProblem] {
         var problems: [MachineRequestProblem] = []
         if let engine, !template.engines.contains(engine) {
@@ -448,6 +456,8 @@ extension MachineRequest {
             }
         }
         problems += passwordProblems(template: template, restoreImage: restoreImage, host: host.macOS)
+        problems += accountProblems(
+            accountRefusal, template: template, restoreImage: restoreImage, host: host.macOS, found: problems)
 
         // The rule every later clone, start and change checks (ADR-0079).
         let limits = ResourceLimits(of: template, restoreImage: restoreImage, host: host)
@@ -714,6 +724,23 @@ extension MachineRequest {
 }
 
 extension MachineRequest {
+    // Virtualization's refusal of the account a macOS machine from Apple makes on its first boot, unless the field has
+    // a problem of OSMates' own already (ADR-0080).
+    private func accountProblems(
+        _ refusal: MacAccountRefusal?, template: MachineTemplate, restoreImage: RestoreImage?, host: HostMacOS,
+        found: [MachineRequestProblem]
+    ) -> [MachineRequestProblem] {
+        guard let refusal, template.system == .macOS, template.source != .otherApp,
+            restoreImage?.providesAccount(on: host) ?? host.has(.macGuestProvisioning)
+        else { return [] }
+        let problem =
+            switch refusal.part {
+            case .password: MachineRequestProblem(.password, .passwordRefusedByMac(refusal.rule))
+            case .user: MachineRequestProblem(.user, .userRefusedByMac(refusal.rule))
+            }
+        return found.contains { $0.field == problem.field } ? [] : [problem]
+    }
+
     // The host name osmatesd makes for a request that gives none: from its name, unnumbered (ADR-0235 point 5).
     public func derivedHostName(template: MachineTemplate) -> String {
         HostName.base(

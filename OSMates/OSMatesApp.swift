@@ -95,7 +95,7 @@ struct OSMatesApp: App {
             activation: LibraryModel.AppActivation(
                 isActive: { NSApp.isActive }, bringForward: { WorkerActivation.show(worker: $0.worker) },
                 askForAttention: { _ = NSApp.requestUserAttention(.informationalRequest) }),
-            hostLocale: SystemHostLocale(),
+            hostLocale: SystemHostLocale(), macAccountPolicy: SystemMacAccountPolicy(),
             importSources: BookmarkedImportSources(), discChoice: HostDiscImages.chosen,
             organizationImages: service, registryLogins: Self.registryLogins)
         library.rowWords = LibraryWords.rowWords
