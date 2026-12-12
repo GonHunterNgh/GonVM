@@ -49,9 +49,12 @@ date: 2026-10-24
    never gets provisioning options. A creation from an older image has no set-up.
 2. **Password.** A macOS machine of macOS 27 or later needs a password. A creation with no IPSW handed counts as
    one, since the newest image for a macOS 27 host is 27 or later; a handed IPSW is checked once its copy gives its
-   version, before the install. A line break is refused on macOS and Windows. The other option, a password left
-   optional with Setup Assistant and a manual install without it, was
-   not chosen.
+   version, before the install. A line break is refused on macOS and Windows. The account is also checked with
+   Virtualization's own `validate()` of `VZMacGuestProvisioningOptions`, with the user as name and full name, before
+   anything downloads: `osmatesd` refuses the request, and the creator shows the refusal as the password or user
+   changes. Its rules are this Mac's password policy, which an administrator or a configuration profile can
+   raise past macOS's 4 characters, so OSMates asks rather than copying them; the request shows the policy's own words. The other option,
+   a password left optional with Setup Assistant and a manual install without it, was not chosen.
 3. **In the worker.** The worker runs the set-up, `MacOSSetUp`: it owns the keyboard, the screen, vsock and Vision,
    and readies Vision when the set-up boot starts. Each key waits until the menu bar shows the app it is for.
 4. **Terminal.** Once the menu bar shows Finder, the set-up presses shift+cmd+u, waits for Utilities, types
@@ -192,3 +195,6 @@ date: 2026-10-24
 - Amended by [ADR-0221](0221-current-and-previous-macos.md) (2026-12-03): the set-up boot needs macOS 27 on the Mac as
   well as in the guest; on an older Mac every macOS creation runs Setup Assistant and the agent is installed by hand,
   and a macOS 27 guest needs macOS 26.6 or later on the Mac.
+- Point 2 is rewritten in place on 2026-12-12: a Mac whose password policy asks for 8 characters with a
+  digit, a letter and no runs refused the account only at the set-up boot, after the download and install
+  (osmates/osmates#589), so the account is checked with Virtualization's `validate()` first.

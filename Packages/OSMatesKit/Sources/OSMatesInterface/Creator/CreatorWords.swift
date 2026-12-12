@@ -216,6 +216,10 @@ public enum CreatorWords {
             String(localized: "Use a password without tabs or line breaks.", bundle: .module)
         case .passwordTooLong(let maximum):
             String(localized: "Use a shorter password, of at most \(maximum) bytes.", bundle: .module)
+        case .passwordRefusedByMac(let rule):
+            String(localized: "This Mac's password policy asks for more: \(rule)", bundle: .module)
+        case .userRefusedByMac(let rule):
+            String(localized: "This Mac refuses this account name: \(rule)", bundle: .module)
         case .tooFewCPUs(let minimum):
             String(localized: "This system needs at least \(minimum) CPUs.", bundle: .module)
         case .tooManyCPUs(let maximum):

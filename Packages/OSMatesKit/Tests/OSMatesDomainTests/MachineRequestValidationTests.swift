@@ -234,6 +234,42 @@ struct MachineRequestValidationTests {
         #expect(problems(mac, template: .macOS) == [MachineRequestProblem(.password, .passwordTooShort(minimum: 4))])
     }
 
+    @Test func showsThisMacsRefusalOfAMacOSAccount() {
+        let rule = "Contain at least one number and one alphabetic character. Contain at least 8 characters."
+        func problems(
+            _ request: MachineRequest, template: MachineTemplate = .macOS, refusal: MacAccountRefusal.Part = .password,
+            on macOS: HostMacOS = .everyFeature
+        ) -> [MachineRequestProblem] {
+            var host = host
+            host.macOS = macOS
+            return request.problems(
+                template: template, host: host, accountRefusal: MacAccountRefusal(refusal, rule: rule))
+        }
+        #expect(problems(mac(password: "abcdefgh")) == [MachineRequestProblem(.password, .passwordRefusedByMac(rule))])
+        #expect(
+            problems(mac(password: "abcdefgh"), refusal: .user) == [
+                MachineRequestProblem(.user, .userRefusedByMac(rule))
+            ])
+        #expect(
+            problems(mac(password: "abc")) == [MachineRequestProblem(.password, .passwordTooShort(minimum: 4))],
+            "OSMates' own rule comes first")
+        func refused(_ found: [MachineRequestProblem]) -> Bool {
+            found.contains { $0.reason == .passwordRefusedByMac(rule) }
+        }
+        #expect(
+            !refused(problems(mac(password: "abcdefgh"), on: .floor)), "a Mac without guest provisioning makes none")
+        #expect(
+            !refused(problems(mac(password: "abcdefgh"), template: .macOSImport)),
+            "an imported machine keeps its own account")
+        #expect(
+            !refused(
+                mac(password: "abcdefgh").problems(
+                    template: .macOS, host: host, restoreImage: image("15.6"),
+                    accountRefusal: MacAccountRefusal(.password, rule: rule))),
+            "an IPSW without the set-up protocol makes no account")
+        #expect(!refused(problems(linux(), template: MachineTemplate.named("debian-13")!)))
+    }
+
     @Test func refusesPasswordsAUSLayoutCannotType() {
         var request = windows()
         request.password = "mật khẩu"

@@ -20,6 +20,8 @@ public actor MachineLibrary {
     let importer: any MachineImporter
     private let exporter: any DiskExporter
     let hostXcode: any HostXcode
+    // Asked of a macOS machine's account before its creation downloads anything (ADR-0080).
+    let macAccountPolicy: (any MacAccountPolicy)?
     // A switch waits for the switch before it and for staging bundles under way, and a staging bundle for a switch.
     private var backupSwitch: Task<Void, Never>?
     private var bundlesStaging: [UUID: Task<Void, Never>] = [:]
@@ -78,6 +80,7 @@ public actor MachineLibrary {
         importer: any MachineImporter,
         exporter: any DiskExporter,
         hostXcode: any HostXcode,
+        macAccountPolicy: (any MacAccountPolicy)? = nil,
         catalog: [GuestImage] = GuestImage.catalog,
         host: HostCapacity,
         defaultUser: String,
@@ -119,6 +122,7 @@ public actor MachineLibrary {
         self.importer = importer
         self.exporter = exporter
         self.hostXcode = hostXcode
+        self.macAccountPolicy = macAccountPolicy
         self.catalog = catalog
         templates = MachineTemplate.catalog(images: catalog)
         self.host = host
@@ -374,13 +378,20 @@ public actor MachineLibrary {
         -> MachineTemplate
     {
         let template = try template(named: request.image)
-        let problems = request.problems(template: template, host: host, restoreImage: restoreImage)
+        let problems = request.problems(
+            template: template, host: host, restoreImage: restoreImage,
+            accountRefusal: accountRefusal(of: request, template: template))
         if let error = problems.first(where: { $0.severity == .error }) {
             if case .checksumRequired = error.reason { throw ServiceError.imageChecksumRequired(offered: nil) }
             throw ServiceError.machineRequestRefused(error)
         }
         try checkShares(request.shares ?? [])
         return request.template(from: template)
+    }
+
+    nonisolated func accountRefusal(of request: MachineRequest, template: MachineTemplate) -> MacAccountRefusal? {
+        guard template.system == .macOS, let password = request.password, !password.isEmpty else { return nil }
+        return macAccountPolicy?.refusal(user: request.user ?? defaultUser, password: password)
     }
 
     public func latestRestoreImage() async throws -> RestoreImage {

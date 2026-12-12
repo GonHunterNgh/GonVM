@@ -211,6 +211,7 @@ public final class LibraryModel {
     private let timing: Timing
     private let activation: AppActivation
     private let hostLocale: (any HostLocaleSource)?
+    private let macAccountPolicy: (any MacAccountPolicy)?
     private var following: Task<Void, Never>?
     private var session: Task<Void, Never>?
     private var lastSequence: UInt64?
@@ -267,6 +268,7 @@ public final class LibraryModel {
         service: any VirtualMachineService, jobs: any JobService, reconnections: AsyncStream<Void>, ssh: SSHSetup,
         timing: Timing = Timing(), activation: AppActivation = AppActivation(),
         hostLocale: (any HostLocaleSource)? = nil,
+        macAccountPolicy: (any MacAccountPolicy)? = nil,
         importSources: (any ImportSources)? = nil,
         discChoice: @escaping @Sendable (URL) throws -> URL = { $0 },
         organizationImages: (any OrganizationImageService)? = nil, registryLogins: MachineCreatorModel.Logins? = nil
@@ -281,6 +283,7 @@ public final class LibraryModel {
         self.timing = timing
         self.activation = activation
         self.hostLocale = hostLocale
+        self.macAccountPolicy = macAccountPolicy
         self.importSources = importSources
     }
 
@@ -1508,6 +1511,7 @@ public final class LibraryModel {
         return MachineCreatorModel(
             service: service, jobs: jobs, templates: templates, host: host, taken: nameIndex,
             defaultUser: defaultUser, availableKeys: availableKeys, hostLocaleSource: hostLocale,
+            macAccountPolicy: macAccountPolicy,
             templateMachines: templateMachines, templateSources: templateSources,
             organizationImages: organizationImages, logins: registryLogins, discChoice: discChoice)
     }

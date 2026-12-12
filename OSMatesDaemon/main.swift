@@ -218,6 +218,7 @@ let library = MachineLibrary(
     importer: MachineImportReader(executable: executable, allow: { try await gate.allowLaunch() }),
     exporter: DiskExport(),
     hostXcode: SystemHostXcode(),
+    macAccountPolicy: SystemMacAccountPolicy(),
     host: host,
     defaultUser: GuestUserName.suggested(from: NSUserName()),
     sshCommand: executable.deletingLastPathComponent().appending(path: "osmates"),

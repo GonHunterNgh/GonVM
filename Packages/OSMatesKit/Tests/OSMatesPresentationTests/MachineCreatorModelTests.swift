@@ -31,13 +31,14 @@ import Testing
 
     func makeModel(
         taken: Set<String> = [], discChoice: @escaping @Sendable (URL) throws -> URL = { $0 },
-        host: HostCapacity = .fake, discVolume: @escaping @Sendable (URL) -> String? = { _ in nil }
+        host: HostCapacity = .fake, discVolume: @escaping @Sendable (URL) -> String? = { _ in nil },
+        macAccountPolicy: (any MacAccountPolicy)? = nil
     ) async throws -> MachineCreatorModel {
         MachineCreatorModel(
             service: service, jobs: jobs, templates: try await supervisor.templates(), host: host,
             taken: MachineNameIndex(taken: taken), defaultUser: "me", availableKeys: ["ssh-ed25519 AAAA me@mac"],
-            timing: MachineCreatorModel.Timing(estimateDelay: .milliseconds(10)), discChoice: discChoice,
-            discVolume: discVolume)
+            timing: MachineCreatorModel.Timing(estimateDelay: .milliseconds(10)), macAccountPolicy: macAccountPolicy,
+            discChoice: discChoice, discVolume: discVolume)
     }
 
     func choose(_ id: String, in model: MachineCreatorModel) throws {
@@ -202,6 +203,28 @@ import Testing
             try choose(id, in: model)
             #expect(!model.offersWindowsDownload)
         }
+    }
+
+    // A Mac whose password policy asks for 8 characters, as a configuration profile can (osmates/osmates#589).
+    struct EightCharacterPolicy: MacAccountPolicy {
+        func refusal(user: String, password: String) -> MacAccountRefusal? {
+            password.count < 8 ? MacAccountRefusal(.password, rule: "Contain at least 8 characters.") : nil
+        }
+    }
+
+    @Test func macOSShowsThisMacsPasswordPolicyBeforeTheCreation() async throws {
+        let model = try await makeModel(macAccountPolicy: EightCharacterPolicy())
+        await model.load()
+        try choose("macos", in: model)
+        model.password = "secret1"
+        model.passwordConfirmation = "secret1"
+        #expect(
+            model.problems(for: .password) == [
+                MachineRequestProblem(.password, .passwordRefusedByMac("Contain at least 8 characters."))
+            ])
+        model.password = "secret12"
+        model.passwordConfirmation = "secret12"
+        #expect(model.problems(for: .password).isEmpty)
     }
 
     // macOS from Apple makes the account in its set-up boot; an IPSW's version is known once copied (ADR-0080).
