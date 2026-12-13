@@ -103,3 +103,9 @@ detailed timings to the connector's modes.
 - Point 1 is amended by [ADR-0206](0206-retina-and-hdr-displays-for-windows.md) (2026-11-13): a machine with HDR has
   the extension too, with CTA-861.3's HDR static metadata and the colorimetry data blocks before the 120 Hz timing,
   the colorimetry block last so that the byte `viogpudo` 0.1.302 skips is its 0; without HDR the bytes stay.
+- Point 1, the consequences on sizes past 655.35 MHz and on Windows' rate, and the alternative of a DisplayID 2.0
+  extension are amended by [ADR-0252](0252-120-hz-for-each-guest-display-driver.md) (2026-12-14): `EDID` takes
+  `rates` in place of `offersHighRefresh`; Linux gets the size at 120 Hz in a DisplayID 2.0 extension where a detailed
+  timing cannot hold it, not preferred; the accelerated GPU gives viogpu3d, which runs every mode at one rate, no
+  detailed timing in the base block, the CTA-861 extension in block 1 and the size alone in a DisplayID 2.0 extension,
+  at 120 Hz where a Mac screen has 120 frames a second and 60 otherwise; the 2D GPU's Windows bytes stay.

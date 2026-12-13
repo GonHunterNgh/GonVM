@@ -203,3 +203,6 @@ and give a temporary profile.
   `display/set` takes a display, whose output takes the mode, and the scale where the desktop scales each output, with
   the outputs beside it moved along; each window after the machine's sizes its own display as point 8 has it, at its
   screen's scale.
+- Point 4 and the consequence that 120 Hz needs a DisplayID extension are amended by
+  [ADR-0252](0252-120-hz-for-each-guest-display-driver.md) (2026-12-14): Linux gets 120 Hz past a detailed timing
+  in a DisplayID 2.0 extension, and Windows with 3D gets one rate for every mode, the Mac screen's.

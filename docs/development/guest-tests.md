@@ -300,6 +300,11 @@ initramfs. `OSMATES_ENGINE_DESKTOP_USER` names its desktop's user, `osmates` whe
 alignment for texel buffers vkd3d-proton needs, `vkcube` and glmark2 on Hyprland's display, virgl on ANGLE in
 `eglinfo`, a 2880 x 1800 screenshot, kmscube on another console and the refusal to suspend. Without the disk it is
 skipped ([ADR-0166](../adr/0166-vulkan-through-venus-on-kosmickrisp.md), ADR-0193).
+A Linux display on the engine whose 120 Hz clock passes a detailed timing's, 2880 x 1800 and larger, finds 120 Hz in
+a DisplayID extension ([ADR-0252](../adr/0252-120-hz-for-each-guest-display-driver.md)). A hand check resizes a Debian
+13 clone with `osmates vm resize <clone> 2880x1800 --scale 2` and `3024x1964 --scale 2`, with 3D on and after
+`vm set --no-3d`, and checks that the connector's `edid` under `/sys/class/drm` has two blocks, that
+`DRM_IOCTL_MODE_GETCONNECTOR` lists the size at 60 Hz preferred and at 120 Hz, and that the desktop stays at 60 Hz.
 `IntegrationTests.HypervisorEngine.wakesFromSuspendToIdleByKey` keeps Ubuntu's console on through suspend with the PM
 core's messages; `OSMATES_ENGINE_SLEEP_DEBUG=1` also puts each device's suspend and resume call and the kernel's debug
 lines there, which slows each cycle ([ADR-0178](../adr/0178-linux-wakes-through-root-port-pme.md)).
@@ -563,10 +568,21 @@ signed with the same team and hardened runtime as the libraries beside it, as th
 A worker without it, or a Mac whose guest addresses stop short of the GPU's high window, starts Windows on the 2D GPU
 and says why in the worker's log: without the set, the desktop's compositor and every Direct3D program get no device,
 the desktop stays black and Windows stops the GPU about two minutes after it starts. With it the desktop composes on
-the GPU, Direct3D 11 programs for ARM64, x64 and x86 get feature level 11_1 and present at the display's 60 frames a
-second, and Direct3D 12 and Direct3D 9 report no device. Without `TdrDebugMode`, a GPU that stops answering for 4
-seconds ends in a reset that the desktop recovers from and the program sees as a removed device, and a longer stall
-in bug check 0x116 and a restart of Windows.
+the GPU, Direct3D 11 programs for ARM64, x64 and x86 get feature level 11_1 and present at the display's rate, and
+Direct3D 12 and Direct3D 9 report no device. Without `TdrDebugMode`, a GPU that stops answering for 4 seconds ends in a
+reset that the desktop recovers from and the program sees as a removed device, and a longer stall in bug check 0x116
+and a restart of Windows.
+
+The package's driver runs every mode at one rate, which it reads from the EDID as it starts: 120 Hz when one of the
+Mac's screens has 120 frames a second or more, else 60 ([ADR-0252](../adr/0252-120-hz-for-each-guest-display-driver.md)).
+The worker's log says "The EDID gives the 3D driver 120 Hz for every mode" with the screen's rate. On a Mac without
+such a screen, a Debug build counts one for the machines its `TestHighRefreshScreens` default names:
+`defaults write com.osmates.OSMates.Worker TestHighRefreshScreens -array <id>` before the clone starts, and
+`defaults delete com.osmates.OSMates.Worker TestHighRefreshScreens` after. The 3D round checks with the default that
+`EnumDisplaySettings` lists the display's size and every other mode at 120 Hz, that the current mode is 120 Hz, that
+`DwmGetCompositionTimingInfo` gives a refresh of 120 and `DwmFlush` returns about 120 times a second, and that a
+resize from the host keeps 120 Hz; without it, that every mode is 60 Hz. The same clone after `vm set --no-3d` lists
+the modes the 2D GPU listed before. The window's own rate on a ProMotion screen is a hand check.
 
 Direct3D 12, and Direct3D 9 on it, wait for DXMT's own release of Direct3D 12. Before then a Debug build tries it on
 the machines the worker's `DeveloperDirect3D12` default names, which only a Debug build reads:

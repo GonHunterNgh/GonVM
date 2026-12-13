@@ -148,3 +148,10 @@ it is. `NSScreen.maximumPotentialExtendedDynamicRangeColorComponentValue` above 
 - 10-bit PQ as the host's only HDR format: Windows composes in FP16 scRGB, which the layer takes as it is.
 - The screen's EDR headroom in the EDID's luminance: the EDID would change with the screen; macOS's tone mapping
   adapts the fixed range to any screen.
+
+## Amendments
+
+- Points 3 and 5 and the alternative of a DisplayID 2.0 extension are amended by
+  [ADR-0252](0252-120-hz-for-each-guest-display-driver.md) (2026-12-14): the accelerated GPU's Windows EDID, and a Linux
+  one past a detailed timing, have a DisplayID 2.0 extension after a CTA-861 one, which keeps HDR's blocks as point 5
+  has them; viogpu3d drops the DisplayID one before Windows sees it. viogpudo's EDID stays.
