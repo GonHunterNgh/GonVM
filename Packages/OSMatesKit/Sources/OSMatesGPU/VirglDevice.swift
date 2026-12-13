@@ -241,6 +241,16 @@ final class VirglDevice {
     // Runs a job on the renderer's thread after those before it, never inside the call that asked: the host's answers
     // come back through it.
     var schedule: @Sendable (@escaping @Sendable () -> Void) -> Void = { $0() }
+    // Wakes the renderer's thread to poll when a fence descriptor turns readable; without it fences wait for the
+    // thread's polling alone.
+    var watch: ((Int32) -> FenceWatch)? {
+        didSet {
+            rendererWatch?.cancel()
+            rendererWatch = renderer.fenceDescriptor(ofContext: nil).flatMap { watch?($0) }
+        }
+    }
+    private var rendererWatch: FenceWatch?
+    private var contextWatches: [UInt32: FenceWatch] = [:]
     private let handle = Handle()
     private var resources: [UInt32: Resource] = [:]
     private var contexts: [UInt32: Context] = [:]
@@ -314,6 +324,8 @@ final class VirglDevice {
     }
 
     deinit {
+        unwatchContexts()
+        rendererWatch?.cancel()
         renderer.fenceSignaled = nil
         renderer.contextFenceSignaled = nil
         stream?.deallocate()
@@ -638,6 +650,7 @@ final class VirglDevice {
         blobScanouts.removeAll()
         shownInPlace.removeAll()
         resources.removeAll()
+        unwatchContexts()
         contexts.removeAll()
         scanouts = Array(repeating: nil, count: displays.count)
         let shapes = cursors.indices.filter { cursors[$0] != nil }
@@ -652,6 +665,14 @@ final class VirglDevice {
         counters.contexts = 0
         counters.serverContexts = 0
         counters.backingEntries = 0
+    }
+
+    // Before the renderer closes their descriptors.
+    private func unwatchContexts() {
+        for watch in contextWatches.values {
+            watch.cancel()
+        }
+        contextWatches.removeAll()
     }
 
     private func finishReset() {
@@ -865,12 +886,16 @@ final class VirglDevice {
                 return reply(GPUResponse.unspecified)
             }
             contexts[id] = Context(name: Self.printable(name), capset: capset)
+            if inServer, let watch, let descriptor = renderer.fenceDescriptor(ofContext: id) {
+                contextWatches[id] = watch(descriptor)
+            }
             counters.contexts = contexts.count
             counters.serverContexts += inServer ? 1 : 0
             return reply(GPUResponse.noData)
         case .contextDestroy:
             let id = header.context
             guard let context = contexts.removeValue(forKey: id) else { return reply(GPUResponse.invalidContext) }
+            contextWatches.removeValue(forKey: id)?.cancel()
             renderer.destroyContext(id)
             counters.contexts = contexts.count
             counters.serverContexts -= Self.serverCapsets.contains(context.capset) ? 1 : 0

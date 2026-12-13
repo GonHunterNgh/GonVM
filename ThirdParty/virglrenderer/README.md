@@ -23,8 +23,8 @@ rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle
   carried for it until 2026-12-06). It builds on macOS as it is.
 - Fork: `main` mirrors upstream's `main`. `osmates` is upstream's `main` at `7b0f9d6ad3a8` plus OSMates' commits, one
   or a series for each merge request, in this order, each signed. The seven vrend commits sent upstream and `122b36e1`
-  each carry their test in virglrenderer's `tests/`. `7ee7299f`, the three vkr commits, the shared image series and
-  `77429ed0` have none there; OSMates' tests cover them, as their entries say. The Direct3D series is not for
+  each carry their test in virglrenderer's `tests/`. `7ee7299f`, the three vkr commits, the shared image series,
+  `77429ed0` and `be766c1c` have none there; OSMates' tests cover them, as their entries say. The Direct3D series is not for
   upstream:
   - `70c107cb` vrend/blitter: build GLSL ES 3.00 shaders on ES 3.0 hosts,
     [!1713](https://gitlab.freedesktop.org/virgl/virglrenderer/-/merge_requests/1713). The blitter's shaders asked
@@ -191,10 +191,18 @@ rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle
     (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererDirect3DTests.swift`) has a Direct3D context make, map,
     fill and free a 1 MiB blob, then make and map another at the same offset: the device keeps the mapping, the memory
     is the same and reads zero, and a shareable blob after it gets memory of its own.
+  - `be766c1c` vrend: restart the sync thread after a reset under thread sync, not yet sent. The worker starts the
+    renderer with `VIRGL_RENDERER_THREAD_SYNC`, and a reset stopped vrend's sync thread for good where only
+    `VIRGL_RENDERER_ASYNC_FENCE_CB` brought it back. A guest's driver resets the GPU as it starts, so vrend's fences
+    went back to the worker's millisecond polling, which a Windows guest's presents wait on: its kernel driver copies
+    each frame in a vrend context. vrend now starts the thread again whenever thread sync is on.
+    `VirglRendererTests.makesFencesReadableOnDescriptors`
+    (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererFenceTests.swift`) has a vrend fence make vrend's
+    descriptor readable before and after a reset, and a Venus context's fence its own.
 - Merge requests not carried: !1688 (fences through a pipe where there is no eventfd) is superseded by upstream's
-  eventfd emulation (!1727), which only a renderer started with `VIRGL_RENDERER_THREAD_SYNC` uses; the worker starts
-  none, so virglrenderer keeps no fence thread on macOS and the worker's polling retires Venus' fences from the shared
-  memory the render server writes them to.
+  eventfd emulation (!1727), pipes that a renderer started with `VIRGL_RENDERER_THREAD_SYNC` uses. The worker starts it
+  so: vrend's sync thread and the render server make a pipe readable on a fence, and the renderer's thread polls when
+  one does (ADR-0193's amendment of 2026-12-14).
 - License: `COPYING`, the commit's own, unchanged: MIT, for virglrenderer and the Mesa code in it. The Direct3D
   renderer is MIT too, as its files' SPDX lines say, with its authors' copyright line, which `component.json` adds;
   its protocol headers, generated, are Apache-2.0, and `LICENSE-apache-2.0` is that license's text, the same as the

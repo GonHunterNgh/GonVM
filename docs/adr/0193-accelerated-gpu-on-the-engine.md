@@ -653,3 +653,11 @@ date: 2026-11-12
 - Point 4 is amended by [ADR-0252](0252-120-hz-for-each-guest-display-driver.md) (2026-12-14): a Linux display
   gets 120 Hz in a DisplayID 1.3 extension past a detailed timing, and a Windows display whose driver took VIRGL one
   rate for every mode in a DisplayID 2.0 extension, 120 Hz where a Mac screen has it; viogpudo gets the 2D GPU's EDID.
+- Point 3 is amended on 2026-12-14: fences wake the renderer's thread. The worker starts virglrenderer with
+  `VIRGL_RENDERER_THREAD_SYNC`, so the eventfd emulation's pipes tell of fences: vrend's sync thread makes vrend's
+  readable as each of its fences signals, again after a reset with the fork's `be766c1c`, and the render server makes
+  a server context's readable as it writes the context's rings. The thread watches vrend's pipe and each server
+  context's, stops watching a context's before the renderer closes it, and polls when one turns readable; the
+  millisecond poll stays for fences no pipe tells of. On a Windows guest's Direct3D 12, a list and a fence went from
+  1.45 ms to 0.16 ms a round trip, and the kernel driver's presents, which wait for a vrend copy each, about three
+  times as many a second.

@@ -303,8 +303,9 @@ int osm_virgl_start(void *cookie, osm_virgl_fence_fn fence, osm_virgl_context_fe
     }
 
     virgl_set_log_callback(on_log, cookie, NULL);
-    // The render server takes every Venus and Direct3D context; vrend stays in this process.
-    int flags = server ? VIRGL_RENDERER_VENUS | VIRGL_RENDERER_RENDER_SERVER : 0;
+    // The render server takes every Venus and Direct3D context; vrend stays in this process. Thread sync makes
+    // descriptors turn readable on a fence, vrend's and each server context's, so the renderer's thread need not poll.
+    int flags = VIRGL_RENDERER_THREAD_SYNC | (server ? VIRGL_RENDERER_VENUS | VIRGL_RENDERER_RENDER_SERVER : 0);
     bool with_direct3d = server && direct3d_library;
     if (with_direct3d)
         flags |= VIRGL_RENDERER_D3D | VIRGL_RENDERER_D3D12;
@@ -313,16 +314,16 @@ int osm_virgl_start(void *cookie, osm_virgl_fence_fn fence, osm_virgl_context_fe
     if (server && shm_images)
         flags |= VIRGL_RENDERER_SHM_IMAGES;
     int result = virgl_renderer_init(cookie, flags, &callbacks);
-    if (result != 0 && flags != 0) {
+    if (result != 0 && (flags & VIRGL_RENDERER_RENDER_SERVER)) {
         say(VIRGL_LOG_LEVEL_WARNING, "Venus did not start (%d); the renderer goes on with OpenGL alone", result);
-        flags = 0;
+        flags = VIRGL_RENDERER_THREAD_SYNC;
         result = virgl_renderer_init(cookie, flags, &callbacks);
     }
     if (result != 0) {
         end_display();
         return fail(-8, "virgl_renderer_init failed: %d", result);
     }
-    venus = flags != 0;
+    venus = (flags & VIRGL_RENDERER_VENUS) != 0;
     direct3d = (flags & VIRGL_RENDERER_D3D) != 0;
     started = true;
     return 0;

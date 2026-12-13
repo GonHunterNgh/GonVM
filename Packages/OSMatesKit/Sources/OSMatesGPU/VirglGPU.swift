@@ -101,6 +101,7 @@ public final class VirglGPU: @unchecked Sendable {
                     self?.handlers.withLock { $0.cursorShape }?(scanout, shape)
                 }
                 device.schedule = { [thread] job in thread.async(job) }
+                device.watch = { [thread] descriptor in thread.watch(descriptor) }
                 self.device = device
                 metalDevice = renderer.metalDevice
                 capsets = device.capsets

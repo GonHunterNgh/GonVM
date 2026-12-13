@@ -548,6 +548,11 @@ public final class VirglRenderer: GPURenderer {
         virgl_renderer_poll()
     }
 
+    public func fenceDescriptor(ofContext id: UInt32?) -> Int32? {
+        let descriptor = id.map(virgl_renderer_context_get_poll_fd) ?? virgl_renderer_get_poll_fd()
+        return descriptor >= 0 ? descriptor : nil
+    }
+
     public func reset() {
         for (id, mapping) in mappings where !mapping.isOwn {
             virgl_renderer_resource_unmap(id)

@@ -66,6 +66,9 @@ public protocol GPURenderer: AnyObject {
     ) -> Bool
     func dropCopy(ofScanout index: Int)
     func poll()
+    // Turns readable once a fence of the renderer's own, or of the context `id`, may have signalled, for `poll` to
+    // deliver; nil where only polling finds them. The renderer closes it with the context, or at a reset.
+    func fenceDescriptor(ofContext id: UInt32?) -> Int32?
     // Destroys every context and resource, and drops the scanouts' copies.
     func reset()
 
@@ -79,6 +82,8 @@ public protocol GPURenderer: AnyObject {
 }
 
 extension GPURenderer {
+    public func fenceDescriptor(ofContext id: UInt32?) -> Int32? { nil }
+
     // The Direct3D set's capability word, after its wire format; 0 when the renderer fills no such set.
     public var direct3DCapabilities: UInt32 {
         let size = capset(GPUProtocol.Capset.direct3D).size
