@@ -220,24 +220,29 @@ import Testing
     }
 
     // The engine reports a restart; Virtualization.framework does not, and the agent connects again. Either way the
-    // agent can start before DHCP answers.
+    // agent can start before DHCP answers, so the address gets a new window after the first one ran out.
     @Test(arguments: [true, false]) func aGuestThatRestartsIsCheckedAfresh(reported: Bool) async throws {
-        let (runner, machine, run, coordinator) = try await running(addressWithin: .seconds(2))
-        try await eventually { networks(coordinator) == [.connected] }
+        let clock = ManualClock()
+        let window = Duration.seconds(2)
+        let (runner, machine, run, coordinator) = try await running(addressWithin: window, clock: clock)
+        try await drive(clock) { networks(coordinator) == [.connected] }
+        let connected = clock.now
+        try await drive(clock) { clock.now >= connected.advanced(by: window) }
         let connections = machine.guestAgentConnections
         machine.guest.addresses = []
         if reported {
             machine.emit(.restarted(lastScreen: nil))
         }
         machine.guest.disconnect()
-        try await eventually { machine.guestAgentConnections > connections && machine.guest.isConnected }
-        try await eventually { await runner.agentStatus().readiness == nil }
+        let restarted = clock.now
+        try await drive(clock) { machine.guestAgentConnections > connections && machine.guest.isConnected }
+        try await drive(clock) { await runner.agentStatus().readiness == nil }
 
-        try await Task.sleep(for: .milliseconds(200))
+        try await drive(clock) { clock.now >= restarted.advanced(by: window / 2) }
         #expect(await runner.agentStatus().readiness == nil)
         #expect(networks(coordinator) == [.connected])
         machine.guest.addresses = [GuestAddress(interface: "eth0", address: "192.168.64.5")]
-        try await eventually { await runner.agentStatus().readiness?.network == .connected }
+        try await drive(clock) { await runner.agentStatus().readiness?.network == .connected }
         #expect(networks(coordinator) == [.connected])
         #expect(machine.guest.networkChecks.count == 2)
         machine.finish(with: .stopped)
