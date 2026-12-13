@@ -220,8 +220,7 @@ static void end_display(void)
 }
 
 int osm_virgl_start(void *cookie, osm_virgl_fence_fn fence, osm_virgl_context_fence_fn context_fence,
-                    osm_virgl_log_fn log, osm_virgl_server_fn server, bool with_direct3d, const char *direct3d12,
-                    bool shm_images)
+                    osm_virgl_log_fn log, osm_virgl_server_fn server, const char *direct3d_library, bool shm_images)
 {
     if (started)
         return fail(-1, "the renderer has started already");
@@ -306,13 +305,11 @@ int osm_virgl_start(void *cookie, osm_virgl_fence_fn fence, osm_virgl_context_fe
     virgl_set_log_callback(on_log, cookie, NULL);
     // The render server takes every Venus and Direct3D context; vrend stays in this process.
     int flags = server ? VIRGL_RENDERER_VENUS | VIRGL_RENDERER_RENDER_SERVER : 0;
-    if (server && with_direct3d)
-        flags |= VIRGL_RENDERER_D3D;
+    bool with_direct3d = server && direct3d_library;
+    if (with_direct3d)
+        flags |= VIRGL_RENDERER_D3D | VIRGL_RENDERER_D3D12;
     // Else a library an earlier renderer of the process named stays named.
-    bool d3d12 = server && with_direct3d && direct3d12;
-    virgl_renderer_set_d3d12_library(d3d12 ? direct3d12 : NULL);
-    if (d3d12)
-        flags |= VIRGL_RENDERER_D3D12;
+    virgl_renderer_set_d3d12_library(with_direct3d ? direct3d_library : NULL);
     if (server && shm_images)
         flags |= VIRGL_RENDERER_SHM_IMAGES;
     int result = virgl_renderer_init(cookie, flags, &callbacks);

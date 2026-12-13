@@ -563,16 +563,20 @@ The worker's log names each change: look for "Windows 3D driver" and "TdrDebugMo
 `osmates vm logs <clone> --source worker`. In the guest, `pnputil /enum-devices /class Display /drivers` shows which
 INF drives each GPU, and `reg query HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers` shows the timeout values.
 
-Vulkan runs through Venus and Direct3D 11 through the device's capability set 7, which every build offers through
+Vulkan runs through Venus and Direct3D through the device's capability set 7, which every build offers through
 DXMT's `libdxmt-native.dylib`: `make dxmt` builds it and the build embeds it in the worker's `Contents/Frameworks`,
 signed with the same team and hardened runtime as the libraries beside it, as the render server refuses any other.
 A worker without it, or a Mac whose guest addresses stop short of the GPU's high window, starts Windows on the 2D GPU
 and says why in the worker's log: without the set, the desktop's compositor and every Direct3D program get no device,
 the desktop stays black and Windows stops the GPU about two minutes after it starts. With it the desktop composes on
-the GPU, Direct3D 11 programs for ARM64, x64 and x86 get feature level 11_1 and present at the display's rate, and
-Direct3D 12 and Direct3D 9 report no device. Without `TdrDebugMode`, a GPU that stops answering for 4 seconds ends in a
-reset that the desktop recovers from and the program sees as a removed device, and a longer stall in bug check 0x116
-and a restart of Windows.
+the GPU, and Direct3D 11 programs for ARM64, x64 and x86 get feature level 11_1 and present at the display's rate. The
+set offers Direct3D 12 and DXIL too, 0xF7 where a DXMT without Direct3D 12 gives 0xB6, as the bundled DXMT exports
+`D3D12CreateDevice`, which the worker reads from its exports without loading it: Direct3D 12 programs get feature level
+11_1 at most, shader model 6.0, and DXBC and DXIL shaders, and Direct3D 9 programs run on it through Windows'
+D3D9On12. The worker's log says "Direct3D contexts may use Direct3D 12", or "Direct3D 12 stays off" with the library
+that exports none. Without `TdrDebugMode`, a GPU that stops answering for 4 seconds ends in a reset that the desktop
+recovers from and the program sees as a removed device, and a longer stall in bug check 0x116 and a restart of
+Windows (ADR-0193, the Windows amendment).
 
 The package's driver runs every mode at one rate, which it reads from the EDID as it starts: 120 Hz when one of the
 Mac's screens has 120 frames a second or more, else 60 ([ADR-0252](../adr/0252-120-hz-for-each-guest-display-driver.md)).
@@ -584,16 +588,6 @@ such a screen, a Debug build counts one for the machines its `TestHighRefreshScr
 `DwmGetCompositionTimingInfo` gives a refresh of 120 and `DwmFlush` returns about 120 times a second, and that a
 resize from the host keeps 120 Hz; without it, that every mode is 60 Hz. The same clone after `vm set --no-3d` lists
 the modes the 2D GPU listed before. The window's own rate on a ProMotion screen is a hand check.
-
-Direct3D 12, and Direct3D 9 on it, wait for DXMT's own release of Direct3D 12. Before then a Debug build tries it on
-the machines the worker's `DeveloperDirect3D12` default names, which only a Debug build reads:
-`defaults write com.osmates.OSMates.Worker DeveloperDirect3D12 -array <id>` before the clone starts, with the `id`
-of `osmates vm info <clone> --json`, and `defaults delete com.osmates.OSMates.Worker DeveloperDirect3D12` after. For
-such a machine the capability set offers Direct3D 12 and DXIL, 0xF7 in place of 0xB6, as the bundled DXMT exports
-`D3D12CreateDevice`, which the worker reads from its exports without loading it, and the Direct3D contexts'
-processes bind DXMT's Direct3D 12: feature level 11_1 at most, shader model 6.0, DXBC and DXIL shaders. The worker's
-log says "Direct3D contexts may use Direct3D 12", or "Direct3D 12 stays off" with the library that exports none. Any
-other machine has neither (ADR-0193, the Windows amendment's Direct3D 12).
 
 A Windows 3D driver under development, such as OSMates' own viogpu3d, is test-signed, so it loads only with Secure
 Boot off and test signing on. A Debug build turns Secure Boot off on a shut-down clone:

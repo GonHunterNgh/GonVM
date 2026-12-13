@@ -183,8 +183,8 @@ and replaces the outputs only once all of them are built.
 
 `make dxmt` runs `scripts/build/build-dxmt.sh`, which builds `libdxmt-native.xcframework` into
 `Packages/OSMatesKit/Frameworks`: DXMT, which a Direct3D context's process of the render server opens by name to replay
-a Windows guest's Direct3D on Metal. It has Direct3D 12 too, which a guest reaches only on a machine a Debug build's
-switch names (ADR-0193). The library is dynamic and signed ad hoc. The worker's bundle embeds it in
+a Windows guest's Direct3D on Metal, Direct3D 11 and 12, which every Windows machine with 3D reaches (ADR-0193). The
+library is dynamic and signed ad hoc. The worker's bundle embeds it in
 `Contents/Frameworks`, signed with the bundle's identity, where the render server's rpath finds it. The revisions and
 checksums are in `ThirdParty/dxmt`, `ThirdParty/directx-native` and `ThirdParty/llvm`. DXMT comes from OSMates' fork
 with its changes as commits on its `osmates` branch ([Forks](../../ThirdParty/README.md#forks)).

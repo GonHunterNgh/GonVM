@@ -75,8 +75,8 @@ struct RenderServerTests {
         }
     }
 
-    // DXMT's Direct3D 12 as a Direct3D context's process binds it behind the Debug switch: a device, the root
-    // signature serializer's own ABI, and the heap import, whose placed buffer maps the pages it was given.
+    // DXMT's Direct3D 12 as a Direct3D context's process binds it: a device, the root signature serializer's own ABI,
+    // and the heap import, whose placed buffer maps the pages it was given.
     @Test(.enabled(if: DXMTLibrary.direct3D12Path != nil)) func dxmtMakesADirect3D12DeviceForTheRenderer() throws {
         setenv("DXMT_LOG_PATH", "none", 1)
         let handle = try #require(

@@ -11,9 +11,8 @@ names where Meson expects them, builds [LLVM](../llvm/README.md)'s libraries the
 the worker's bundle embeds it in `Contents/Frameworks`, signed as its other libraries are, where the render server's
 rpath finds it by name. It links nothing but macOS.
 
-Every build carries DXMT's Direct3D 12, but a guest reaches it only on a machine a Debug build's switch names, until
-DXMT releases Direct3D 12 itself ([ADR-0193](../../docs/adr/0193-accelerated-gpu-on-the-engine.md)'s Windows
-amendment).
+Every build carries DXMT's Direct3D 12, and every Windows machine with 3D reaches it, Direct3D 9 included through
+Windows' D3D9On12 ([ADR-0193](../../docs/adr/0193-accelerated-gpu-on-the-engine.md)'s Windows amendment).
 
 - Upstream: <https://github.com/3Shain/dxmt>, `main` at `ca4f7fb1865e`, the v0.81 release (2026-12-08). Upstream builds
   DXMT for Wine; its native build has no single library, no interface for an embedder such as the render server, and
@@ -64,9 +63,9 @@ amendment).
   version virglrenderer's Direct3D renderer checks and makes a Direct3D 11 device on the Mac's GPU, and that its
   Direct3D 12 makes a device, serializes a root signature through its own calling convention and imports a heap whose
   placed buffer reads and writes the same pages as the memory it came from.
-  `VirglRendererTests.offersDXMTsDirect3D12OnlyWithTheSwitch` checks that the capability set offers Direct3D 12 and
-  DXIL, 0xF7, with the Debug switch and this library, and 0xB6 without the switch. `D3D11On12CreateDevice` answers
-  `E_NOTIMPL`, as upstream's does.
+  `VirglRendererTests.offersDXMTsDirect3D12` checks that the capability set offers Direct3D 12 and DXIL with this
+  library, 0xF7, where a library without `D3D12CreateDevice` gives 0xB6. `D3D11On12CreateDevice` answers `E_NOTIMPL`,
+  as upstream's does.
 - License: `LICENSE` and `COPYING.LIB`, the commit's own, unchanged: LGPL-2.1-or-later. `LICENSE.OLD`, unchanged, is
   the MIT license of DXMT's releases before it. `LICENSE-dxvk` is `src/util/dxvk.LICENSE`, unchanged, Zlib, for the
   files based on DXVK. Two parts came from other projects under MIT with only a line naming the license in their

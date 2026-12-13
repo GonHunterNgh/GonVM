@@ -165,20 +165,19 @@ rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle
     (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererTests.swift`) does the same through the worker's renderer
     on the Mac.
   - `29366e70` neptune: offer Direct3D 12 only with VIRGL_RENDERER_D3D12, from the backend's exports, for the
-    Direct3D series and not for upstream. `VIRGL_RENDERER_D3D12`, a flag of the fork's, which the worker sets only for
-    a machine a Debug build's switch names (ADR-0193's Windows amendment), has a Direct3D context's process bind the
+    Direct3D series and not for upstream. `VIRGL_RENDERER_D3D12`, a flag of the fork's, which the worker sets whenever
+    the render server runs Direct3D contexts (ADR-0193's Windows amendment), has a Direct3D context's process bind the
     backend's Direct3D 12 entry points, `D3D12CreateDevice`, the root signature serializers, `D3D11On12CreateDevice`
     and the heap import, and the capability set report D3D12, and DXIL with DXMT, where the library
     `virgl_renderer_set_d3d12_library` names exports `D3D12CreateDevice`. On macOS that is read from the library's
     export trie, so the worker does not load DXMT to fill the set. Without the flag the set has neither bit,
-    whatever the library, `NPT_CAPSET_D3D12` or `NPT_CAPSET_CAPS` say, and the context's process binds none of them.
-    Its test, `tests/test_neptune_d3d12.c`, runs on the Mac against stand-in libraries with and without
-    `D3D12CreateDevice`, a universal one among them: the set with and without the flag and with the overrides, the
-    library slot, and the export lookup. On the real renderer and render server,
-    `VirglRendererTests.offersDirect3D12WhereTheSwitchAndTheBackendHaveIt` reads the set a Windows guest's device
-    offers for a library with and without `D3D12CreateDevice`, the switch on and off, and
-    `offersDXMTsDirect3D12OnlyWithTheSwitch` the set for `make dxmt`'s library, 0xF7 with the switch and 0xB6 without
-    (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererDirect3DTests.swift`).
+    whatever the library, `NPT_CAPSET_D3D12` or `NPT_CAPSET_CAPS` say, and the context's process binds none of them,
+    so an embedder that runs only upstream's Direct3D 11 keeps it. Its test, `tests/test_neptune_d3d12.c`, runs on the
+    Mac against stand-in libraries with and without `D3D12CreateDevice`, a universal one among them: the set with and
+    without the flag and with the overrides, the library slot, and the export lookup. On the real renderer and render
+    server, `VirglRendererTests.offersDirect3D12WhereTheBackendHasIt` reads the set a Windows guest's device offers
+    for a library with and without `D3D12CreateDevice`, and `offersDXMTsDirect3D12` the set for `make dxmt`'s library,
+    0xF7 (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererDirect3DTests.swift`).
   - `77429ed0` neptune: give a destroyed blob's memory, zeroed, to the context's next blob of its size, for the
     Direct3D series and not for upstream. The Windows 3D driver maps each new staging texture through a new pool blob
     and frees the last, twice in each of Notepad's paints, so every map copied into fresh memory, which the render
