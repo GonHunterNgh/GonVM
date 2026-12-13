@@ -63,8 +63,8 @@ date: 2026-12-13
   nor carries it, and an account that removes it gets it back at the next boot.
 - The pack's Vulkan sits beside Venus. Which device a Vulkan program takes, when both are listed, is for a guest run
   to confirm; Venus' is the GPU's own driver.
-- A guest with the Store blocked by policy, without the network, or with winget missing gets a failure event each
-  boot and keeps GDI's OpenGL.
+- A guest with the Store blocked by policy or winget missing gets a failure event each boot and keeps GDI's OpenGL.
+  One started without the network keeps it too, with no event: the worker's log says the check was skipped.
 - Each boot costs the check, a PowerShell start as the account, once the account signs in.
 - Unit tests drive the check, the install and their answers against the fake agent; the Store, winget and the pack's
   OpenGL are checked only in a guest.
