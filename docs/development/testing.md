@@ -51,8 +51,9 @@ each in `swift test` runs of its own:
    ([CI checks](#ci-checks)):
    - `ActivityTableTimingTests`. Besides the table's steps, it opens Activity over 1,500 deleted clones, pages to the
      100,000-record cap with a filter that keeps nothing, and answers `auditMachines` over more than 100 files. Each
-     test writes its figures to `.build/test-results/activity-timing.txt` or a file beside it, which the Timing job
-     prints, and uploads with the runs' events when it fails.
+     test writes its figures, with the main thread's frames at each wait past 100 ms, to
+     `.build/test-results/activity-timing.txt` or a file beside it, which the Timing job prints with Swift names
+     demangled, and uploads with the runs' events when it fails.
    - `HostFilesFromGuestTests.marksFiveThousandFiles`, which copies 5,000 files from a guest's archive and prints how
      long marking them took, the figure ADR-0129 records. It adds 5,000 rows to your quarantine database. The unit run
      marks a tree of 50 files instead.
