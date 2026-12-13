@@ -401,7 +401,8 @@ typealias V = VirglRequests
     }
 
     // ADR-0044: the host's new size reaches the renderer before the event the driver reads it after, and a change is
-    // acknowledged once GET_DISPLAY_INFO answered it and the driver cleared the event, in either order.
+    // acknowledged once the driver read the event, GET_DISPLAY_INFO answered with the size and the driver cleared the
+    // event, the last two in either order.
     @Test func tellsANewSizeThroughTheDisplayEvent() throws {
         let harness = try AcceleratedGPUHarness()
         defer { harness.device.stop() }
@@ -421,12 +422,54 @@ typealias V = VirglRequests
         #expect(Array(told[32..<(32 + edid.bytes.count)]) == edid.bytes)
         #expect(device.setPreferredSize(size, scanout: 0).state == .acknowledged, "the size it has")
         let second = device.setPreferredSize(DisplaySpec(width: 1440, height: 900), scanout: 0)
+        #expect(harness.driver.configuration(0, width: 4) == 1)
         harness.driver.setCommon(0x2004, 1)
-        #expect(device.state(ofChange: second.number) == .announced, "cleared before the read")
+        #expect(device.state(ofChange: second.number) == .announced, "cleared before the answer")
         _ = harness.send(V.header(0x0100))
         #expect(device.state(ofChange: second.number) == .acknowledged)
         #expect(device.setPreferredSize(DisplaySpec(width: 1440, height: 900), scanout: 1).state.isFailed)
         #expect(device.setPreferredSize(DisplaySpec(width: 100, height: 100), scanout: 0).state.isFailed)
+    }
+
+    // Linux before 7.2 reads the event, rings for GET_DISPLAY_INFO and clears the event before the renderer answers.
+    @Test func acknowledgesARingAClearThenTheReply() throws {
+        let harness = try AcceleratedGPUHarness()
+        defer { harness.device.stop() }
+        harness.start()
+        let change = harness.device.setPreferredSize(DisplaySpec(width: 1920, height: 1200), scanout: 0)
+        let held = DispatchSemaphore(value: 0)
+        harness.device.work.async { held.wait() }
+        #expect(harness.driver.configuration(0, width: 4) == 1)
+
+        let posted = harness.post(V.header(0x0100))
+        harness.driver.setCommon(0x2004, 1)
+        #expect(harness.device.state(ofChange: change.number) == .announced, "the queue has not answered")
+        held.signal()
+
+        let written = try #require(harness.written(posted.head, on: 0))
+        let info = Data(harness.driver.read(posted.reply, count: written))
+        #expect(Array(info[24..<48]) == V.words(0, 0, 1920, 1200, 1, 0))
+        #expect(harness.device.state(ofChange: change.number) == .acknowledged)
+    }
+
+    // The machine calls a change no driver read pending after a second; a reset makes it wait for the next driver,
+    // which reads the size at its start.
+    @Test func aClearWithoutAnAnswerStaysAnnouncedUntilAReset() throws {
+        let harness = try AcceleratedGPUHarness()
+        defer { harness.device.stop() }
+        harness.start()
+        let change = harness.device.setPreferredSize(DisplaySpec(width: 1920, height: 1200), scanout: 0)
+        #expect(harness.driver.configuration(0, width: 4) == 1)
+
+        harness.driver.setCommon(0x2004, 1)
+        harness.device.finishWork()
+        #expect(harness.device.state(ofChange: change.number) == .announced)
+        harness.driver.setCommon(0x14, 0, width: 1)
+        harness.start()
+
+        let info = try #require(harness.send(V.header(0x0100)))
+        #expect(Array(info[24..<48]) == V.words(0, 0, 1920, 1200, 1, 0))
+        #expect(harness.device.state(ofChange: change.number) == .pending("the driver reset the device"))
     }
 
     @Test func waitsForTheNextDriverWithoutMSIX() throws {
@@ -472,12 +515,35 @@ typealias V = VirglRequests
         harness.start()
         #expect(harness.driver.configuration(8, width: 4) == 2)
         let change = harness.device.setPreferredSize(DisplaySpec(width: 1920, height: 1080), scanout: 1)
+        #expect(harness.driver.configuration(0, width: 4) == 1)
         let info = try #require(harness.send(V.header(0x0100)))
         #expect(Array(info[24..<72]) == V.words(0, 0, 1280, 800, 1, 0) + V.words(1280, 0, 1920, 1080, 1, 0))
         harness.driver.setCommon(0x2004, 1)
         #expect(harness.device.state(ofChange: change.number) == .acknowledged)
         #expect(harness.device.scanouts.map(\.index) == [0, 1])
         #expect(harness.type(V.header(0x010A) + V.words(2, 0)) == 0x1202)
+    }
+
+    // A port disconnected after the driver read the event notifies of it, and the event outlives the driver's clear
+    // (ADR-0226).
+    @Test func aConnectionAfterTheReadOutlivesTheClear() throws {
+        let harness = try AcceleratedGPUHarness(displays: 2)
+        defer { harness.device.stop() }
+        harness.start()
+        let change = harness.device.setPreferredSize(DisplaySpec(width: 1920, height: 1080), scanout: 1)
+        #expect(harness.driver.configuration(0, width: 4) == 1)
+        _ = try #require(harness.send(V.header(0x0100)))
+        let read = harness.driver.messages.count
+
+        harness.device.setConnections([0], places: [:])
+        #expect(harness.driver.messages.count == read + 1, "the driver read the event")
+        harness.driver.setCommon(0x2004, 1)
+
+        #expect(harness.device.state(ofChange: change.number) == .acknowledged)
+        #expect(harness.driver.configuration(0, width: 4) == 1)
+        #expect(harness.driver.messages.count == read + 2)
+        harness.driver.setCommon(0x2004, 1)
+        #expect(harness.driver.configuration(0, width: 4) == 0)
     }
 
     // Where Capture Pointer's end puts the Mac's pointer: the cursor's spot on its scanout, kept inside it. Each
@@ -613,7 +679,7 @@ typealias V = VirglRequests
     }
 }
 
-extension VirtioGPU.ChangeState {
+extension DisplayChanges.State {
     var isFailed: Bool {
         if case .failed = self { true } else { false }
     }

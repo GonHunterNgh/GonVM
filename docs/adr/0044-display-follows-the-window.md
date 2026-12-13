@@ -11,13 +11,19 @@ ADR-0030 gives Windows one scanout of the size in the machine's spec for the mac
 aspect ratio and its layer scales the frame, so on a Retina screen a 100% desktop is magnified and soft.
 
 - VIRTIO 1.3 (5.7.4): `VIRTIO_GPU_EVENT_DISPLAY` in `events_read`, cleared through `events_clear`, says the
-  display configuration changed; the driver then sends `GET_DISPLAY_INFO` and `GET_EDID`. A configuration change
-  notification announces it: the configuration MSI-X vector, or ISR bit 1 with INTx.
+  display configuration changed, and the driver should send `GET_DISPLAY_INFO` and `GET_EDID`; the specification
+  does not order the clear and the read. A configuration change notification announces it: the configuration MSI-X
+  vector, or ISR bit 1 with INTx.
 - `viogpudo` of virtio-win 0.1.302 reads the new size on the configuration interrupt, puts it in the last entry of
   its mode list, clears the event and reports its monitor connected; it neither reads the EDID again nor changes
   Windows' mode. It takes MSI-X message 0 as the configuration interrupt and drops a configuration change with INTx.
   At each start it takes framebuffer memory once, the larger of BAR 0 and its largest mode, refuses larger modes,
   and backs every framebuffer with that whole block, page by page.
+- The `viogpudo` of virtio-win/kvm-guest-drivers-windows#1735 reads and clears the event before it asks for the new
+  size, so that a change made while it asks sets the event again. Linux's `virtio_gpu` reads the event and rings for the
+  size; before 7.2 it clears the event at once, without waiting for the answer, and from 7.2 (d1b894c5bbb3) it waits for
+  the answer and sends its hotplug event first. Each clears what it read, so on a device whose clear drops the event, a
+  change made between a driver's read and its clear is lost.
 - `viogpuap` changes the mode through a driver-private escape. `SetDisplayConfig` fails with `ERROR_ACCESS_DENIED`
   for a caller without the console's current desktop.
 - `HKCU\Control Panel\Desktop\Win8DpiScaling` 1 with `LogPixels` 96 or 192 gives every display 100% or 200%, from
@@ -38,16 +44,23 @@ lock screen took a mode and the elevation prompt refused it, and Windows gave th
    8192 a side at scale 1. The window's requests are brought inside the rule; the CLI's and MCP's are refused. A new
    Windows machine has 2880x1800 at scale 2.
 2. **Device.** `VirtioGPU` keeps a preferred size the host changes while the machine runs. `GET_DISPLAY_INFO` and
-   `GET_EDID` answer with it. A change sets the display event and, once the driver is ready with MSI-X, notifies.
-   The driver acknowledges by clearing the event after `GET_DISPLAY_INFO` answered with the size; a clear without
-   that answer fails the change. With INTx, or before `DRIVER_OK`, the size waits for the driver's next start. A
-   reset keeps the size. The queues run on a queue of the device's own, as ADR-0042's transport allows. A transfer
-   finds a row's pages by a binary search of the backing and changes the resource's pixels in place: with a
-   linear scan, a 2880-pixel-wide transfer into a 4088-wide framebuffer of 16,384 pages took 1.1 seconds. Windows
-   shows black while it changes the mode: a frame on the old mode, the flush with which `viogpudo` sets the new
-   scanout up, and its first present after that. A new scanout counts as drawn from the first flush in which a
-   pixel of every eighth row and column has colour; until then, for up to a second, the display keeps the last
-   drawn frame and its size, for the window, screenshots, the size shown and `displayChanged`.
+   `GET_EDID` answer with it. A change sets the display event and, once the driver is ready with MSI-X, notifies. A read
+   of `events_read` with the event set shows the driver every change made so far. A change is acknowledged once the
+   driver read the event after it, cleared the event, and had a `GET_DISPLAY_INFO` after the change answer with the
+   size; the clear and the answer come in either order, which covers Linux's before and from 7.2, 0.1.302's and #1735's.
+   A clear counts only for the changes the driver read: while one came after its read, the event stays set and the
+   device notifies again, at most once a read, so that the driver's next pass takes it and a driver that clears without
+   reading is not notified without end. A clear while no event is set and an answer from before the change count for
+   nothing. Until all three have happened the change stays announced, and one not acknowledged within a second is
+   pending (point 8). With INTx, or before `DRIVER_OK`, the size waits for the driver's next start, as an announced
+   change does when the driver resets the device; the reset keeps the size. `DisplayChanges` keeps the event and the
+   changes for this GPU and the accelerated one (ADR-0193). The queues run on a queue of the device's own, as ADR-0042's
+   transport allows. A transfer finds a row's pages by a binary search of the backing and changes the resource's pixels
+   in place: with a linear scan, a 2880-pixel-wide transfer into a 4088-wide framebuffer of 16,384 pages took 1.1
+   seconds. Windows shows black while it changes the mode: a frame on the old mode, the flush with which `viogpudo` sets
+   the new scanout up, and its first present after that. A new scanout counts as drawn from the first flush in which a
+   pixel of every eighth row and column has colour; until then, for up to a second, the display keeps the last drawn
+   frame and its size, for the window, screenshots, the size shown and `displayChanged`.
 3. **Framebuffer memory.** BAR 0 is 64 MiB, so `viogpudo` takes 64 MiB at every start: 4088x4095 needs 63.9 MiB.
 4. **EDID.** The preferred timing is CVT reduced blanking at the size, at 60 Hz or else 30 Hz; established and
    standard timings list only modes no larger. `EDID` refuses a size outside the rule.

@@ -14,7 +14,7 @@ import os
 // (ADR-0188). Where the guest draws every scanout they are ports, which a monitor connects to and leaves while the
 // machine runs (ADR-0226).
 final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
-    // `scanouts`, `events`, `changes` and `resources` are guarded by `deviceLock`; `isScheduled` guards itself.
+    // `scanouts`, `changes` and `resources` are guarded by `deviceLock`; `isScheduled` guards itself.
     static let edidFeature: UInt64 = 1 << 1
     // Host memory all resources may take together: 64 MiB a port and 64 MiB more, so that the largest display's mode
     // change, which makes the new framebuffer before it frees the old, fits beside the others (ADR-0226); 256 MiB for a
@@ -28,8 +28,6 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
     // viogpudo gives its framebuffers as much memory as BAR 0 has, at each start: one of 4088 x 4095 or 5120 x 3200
     // fits (ADR-0206).
     static let barSize: UInt64 = 64 << 20
-    // VIRTIO_GPU_EVENT_DISPLAY.
-    static let displayEvent: UInt32 = 1
     static let scanoutCounts = DisplaySpec.counts
 
     // virtio_gpu removes the ramfb's framebuffer only for VGA; viogpudo would take a VGA function's BAR 0 (ADR-0057).
@@ -38,25 +36,6 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
     }
 
     private static let logger = Logger(subsystem: "com.osmates.OSMates", category: "hypervisor")
-
-    // What became of a new preferred size.
-    enum ChangeState: Equatable, Sendable {
-        // The display event is set, and the driver was told.
-        case announced
-        // The driver cleared the event after GET_DISPLAY_INFO answered with the size.
-        case acknowledged
-        // The driver takes the size when it starts next.
-        case pending(String)
-        case failed(String)
-    }
-
-    private struct Change {
-        var number: Int
-        var width: Int
-        var height: Int
-        var isServed = false
-        var state = ChangeState.announced
-    }
 
     // A display of the device: the size and scale the host prefers for it, which GET_DISPLAY_INFO and its EDID give,
     // whether a monitor is connected and where the host suggests the guest place it, the part of a resource the driver
@@ -67,7 +46,6 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
         var place: (x: Int, y: Int)?
         // What GET_DISPLAY_INFO last answered since the driver started.
         var served: (width: Int, height: Int)?
-        var change: Change?
         var shown: (resource: UInt32, rectangle: Rectangle)?
         // Whether a flush to it showed anything but black since the driver set it up on its resource.
         var isDrawn = false
@@ -86,12 +64,12 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
     let system: GuestOperatingSystem?
     let highDynamicRange: Bool
     private var scanouts: [Scanout]
-    private var events: UInt32 = 0
-    private var changes = 0
+    private var changes: DisplayChanges
     private let presented: @Sendable (_ scanout: Int, _ width: Int, _ height: Int, _ isDrawn: Bool) -> Void
     private let changed: @Sendable (_ scanout: Int) -> Void
     private let cursorChanged: @Sendable (_ scanout: Int, _ shape: CursorShape?) -> Void
-    private let work = DispatchQueue(label: "com.osmates.hypervisor.virtio-gpu")
+    // Not private: tests hold it to put a driver's steps before its work.
+    let work = DispatchQueue(label: "com.osmates.hypervisor.virtio-gpu")
     private let isScheduled = Mutex(false)
     private var resources: [UInt32: Resource] = [:]
 
@@ -214,6 +192,7 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
         let preferred = DisplaySpec(width: width, height: height, scale: scale)
         let connected = connected ?? scanouts
         self.scanouts = (0..<scanouts).map { Scanout(preferred: preferred, isConnected: $0 < max(connected, 1)) }
+        changes = DisplayChanges(scanouts: scanouts)
         self.presented = presented
         self.changed = changed
         self.cursorChanged = cursorChanged
@@ -227,27 +206,15 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
 
     // events_read, events_clear, num_scanouts and num_capsets: no capability sets.
     override func readDeviceSpecific(at offset: UInt64, width: Int) -> UInt64 {
-        Self.read(
-            AML.bytes(events) + AML.bytes(UInt32(0)) + AML.bytes(UInt32(scanoutCount)) + AML.bytes(UInt32(0)),
+        changes.read(at: offset)
+        return Self.read(
+            AML.bytes(changes.events) + AML.bytes(UInt32(0)) + AML.bytes(UInt32(scanoutCount)) + AML.bytes(UInt32(0)),
             at: offset, width: width)
     }
 
-    // Writing a bit of events_clear clears that event; events_read is the device's. One display event announces the
-    // changes of every scanout.
     override func writeDeviceSpecific(_ value: UInt64, at offset: UInt64, width: Int) {
-        guard (4..<8).contains(offset) else { return }
-        let cleared = UInt32(truncatingIfNeeded: value << (8 * (offset - 4))) & events
-        events &= ~cleared
-        let announced = scanouts.indices.filter { scanouts[$0].change?.state == .announced }
-        guard cleared & Self.displayEvent != 0, !announced.isEmpty else { return }
-        // Linux clears the event right after it rings for GET_DISPLAY_INFO, without waiting for the reply.
-        if announced.contains(where: { scanouts[$0].change?.isServed == false }) {
-            drainQueues()
-        }
-        for index in announced {
-            let isServed = scanouts[index].change?.isServed == true
-            scanouts[index].change?.state =
-                isServed ? .acknowledged : .failed("the driver cleared the display event without reading the new size")
+        if changes.write(value, at: offset) {
+            announceConfigurationChange()
         }
     }
 
@@ -260,11 +227,10 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
         }
     }
 
-    // The sizes and connections stay, as they describe the monitors; the event goes with the driver that did not take
-    // it.
+    // The sizes and connections stay, as they describe the monitors.
     override func resetDeviceSpecific() {
         resources = [:]
-        events = 0
+        changes.reset()
         for index in scanouts.indices {
             scanouts[index].shown = nil
             if scanouts[index].cursor != nil {
@@ -272,9 +238,6 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
             }
             scanouts[index].cursor = nil
             scanouts[index].served = nil
-            if scanouts[index].change?.state == .announced {
-                scanouts[index].change?.state = .pending("the driver reset the device")
-            }
             newFrame(on: index)
         }
     }
@@ -301,7 +264,7 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
     }
 
     // Which ports have a monitor, and where the host suggests the guest place each, which no guest reads yet: one
-    // display event announces the whole change, and none goes while one the driver has not cleared is set. Port 0 stays
+    // display event announces the whole change, with one notification until the driver reads the event. Port 0 stays
     // connected. With `deviceLock` taken here.
     func setConnections(_ connected: Set<Int>, places: [Int: (x: Int, y: Int)] = [:]) {
         deviceLock.withLock {
@@ -317,10 +280,7 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
                     changed = true
                 }
             }
-            guard changed else { return }
-            let isAnnounced = events & Self.displayEvent != 0
-            events |= Self.displayEvent
-            if !isAnnounced {
+            if changed, changes.raise(isDriverReady: isDriverReady, takesChanges: configurationMessageVector != nil) {
                 announceConfigurationChange()
             }
         }
@@ -333,39 +293,28 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
     // A new preferred size of a scanout, of the engine's display rule. The driver learns of it at once when it has
     // MSI-X, and otherwise when it starts next.
     func setPreferredSize(width: Int, height: Int, scale: Int = 1, scanout index: Int = 0)
-        -> (number: Int, state: ChangeState)
+        -> (number: Int, state: DisplayChanges.State)
     {
         deviceLock.withLock {
-            changes += 1
-            guard scanouts.indices.contains(index) else { return (changes, .failed("the GPU has no scanout \(index)")) }
-            let scanout = scanouts[index]
+            guard scanouts.indices.contains(index) else { return changes.refuse("the GPU has no scanout \(index)") }
             let display = DisplaySpec(width: width, height: height, scale: scale)
-            if scanout.preferred.sameSize(as: display), scanout.served.map({ $0 == (width, height) }) == true,
-                events & Self.displayEvent == 0
-            {
-                scanouts[index].change = Change(
-                    number: changes, width: width, height: height, isServed: true, state: .acknowledged)
-                return (changes, .acknowledged)
-            }
+            let isServed =
+                scanouts[index].preferred.sameSize(as: display)
+                && scanouts[index].served.map({ $0 == (width, height) }) == true
+            // viogpudo takes a configuration change only by MSI-X (ADR-0044).
+            let change = changes.change(
+                scanout: index, isServed: isServed, isDriverReady: isDriverReady,
+                takesChanges: configurationMessageVector != nil)
+            guard change.state != .acknowledged else { return change }
             scanouts[index].preferred = display
-            events |= Self.displayEvent
             announceConfigurationChange()
-            let state: ChangeState =
-                if !isDriverReady {
-                    .pending("the display driver has not started")
-                } else if configurationMessageVector == nil {
-                    .pending("the display driver does not use MSI-X")
-                } else {
-                    .announced
-                }
-            scanouts[index].change = Change(number: changes, width: width, height: height, state: state)
-            return (changes, state)
+            return change
         }
     }
 
     // Nil once a later size of its scanout replaced it.
-    func state(ofChange number: Int) -> ChangeState? {
-        deviceLock.withLock { scanouts.lazy.compactMap(\.change).first { $0.number == number }?.state }
+    func state(ofChange number: Int) -> DisplayChanges.State? {
+        deviceLock.withLock { changes.state(ofChange: number) }
     }
 
     // MARK: - Queues
@@ -487,13 +436,8 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
             return GPUScanoutMode(x: place.x, y: place.y, width: width, height: height)
         }
         for index in scanouts.indices {
-            let preferred = (scanouts[index].preferred.width, scanouts[index].preferred.height)
-            scanouts[index].served = preferred
-            if let pending = scanouts[index].change, pending.state == .announced,
-                (pending.width, pending.height) == preferred
-            {
-                scanouts[index].change?.isServed = true
-            }
+            scanouts[index].served = (scanouts[index].preferred.width, scanouts[index].preferred.height)
+            changes.served(scanout: index)
         }
         return GPUReply.displayInfo(for: header, scanouts: modes)
     }
@@ -785,7 +729,7 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
             }
             return .gpu(
                 SavedState(
-                    transport: capturedTransport(), events: events,
+                    transport: capturedTransport(), events: changes.events,
                     resources: resources.sorted { $0.key < $1.key }.map { saved($0.key, $0.value) },
                     scanouts: scanouts.map { scanout in
                         SavedScanout(
@@ -845,7 +789,7 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
                     && (scanout.isConnected || hasPorts)
             }),
             saved.scanouts.first?.isConnected == true,
-            saved.events & ~Self.displayEvent == 0, saved.resources.allSatisfy({ $0.id != 0 }),
+            saved.events & ~DisplayChanges.displayEvent == 0, saved.resources.allSatisfy({ $0.id != 0 }),
             Set(saved.resources.map(\.id)).count == saved.resources.count
         else { throw DeviceState.invalid(name, "has a display or resources this device cannot have") }
         var restored: [UInt32: Resource] = [:]
@@ -884,7 +828,7 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
         }
         try deviceLock.withLock {
             try restoreTransport(saved.transport, device: name)
-            events = saved.events
+            changes.restore(events: saved.events)
             resources = restored
             scanouts = restoredScanouts
             for index in scanouts.indices {

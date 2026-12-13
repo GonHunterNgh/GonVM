@@ -93,8 +93,9 @@ date: 2026-11-12
 4. **Displays.** A Linux display's EDID gives its size at the display's scale, as on Virtualization.framework
    (ADR-0157), and the 120 Hz extension of the engine's EDID ([ADR-0189](0189-120-hz-on-the-engine.md)); another
    system's has no size. A new size of a scanout reaches the renderer before the display event the driver reads it
-   after, and is acknowledged once `GET_DISPLAY_INFO` answered with every size the renderer took before it and the
-   driver cleared the event, in either order; the states are the 2D GPU's ([ADR-0044](0044-display-follows-the-window.md)).
+   after, and is acknowledged once the driver read the event after it, `GET_DISPLAY_INFO` answered with every size the
+   renderer took before it, and the driver cleared the event, the last two in either order, by the rule and the
+   `DisplayChanges` both GPUs share ([ADR-0044](0044-display-follows-the-window.md)).
    With several displays (ADR-0188), `GET_DISPLAY_INFO` places the scanouts side by side from scanout 0; `GET_EDID`,
    `SET_SCANOUT` and the cursor name their scanout and refuse one past the count; a flush reaches each scanout that
    shows the resource where the flushed rectangle meets it; each scanout's changes reach its display, and only the

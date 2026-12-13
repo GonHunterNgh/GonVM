@@ -41,16 +41,17 @@ date: 2026-12-05
    macOS 26, for when its run has 3D; `vm set --displays` refuses more than 1 there. On the engine Windows still takes
    a count for a clone that tries another driver (ADR-0188).
 2. **Ports.** Where the guest draws every scanout, the GPU has 4 scanouts for the run, on the engine's 2D and
-   accelerated GPUs and on Apple Virtualization's accelerated one. A port is connected while its `pmodes[i].enabled`
-   is set; a change raises `VIRTIO_GPU_EVENT_DISPLAY` once for the burst, none while an earlier one waits to be
-   cleared. Port 0 is always connected and keeps the ramfb and the machine's recorded size. In window mode ports 0 to
+   accelerated GPUs and on Apple Virtualization's accelerated one. A port is connected while its `pmodes[i].enabled` is
+   set; a change raises `VIRTIO_GPU_EVENT_DISPLAY` once for the burst until the driver reads the event; on the engine a
+   change after that read keeps the event set past the driver's clear, and the device notifies of it again (ADR-0044).
+   Port 0 is always connected and keeps the ramfb and the machine's recorded size. In window mode ports 0 to
    `displayCount - 1` are connected, and a new count applies at once to a running machine
    (`RunningMachine.setConnectedDisplays`, `MachineSettingChange.timing(for:on:)`, which on Apple Virtualization needs
    macOS 27). A port without a monitor shows nothing: screenshots, display states, waits and resizes of it are refused
-   with the displays the machine shows (`DisplayError.notConnected`). `pmodes` carry the place the host wants, which
-   no guest reads yet. The 2D GPU's pixels may take 64 MiB a port and 64 MiB more, 320 MiB. Its saved state keeps each
-   port's connection, place, size and cursor; a restore refuses another port count, and the run's own connections
-   apply once the guest runs again.
+   with the displays the machine shows (`DisplayError.notConnected`). `pmodes` carry the place the host wants, which no
+   guest reads yet. The 2D GPU's pixels may take 64 MiB a port and 64 MiB more, 320 MiB. Its saved state keeps each
+   port's connection, place, size and cursor; a restore refuses another port count, and the run's own connections apply
+   once the guest runs again.
 3. **Identity.** Each port's EDID has serial number `port + 1` and a display product serial descriptor of the same
    number in place of a dummy descriptor.
 4. **A cursor per port.** Each port keeps its cursor's shape, position and hot spot; resource 0 hides that port's
