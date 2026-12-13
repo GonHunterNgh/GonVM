@@ -430,12 +430,16 @@ What the trail and recordings cost:
   Uninterruptible waits, page-ins among them, are reported apart. A ping's wait counts from its sample, or from the
   answer to the ping before it when that came later. The thread that samples the main thread every 5 ms runs with a time
   constraint, as an audio thread does: at user-interactive QoS on a 3-core runner it took 7 samples in a 300 ms hold,
-  which read as 241 ms. Each reading says how far apart its samples were. The suite's main thread runs at
+  which read as 241 ms. Each reading says how far apart its samples were. Once a wait passes 100 ms, the sampling
+  thread suspends the main thread, copies its frame records into a buffer it allocated before, since the main thread
+  may hold the allocator's locks, and resumes it; the reading names those frames as a crash report does, so a hold on a
+  runner says what the main thread waited on. The suite's main thread runs at
   user-interactive QoS, as an app's main thread does; a command line process's runs at default QoS, which builds share.
   Each step and each tail call must still show within a second, counted less the time the main thread waited for a core
   meanwhile. `theProbeReadsEachWayTheMainThreadIsHeld` holds the main thread 300 ms by computing, by one sleep, by a
-  lock another thread holds and by a 1 ms polling sleep: each must read 250 ms or more, an idle main thread less, and
-  the sampling thread must have its time constraint.
+  lock another thread holds and by a 1 ms polling sleep: each must read 250 ms or more, an idle main thread less, the
+  sleep's frames must show `__semwait_signal` and the lock's a pthread mutex wait, and the sampling thread must have its
+  time constraint.
 - Before its steps, the open test draws in a window of its own what a process has drawn by the time Activity opens:
   the sidebar's Activity label with its SF Symbol, the window's search field, which takes the focus, and an empty
   state. It reports what that cost. A process pays for its first of each there: AppKit loads its text input frameworks

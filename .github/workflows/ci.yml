@@ -373,7 +373,7 @@ jobs:
           for figures in .build/test-results/activity-timing*.txt; do
             [ -f "$figures" ] || continue
             echo "== $figures"
-            cat "$figures"
+            xcrun swift-demangle --simplified < "$figures"
             echo
           done
 

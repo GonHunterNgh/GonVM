@@ -39,6 +39,13 @@ struct ActivityTableTimingTests {
             var own: Double
             var pings: Int
             var sampledEvery: Double
+            // The main thread's frames, innermost first, at each wait that passed `stackAfter`.
+            var stacks: [[String]]
+        }
+
+        private struct Stack {
+            var at: Double
+            var frames: [UInt]
         }
 
         struct Sample {
@@ -63,6 +70,13 @@ struct ActivityTableTimingTests {
         // Nanoseconds since the probe began, atomics as a lock the main thread waited for would count.
         private let blocked = Atomic<UInt64>(0)
         private let uninterruptible = Atomic<UInt64>(0)
+        // Blocked time at the main thread's last answer: the wait under way is what came since.
+        private let blockedAtAnswer = Atomic<UInt64>(0)
+        private let stacks = Mutex<[Stack]>([])
+
+        // A wait this long has the main thread's frames read once, which a held step names.
+        static let stackAfter = 0.1
+        static let stacksKept = 32
 
         static var now: Double { ProcessInfo.processInfo.systemUptime }
 
@@ -72,11 +86,18 @@ struct ActivityTableTimingTests {
         @MainActor
         init() {
             let main = mach_thread_self()
+            let top = UInt(bitPattern: pthread_get_stackaddr_np(pthread_self()))
+            let stack = (top - UInt(pthread_get_stacksize_np(pthread_self())))..<top
             let thread = Thread { [self] in
                 constrained.store(Self.constrainThisThread(), ordering: .relaxed)
                 var last = Self.sample(of: main)
                 var sent = -1
                 var starved: UInt64 = 0
+                // Allocated before: the main thread may be suspended holding the allocator's locks.
+                let frames = UnsafeMutableBufferPointer<UInt>.allocate(capacity: 64)
+                defer { frames.deallocate() }
+                var stackedAfter = -1
+                var stacked = 0
                 while running.load(ordering: .relaxed) {
                     var sample = Self.sample(of: main)
                     // Coalesced timers wake a polling main thread with the probe: 200 µs later it waits again.
@@ -100,6 +121,19 @@ struct ActivityTableTimingTests {
                         } else if !last.isWaiting, !sample.isWaiting {
                             starved += gap
                         }
+                        let (total, atAnswer) = (
+                            blocked.load(ordering: .relaxed), blockedAtAnswer.load(ordering: .relaxed)
+                        )
+                        let after = answered.load(ordering: .relaxed)
+                        if sample.isWaiting, total > atAnswer, Double(total - atAnswer) / 1e9 >= Self.stackAfter,
+                            after != stackedAfter, stacked < Self.stacksKept
+                        {
+                            stackedAfter = after
+                            stacked += 1
+                            let count = Self.read(main, within: stack, into: frames)
+                            let read = Stack(at: sample.at, frames: Array(frames.prefix(count)))
+                            stacks.withLock { $0.append(read) }
+                        }
                     }
                     let sampledAfter = sample.at - last.at
                     last = sample
@@ -114,6 +148,7 @@ struct ActivityTableTimingTests {
                             sample: Self.sample(of: main), blocked: self.blocked.load(ordering: .relaxed),
                             uninterruptible: self.uninterruptible.load(ordering: .relaxed))
                         self.answered.store(index, ordering: .relaxed)
+                        self.blockedAtAnswer.store(answer.blocked, ordering: .relaxed)
                         let from = self.lastAnswer.withLock { previous in
                             defer { previous = answer }
                             return previous.map { $0.sample.at > asked.sample.at ? $0 : asked } ?? asked
@@ -139,14 +174,16 @@ struct ActivityTableTimingTests {
 
         // Late and own are infinite when no ping was answered.
         func held(from start: Double, to end: Double) -> Held {
-            pings.withLock { pings in
+            let read = stacks.withLock { $0.filter { $0.at >= start && $0.at <= end } }
+            return pings.withLock { pings in
                 let within = pings.filter { $0.answered >= start && $0.asked <= end }
                 return Held(
                     late: within.map { $0.answered - $0.waitedFrom }.max() ?? .infinity,
                     busy: within.map(\.busy).max() ?? 0, blocked: within.map(\.blocked).max() ?? 0,
                     uninterruptible: within.map(\.uninterruptible).max() ?? 0,
                     own: within.map { $0.busy + $0.blocked }.max() ?? .infinity, pings: within.count,
-                    sampledEvery: within.map(\.sampledAfter).max() ?? .infinity)
+                    sampledEvery: within.map(\.sampledAfter).max() ?? .infinity,
+                    stacks: read.map { $0.frames.map(Self.symbol) })
             }
         }
 
@@ -188,6 +225,52 @@ struct ActivityTableTimingTests {
             return result == KERN_SUCCESS
         }
 
+        // The program counter, the link register and each frame record's return address up the thread's stack, read
+        // while it is suspended, which allocates nothing and takes no lock.
+        private static func read(
+            _ thread: thread_act_t, within stack: Range<UInt>, into frames: UnsafeMutableBufferPointer<UInt>
+        ) -> Int {
+            guard frames.count > 2, thread_suspend(thread) == KERN_SUCCESS else { return 0 }
+            defer { thread_resume(thread) }
+            var state = arm_thread_state64_t()
+            var count = mach_msg_type_number_t(MemoryLayout<arm_thread_state64_t>.size / MemoryLayout<natural_t>.size)
+            let result = withUnsafeMutablePointer(to: &state) {
+                $0.withMemoryRebound(to: natural_t.self, capacity: Int(count)) {
+                    thread_get_state(thread, ARM_THREAD_STATE64, $0, &count)
+                }
+            }
+            guard result == KERN_SUCCESS else { return 0 }
+            frames[0] = UInt(state.__pc)
+            frames[1] = UInt(state.__lr)
+            var read = 2
+            var record = UInt(state.__fp)
+            while read < frames.count, record % 16 == 0, stack.contains(record), stack.contains(record + 15) {
+                let words = UnsafePointer<UInt>(bitPattern: record)!
+                let (caller, returnAddress) = (words[0], words[1])
+                // A leaf with a frame of its own saved the link register as its return address.
+                if returnAddress != 0, read > 2 || returnAddress != frames[1] {
+                    frames[read] = returnAddress
+                    read += 1
+                }
+                guard caller > record else { break }
+                record = caller
+            }
+            return read
+        }
+
+        // The image, symbol and offset of an address, as a crash report names a frame.
+        static func symbol(_ address: UInt) -> String {
+            var info = Dl_info()
+            guard dladdr(UnsafeRawPointer(bitPattern: address), &info) != 0, let path = info.dli_fname else {
+                return "0x" + String(address, radix: 16)
+            }
+            let image = URL(filePath: String(cString: path)).lastPathComponent
+            guard let name = info.dli_sname, let start = info.dli_saddr else {
+                return "\(image) + \(address - UInt(bitPattern: info.dli_fbase))"
+            }
+            return "\(image) \(String(cString: name)) + \(address - UInt(bitPattern: start))"
+        }
+
         private static func sample(of thread: thread_act_t) -> Sample {
             let at = now
             var info = thread_basic_info()
@@ -225,7 +308,7 @@ struct ActivityTableTimingTests {
     static func words(_ held: MainThreadProbe.Held) -> String {
         "main thread held at most \(ms(held.own)) (busy \(ms(held.busy)), blocked \(ms(held.blocked)), "
             + "uninterruptible \(ms(held.uninterruptible))), late at most \(ms(held.late)), \(held.pings) pings, "
-            + "sampled every \(ms(held.sampledEvery)) at most, " + load
+            + "sampled every \(ms(held.sampledEvery)) at most, " + load + stacks(held)
     }
 
     // ADR-0107 point 7 bounds the main thread's own time; how late it answers also counts cores other processes had.
@@ -236,6 +319,10 @@ struct ActivityTableTimingTests {
         #expect(
             held.own < stall, "\(name) held the main thread \(ms(held.own)), \(words(held))",
             sourceLocation: sourceLocation)
+    }
+
+    static func stacks(_ held: MainThreadProbe.Held) -> String {
+        held.stacks.map { "\nthe main thread waiting:\n  " + $0.joined(separator: "\n  ") }.joined()
     }
 
     static var load: String {
@@ -816,17 +903,18 @@ struct ActivityTableTimingTests {
         let probe = MainThreadProbe()
         defer { probe.stop() }
         let lock = NSLock()
-        let ways: [(String, () -> Void)] = [
+        // Each way, with a frame its wait shows.
+        let ways: [(String, String?, () -> Void)] = [
             (
-                "computing",
+                "computing", nil,
                 {
                     let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
                     while clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) < start + 300_000_000 {}
                 }
             ),
-            ("one sleep", { usleep(300_000) }),
+            ("one sleep", "__semwait_signal", { usleep(300_000) }),
             (
-                "a lock another thread holds",
+                "a lock another thread holds", "pthread_mutex",
                 {
                     let holding = DispatchSemaphore(value: 0)
                     Thread {
@@ -842,7 +930,7 @@ struct ActivityTableTimingTests {
                 }
             ),
             (
-                "a 1 ms polling sleep",
+                "a 1 ms polling sleep", nil,
                 {
                     let end = MainThreadProbe.now + 0.3
                     while MainThreadProbe.now < end {
@@ -858,15 +946,21 @@ struct ActivityTableTimingTests {
             report.append(
                 "\(name): read as \(Self.ms(held.own)) (busy \(Self.ms(held.busy)), blocked \(Self.ms(held.blocked)), "
                     + "uninterruptible \(Self.ms(held.uninterruptible))), late at most \(Self.ms(held.late)), "
-                    + "\(held.pings) pings, sampled every \(Self.ms(held.sampledEvery)) at most, \(Self.load)")
+                    + "\(held.pings) pings, sampled every \(Self.ms(held.sampledEvery)) at most, \(Self.load)"
+                    + Self.stacks(held))
             return held
         }
-        for (name, hold) in ways {
+        for (name, frame, hold) in ways {
             try await Task.sleep(for: .milliseconds(50))
             let start = MainThreadProbe.now
             hold()
             let held = try await read(name, from: start, to: MainThreadProbe.now)
             #expect(held.own >= 0.25, "\(name) read as \(Self.ms(held.own)), \(Self.words(held))")
+            if let frame {
+                #expect(
+                    held.stacks.contains { $0.contains { $0.contains(frame) } },
+                    "\(name): no stack shows \(frame)\(Self.stacks(held))")
+            }
         }
         #expect(probe.isTimeConstrained, "the sampling thread runs without its time constraint")
         let start = MainThreadProbe.now

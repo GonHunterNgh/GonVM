@@ -97,7 +97,7 @@ actor DisplayResizing {
         self.engine = engine
         self.system = system
         self.timing = timing
-        now = suspendingInstants(on: timing.clock)
+        now = instants(of: SuspendingClock(), on: timing.clock)
         self.agent = agent
         self.placePointer = placePointer
         self.log = log
