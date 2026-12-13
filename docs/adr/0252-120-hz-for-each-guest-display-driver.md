@@ -125,11 +125,14 @@ viogpudo does not.
   no rate in the modes (ADR-0189).
 - `edid-decode --check` reads every block, and flags what the points above choose: no display parameters block, no
   preferred DisplayID timing for Linux, and for viogpu3d a base block without its preferred timing and a CTA-861
-  native count with no detailed timing to count.
-- Seen on 2026-12-14 with Windows 11 on ARM and Debian 13: Windows with 3D and a 120 Hz screen counted listed 11 modes
-  at 120 Hz, DWM at 120 a second and 600 Direct3D 11 presents in 5.0 s, through resizes to 2560 x 1600 and 3024 x 1964;
-  without one, 11 modes at 60 Hz; on the 2D GPU the same EDID and modes as before. Linux listed 2880 x 1800 and
-  3024 x 1964 at 60 Hz preferred and at 120.000 Hz, on both GPUs, and Xfce switched to 120 and back.
+  native count with no detailed timing to count. libdisplay-info 0.1.1 parses every Linux EDID, and reports non-zero
+  padding for any DisplayID section its blocks fill, from a size it keeps from the last block.
+- Seen on 2026-12-14 with Windows 11 on ARM and Debian 13 (Linux 6.12): Windows with 3D and a 120 Hz screen counted
+  listed 11 modes at 120 Hz, DWM at 120 a second and 600 Direct3D 11 presents in 5.0 s, through resizes to
+  2560 x 1600 and 3024 x 1964; without one, 11 modes at 60 Hz; on the 2D GPU the same EDID and modes as before. With
+  points 2 and 5 as they stand, a fresh clone's 3D driver started at 120 Hz after viogpudo had run the GPU without
+  VIRGL, and Linux listed 2880 x 1800 and 3024 x 1964 at 60 Hz preferred and at 120 Hz from the Type I timing, on both
+  GPUs; Xfce switched to 120 and back.
 - Not seen: the host window's rate on a ProMotion screen, as the test Mac's screens are 60 Hz.
 
 ## Alternatives
