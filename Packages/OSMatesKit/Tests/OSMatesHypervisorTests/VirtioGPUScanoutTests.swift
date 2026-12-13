@@ -230,18 +230,17 @@ import Testing
         #expect(gpu.setPreferredSize(width: 1280, height: 800, scanout: 2).state == .failed("the GPU has no scanout 2"))
     }
 
-    @Test func aClearWithoutDisplayInfoFailsEveryAnnouncedScanout() {
-        let first = gpu.setPreferredSize(width: 1280, height: 800, scanout: 0)
-        let second = gpu.setPreferredSize(width: 1600, height: 1000, scanout: 1)
+    @Test func oneClearCountsForEveryAnnouncedScanout() {
+        let changes = [
+            gpu.setPreferredSize(width: 1280, height: 800, scanout: 0),
+            gpu.setPreferredSize(width: 1600, height: 1000, scanout: 1),
+        ]
 
         VirtioGPUTests.clearEvents(1, on: driver)
+        #expect(changes.map { gpu.state(ofChange: $0.number) } == [.announced, .announced])
+        _ = VirtioGPUTests.displayInfo(on: driver, gpu)
 
-        for change in [first, second] {
-            guard case .failed = gpu.state(ofChange: change.number) else {
-                Issue.record("change \(change.number) did not fail")
-                continue
-            }
-        }
+        #expect(changes.map { gpu.state(ofChange: $0.number) } == [.acknowledged, .acknowledged])
     }
 
     // The sizes stay, as they describe the monitors; what the scanouts show goes.

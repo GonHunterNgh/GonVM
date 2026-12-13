@@ -196,7 +196,7 @@ import Testing
     @Test func reportsAFailedAcknowledgement() async throws {
         let (runner, coordinator, run) = try await running()
         try await settled(coordinator)
-        let reason = "the driver cleared the display event without reading the new size"
+        let reason = "a later size replaced it"
         try machine.deviceResults = [.failed(reason)]
 
         let result = try await runner.resizeDisplay(DisplaySpec(width: 1600, height: 1000))

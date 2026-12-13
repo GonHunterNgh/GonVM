@@ -429,6 +429,41 @@ typealias V = VirglRequests
         #expect(device.setPreferredSize(DisplaySpec(width: 100, height: 100), scanout: 0).state.isFailed)
     }
 
+    // Linux rings for GET_DISPLAY_INFO and clears the event before the renderer answers.
+    @Test func acknowledgesARingAClearThenTheReply() throws {
+        let harness = try AcceleratedGPUHarness()
+        defer { harness.device.stop() }
+        harness.start()
+        let change = harness.device.setPreferredSize(DisplaySpec(width: 1920, height: 1200), scanout: 0)
+
+        let posted = harness.post(V.header(0x0100))
+        harness.driver.setCommon(0x2004, 1)
+
+        let written = try #require(harness.written(posted.head, on: 0))
+        let info = Data(harness.driver.read(posted.reply, count: written))
+        #expect(Array(info[24..<48]) == V.words(0, 0, 1920, 1200, 1, 0))
+        #expect(harness.device.state(ofChange: change.number) == .acknowledged)
+    }
+
+    // The machine calls a change no driver read pending after a second; a reset makes it wait for the next driver,
+    // which reads the size at its start.
+    @Test func aClearWithoutAReadStaysAnnouncedUntilAReset() throws {
+        let harness = try AcceleratedGPUHarness()
+        defer { harness.device.stop() }
+        harness.start()
+        let change = harness.device.setPreferredSize(DisplaySpec(width: 1920, height: 1200), scanout: 0)
+
+        harness.driver.setCommon(0x2004, 1)
+        harness.device.finishWork()
+        #expect(harness.device.state(ofChange: change.number) == .announced)
+        harness.driver.setCommon(0x14, 0, width: 1)
+        harness.start()
+
+        let info = try #require(harness.send(V.header(0x0100)))
+        #expect(Array(info[24..<48]) == V.words(0, 0, 1920, 1200, 1, 0))
+        #expect(harness.device.state(ofChange: change.number) == .pending("the driver reset the device"))
+    }
+
     @Test func waitsForTheNextDriverWithoutMSIX() throws {
         let harness = try AcceleratedGPUHarness()
         defer { harness.device.stop() }
@@ -613,7 +648,7 @@ typealias V = VirglRequests
     }
 }
 
-extension VirtioGPU.ChangeState {
+extension DisplayChanges.State {
     var isFailed: Bool {
         if case .failed = self { true } else { false }
     }
