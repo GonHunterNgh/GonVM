@@ -125,6 +125,10 @@ public struct VirtualMachineEvent: Codable, Hashable, Sendable, Identifiable {
         case windowsDriversInstalling(set: String, snapshot: String)
         case windowsDriversInstalled(WindowsDriverReport)
         case windowsDriversNotInstalled(reason: String, retries: Bool)
+        // The worker installed Microsoft's Compatibility Pack for the account at the screen, by the version Windows
+        // lists, or why it did not; the next boot tries again (ADR-0251).
+        case compatibilityPackInstalled(version: String)
+        case compatibilityPackNotInstalled(reason: String)
         // A run of a machine with Rosetta started without it, and why; the guest registered it, once a run, or did not,
         // once each new reason (ADR-0134).
         case rosettaUnavailable(RosettaAvailability)
@@ -236,6 +240,10 @@ extension VirtualMachineEvent.Kind: CustomStringConvertible, HostTextConvertible
         case .windowsDriversInstalled(let report): Self.text(of: report)
         case .windowsDriversNotInstalled(let reason, let retries):
             "Windows drivers not installed: \(guest: reason)" + (retries ? "; the next cold start tries again" : "")
+        case .compatibilityPackInstalled(let version):
+            "Microsoft's Compatibility Pack \(guest: version) is installed, for OpenGL and OpenCL on the GPU"
+        case .compatibilityPackNotInstalled(let reason):
+            "Microsoft's Compatibility Pack was not installed: \(guest: reason); Windows' next start tries again"
         case .rosettaNotRegistered(let reason): "the guest did not set up Rosetta: \(guest: reason)"
         case .screenKeptOn(let account?): "\(guest: account)'s screen saver does not start while the guest is idle"
         case .screenNotKeptOn(let reason):
@@ -290,6 +298,7 @@ extension VirtualMachineEvent.Kind: CustomStringConvertible, HostTextConvertible
             .workspaceKept, .workspaceForgotten, .stopCodeShown, .guestKernelFault, .notStartedAtLogin,
             .notStartedWhenReady,
             .watchdogLeftStopped, .watchdogRefused, .windowsDriversInstalled, .windowsDriversNotInstalled,
+            .compatibilityPackInstalled, .compatibilityPackNotInstalled,
             .rosettaNotRegistered, .screenNotKeptOn, .screenKeptOn(account: .some), .returnPathsChanged:
             text.description
         case .screenKeptOn(account: nil): "the guest's display stays on and its screen unlocked while idle"
@@ -664,6 +673,9 @@ extension VirtualMachineEvent.Kind {
                     "results": AuditValue(report.results.spoken),
                 ]
             )
+        // A package OSMates installs in the guest, by the version Windows lists (ADR-0251).
+        case .compatibilityPackInstalled(let version):
+            ("compatibilityPackInstalled", ["version": AuditValue(version)])
         case .guestRequest(let action, let snapshot, let outcome):
             (
                 "guestRequest",
@@ -748,6 +760,7 @@ extension VirtualMachineEvent.Kind {
             .automaticSnapshotFailed, .automaticSnapshotWithoutMemory, .retentionFailed, .clockChanged,
             .forwardUnavailable, .forwardRefused, .sharesMounted, .sharesNotMounted, .shareReplayCollapsed,
             .shareReplayOff, .soundUnavailable, .displayFellBack, .displayRecovered, .windowsDriversNotInstalled,
+            .compatibilityPackNotInstalled,
             .gpuPages, .rosettaUnavailable, .rosettaRegistered, .rosettaNotRegistered, .memoryOverBudget,
             .memoryWithinBudget,
             .discInserted, .discEjected, .discUnavailable, .screenKeptOn, .screenNotKeptOn, .watchdogRestarting,
@@ -792,6 +805,7 @@ extension VirtualMachineEvent.Kind: EncodedCases {
         case gpuPages
         case camera
         case windowsDriversInstalling, windowsDriversInstalled, windowsDriversNotInstalled, rosettaUnavailable
+        case compatibilityPackInstalled, compatibilityPackNotInstalled
         case rosettaRegistered, rosettaNotRegistered, guestRequest, guestRequestsRefused, guestRequestsLimited
         case memoryOverBudget, memoryWithinBudget
         case egressBlocked, egressChanged
@@ -879,6 +893,8 @@ extension VirtualMachineEvent.Kind: EncodedCases {
         case .windowsDriversInstalling: .windowsDriversInstalling
         case .windowsDriversInstalled: .windowsDriversInstalled
         case .windowsDriversNotInstalled: .windowsDriversNotInstalled
+        case .compatibilityPackInstalled: .compatibilityPackInstalled
+        case .compatibilityPackNotInstalled: .compatibilityPackNotInstalled
         case .rosettaUnavailable: .rosettaUnavailable
         case .rosettaRegistered: .rosettaRegistered
         case .rosettaNotRegistered: .rosettaNotRegistered
@@ -1001,6 +1017,8 @@ extension VirtualMachineEvent.Kind {
         case .windowsDriversInstalled: self = .windowsDriversInstalled(try coded.value("report"))
         case .windowsDriversNotInstalled:
             self = .windowsDriversNotInstalled(reason: try coded.value("reason"), retries: try coded.value("retries"))
+        case .compatibilityPackInstalled: self = .compatibilityPackInstalled(version: try coded.value("version"))
+        case .compatibilityPackNotInstalled: self = .compatibilityPackNotInstalled(reason: try coded.value("reason"))
         case .rosettaUnavailable: self = .rosettaUnavailable(try coded.value("availability"))
         case .rosettaRegistered: self = .rosettaRegistered(byGuest: try coded.value("byGuest"))
         case .rosettaNotRegistered: self = .rosettaNotRegistered(reason: try coded.value("reason"))
@@ -1238,6 +1256,12 @@ extension VirtualMachineEvent.Kind {
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(reason, "reason")
             try values.encode(retries, "retries")
+        case .compatibilityPackInstalled(let version):
+            var values = CaseEncoder.values(encodedCase, to: encoder)
+            try values.encode(version, "version")
+        case .compatibilityPackNotInstalled(let reason):
+            var values = CaseEncoder.values(encodedCase, to: encoder)
+            try values.encode(reason, "reason")
         case .rosettaUnavailable(let availability):
             var values = CaseEncoder.values(encodedCase, to: encoder)
             try values.encode(availability, "availability")

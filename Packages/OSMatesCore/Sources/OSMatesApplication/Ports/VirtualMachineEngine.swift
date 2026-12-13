@@ -84,6 +84,8 @@ public protocol RunningMachine: Sendable {
     var memorySaving: MemorySaving { get async }
     // The virtio GPU the engine gave this run; nil without one, or on an engine that has no choice of GPU (ADR-0193).
     var virtioGPU: VirtioGPUKind? { get async }
+    // The run's GPU offers a Windows guest Direct3D 12 through its Direct3D capability set (ADR-0193).
+    var gpuOffersDirect3D12: Bool { get async }
     // Saves the running machine into `files` with its guest held, then `commit`, then turns it off without the guest
     // running again: the events end with `suspended`. A save or a commit that fails lets the guest run on (ADR-0064).
     func suspend(into files: SavedStateFiles, commit: @escaping @Sendable (SavedMachine) throws -> Void) async throws
@@ -216,6 +218,10 @@ public protocol RunningMachine: Sendable {
 extension RunningMachine {
     public var virtioGPU: VirtioGPUKind? {
         get async { nil }
+    }
+
+    public var gpuOffersDirect3D12: Bool {
+        get async { false }
     }
 
     public func perform(_ actions: [InputAction]) async throws {

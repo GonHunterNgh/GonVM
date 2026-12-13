@@ -420,9 +420,10 @@ date: 2026-11-12
     library without it leaves both bits out, whatever the environment's `NPT_CAPSET_*` overrides say, and the context's
     process binds none of them, so a guest that calls one anyway gets a failure, and programs that need Direct3D 12 or
     9 fail to start or fall back as on a PC without them. The worker's log says the run's Direct3D contexts may use
-    Direct3D 12, or names the library that lacks it. A Debug build's `DeveloperDirect3D12` default, which named the
-    machines that got Direct3D 12 before every build had it, is gone with its checks in `release.sh` and
-    `DebugOnlySwitchTests`.
+    Direct3D 12, or names the library that lacks it, and the engine tells the runner whether the set offers it
+    (`RunningMachine.gpuOffersDirect3D12`), for [ADR-0251](0251-windows-compatibility-pack-on-direct3d-12.md)'s
+    OpenGL. A Debug build's `DeveloperDirect3D12` default, which named the machines that got Direct3D 12 before every
+    build had it, is gone with its checks in `release.sh` and `DebugOnlySwitchTests`.
   - The package: `ThirdParty/viogpu3d` pins its release's zip by SHA-256, and `scripts/build/build-guest-agent.sh`
     downloads it into the app's `WindowsDrivers/viogpu3d`; `WindowsGraphicsDriver.current` names the zip, where it
     keeps the INF and the INF's DriverVer version, by which Windows shows the package on a device. Windows checks each

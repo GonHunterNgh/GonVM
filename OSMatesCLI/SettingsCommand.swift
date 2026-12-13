@@ -409,9 +409,11 @@ extension VirtualMachineCommand {
                     It changes only while the machine is shut down. --no-3d goes back to the engine's 2D display. A \
                     Linux machine with 3D can't be suspended or keep its memory in a snapshot. On Windows, a suspend \
                     or a snapshot with memory restarts the GPU, and most open apps quit, as Windows' own apps draw \
-                    with it too. Windows machines have it unless it is turned off, and so do ubuntu-26.04-desktop, \
-                    debian-13-desktop, omarchy and fedora-44-workstation-iso machines from their creation. With it \
-                    off, Windows draws Direct3D on its processors.
+                    with it too. Windows gets OpenGL on the GPU from Microsoft's OpenCL, OpenGL, and Vulkan \
+                    Compatibility Pack, which OSMates installs from the Microsoft Store once someone signs in. Windows \
+                    machines have it unless it is turned off, and so do ubuntu-26.04-desktop, debian-13-desktop, \
+                    omarchy and fedora-44-workstation-iso machines from their creation. With it off, Windows draws \
+                    Direct3D on its processors.
                     """))
         var graphics3D: Bool?
 

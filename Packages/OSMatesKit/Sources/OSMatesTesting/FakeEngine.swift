@@ -16,6 +16,7 @@ public final class FakeEngine: VirtualMachineEngine {
     private let startFailure = Mutex<(error: any Error, staysRunning: Bool)?>(nil)
     private let saving = Mutex(MemorySaving.supported)
     private let gpuKind = Mutex<VirtioGPUKind?>(nil)
+    private let gpuDirect3D12 = Mutex(false)
     private let hasInput = Mutex(true)
 
     private struct Preparation {
@@ -41,6 +42,12 @@ public final class FakeEngine: VirtualMachineEngine {
     public var virtioGPU: VirtioGPUKind? {
         get { gpuKind.withLock { $0 } }
         set { gpuKind.withLock { $0 = newValue } }
+    }
+
+    // Whether new machines' GPU offers Direct3D 12 (ADR-0193).
+    public var gpuOffersDirect3D12: Bool {
+        get { gpuDirect3D12.withLock { $0 } }
+        set { gpuDirect3D12.withLock { $0 = newValue } }
     }
 
     // What restores of new machines throw: `MachineRestoreFailure.notRestored` leaves the machine as it was (ADR-0079).
@@ -212,6 +219,7 @@ public final class FakeEngine: VirtualMachineEngine {
         machine.restoreFailure = restoreFailure
         machine.setMemorySaving(memorySaving)
         machine.virtioGPU = virtioGPU
+        machine.gpuOffersDirect3D12 = gpuOffersDirect3D12
         machine.buildSound(macHasInput: macHasInput)
         machine.loadDiscs(discs, takes: takesDiscs, guest: discGuest)
         if holdsStarts {
@@ -318,6 +326,7 @@ public final class FakeMachine: RunningMachine {
         var order: EventOrder?
         var memorySaving = MemorySaving.supported
         var virtioGPU: VirtioGPUKind?
+        var gpuOffersDirect3D12 = false
         var suspends: [URL] = []
         var suspendFailure: (any Error)?
         var suspendHold = Hold()
@@ -568,6 +577,11 @@ public final class FakeMachine: RunningMachine {
     public var virtioGPU: VirtioGPUKind? {
         get { state.withLock { $0.virtioGPU } }
         set { state.withLock { $0.virtioGPU = newValue } }
+    }
+
+    public var gpuOffersDirect3D12: Bool {
+        get { state.withLock { $0.gpuOffersDirect3D12 } }
+        set { state.withLock { $0.gpuOffersDirect3D12 = newValue } }
     }
 
     // The folders suspends saved into.

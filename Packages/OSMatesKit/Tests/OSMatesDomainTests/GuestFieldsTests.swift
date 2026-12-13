@@ -90,6 +90,7 @@ import Testing
                     WindowsDriverPass(set: "0123456789abcdef", name: "set", snapshot: UUID(), snapshotName: "Before"),
                     results: [WindowsDriverResult(item: .netkvm, outcome: .failed, exitCode: 5, output: words)])),
             .windowsDriversNotInstalled(reason: words, retries: true),
+            .compatibilityPackInstalled(version: words), .compatibilityPackNotInstalled(reason: words),
             .rosettaNotRegistered(reason: words),
             .guestRequest(action: "revert", snapshot: words, outcome: "reverted"),
             .egressBlocked(EgressBlock(destination: words, port: 443, transport: .tcp, reason: .noRule)),

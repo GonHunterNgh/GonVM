@@ -2271,6 +2271,60 @@
           },
           {
             "properties": {
+              "compatibilityPackInstalled": {
+                "properties": {
+                  "version": {
+                    "properties": {
+                      "guestData": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "guestData"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "compatibilityPackInstalled"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "compatibilityPackNotInstalled": {
+                "properties": {
+                  "reason": {
+                    "properties": {
+                      "guestData": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "guestData"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "compatibilityPackNotInstalled"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
               "rosettaRegistered": {
                 "properties": {
                   "byGuest": {

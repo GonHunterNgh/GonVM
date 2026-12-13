@@ -12,7 +12,9 @@ the worker's bundle embeds it in `Contents/Frameworks`, signed as its other libr
 rpath finds it by name. It links nothing but macOS.
 
 Every build carries DXMT's Direct3D 12, and every Windows machine with 3D reaches it, Direct3D 9 included through
-Windows' D3D9On12 ([ADR-0193](../../docs/adr/0193-accelerated-gpu-on-the-engine.md)'s Windows amendment).
+Windows' D3D9On12 ([ADR-0193](../../docs/adr/0193-accelerated-gpu-on-the-engine.md)'s Windows amendment). OpenGL
+reaches it through Microsoft's Compatibility Pack, which OSMates installs in such a machine
+([ADR-0251](../../docs/adr/0251-windows-compatibility-pack-on-direct3d-12.md)).
 
 - Upstream: <https://github.com/3Shain/dxmt>, `main` at `ca4f7fb1865e`, the v0.81 release (2026-12-08). Upstream builds
   DXMT for Wine; its native build has no single library, no interface for an embedder such as the render server, and

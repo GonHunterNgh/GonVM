@@ -1056,6 +1056,13 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   `PATH` set to the system's folders, so that no folder a guest user can write is searched. What a failed tool wrote
   reaches the host as the guest's words, its first KiB in the event and none in `config.json`; the pass adds no parser
   ([ADR-0114](adr/0114-windows-driver-updates-and-display-recovery.md)).
+- On a Windows machine whose GPU offers Direct3D 12, the worker has the agent install Microsoft's Compatibility Pack
+  from the Microsoft Store with winget, as the account signed in at the screen and with that account's own `PATH`,
+  since the Store registers a package for one account and winget does not run as LocalSystem. `cmd.exe` and Windows
+  PowerShell run by their full paths; that account can put another `winget` ahead of the Store's on its `PATH`, which
+  then runs with no more than the account's own rights. What winget wrote reaches the host as the guest's words, its
+  last line in the event, and the pack's version only once it reads as an MSIX version
+  ([ADR-0251](adr/0251-windows-compatibility-pack-on-direct3d-12.md)).
 - `trust/set` takes the credential authority's certificate, one DER SEQUENCE of at most 16 KiB. In Linux and macOS it
   writes it where only root writes: the distribution's anchor folder, `/etc/osmates` and
   `/Library/Application Support/OSMates`. It runs the distribution's trust tool from the system's folders with `PATH`

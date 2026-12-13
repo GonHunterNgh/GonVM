@@ -589,6 +589,13 @@ such a screen, a Debug build counts one for the machines its `TestHighRefreshScr
 resize from the host keeps 120 Hz; without it, that every mode is 60 Hz. The same clone after `vm set --no-3d` lists
 the modes the 2D GPU listed before. The window's own rate on a ProMotion screen is a hand check.
 
+On such a machine the worker also installs Microsoft's Compatibility Pack from the Store for each account that signs
+in, after the agent serves and once a boot, so OpenGL programs get OpenGL on Direct3D 12 in place of GDI's 1.1. Look
+for "Compatibility Pack" in `osmates vm logs <clone> --source worker` and for `compatibilityPackInstalled` or
+`compatibilityPackNotInstalled` in `osmates vm events <clone>`; in the guest, `Get-AppxPackage
+Microsoft.D3DMappingLayers` as the account shows the version. The pack's Vulkan sits beside Venus, so a Vulkan test
+should name the device it ran on (ADR-0251).
+
 A Windows 3D driver under development, such as OSMates' own viogpu3d, is test-signed, so it loads only with Secure
 Boot off and test signing on. A Debug build turns Secure Boot off on a shut-down clone:
 `osmates vm set <clone> --no-secure-boot`, and `--secure-boot` turns it on again. It writes EDK2's `SecureBootEnable`

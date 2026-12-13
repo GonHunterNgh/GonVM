@@ -2052,6 +2052,44 @@
         },
         {
           "properties": {
+            "compatibilityPackInstalled": {
+              "properties": {
+                "version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "compatibilityPackInstalled"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "compatibilityPackNotInstalled": {
+              "properties": {
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "compatibilityPackNotInstalled"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
             "rosettaRegistered": {
               "properties": {
                 "byGuest": {

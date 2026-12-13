@@ -319,6 +319,8 @@ public actor VirtualMachineRunner {
     var graphicsDriverBoot: Int?
     var graphicsDriverWork: String?
     var guestRestarts = 0
+    // Microsoft's Compatibility Pack for each account of this boot, on a GPU with Direct3D 12 (ADR-0251).
+    var compatibilityPack = RunnerCompatibilityPack()
     // The agent stopped the GPU for a save in this run, and a run restored with it stopped starts it at the agent's
     // hand-out; a guest restart starts it anyway (ADR-0248).
     var gpuStoppedForSave = false
@@ -1900,6 +1902,7 @@ public actor VirtualMachineRunner {
         if case .signedIn = event {
             await forEachResizing { await $0.userSignedIn() }
             startPartitionGrowth()
+            startCompatibilityPack()
         }
         switch event {
         case .loginScreen, .signedIn: checkGPUDrew()
@@ -2217,6 +2220,7 @@ public actor VirtualMachineRunner {
         startShareMount()
         startPartitionGrowth()
         startUSBControllersCheck()
+        startCompatibilityPack()
         await forEachResizing { await $0.agentConnected() }
         await followDisplayLayout(with: agent)
         await keepClock(with: agent, timeout: timing.heartbeatTimeout)
