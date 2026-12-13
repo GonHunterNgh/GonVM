@@ -621,10 +621,11 @@ extension VirtioGPUTests {
         #expect(Int(edid[59]) | Int(edid[61] >> 4) << 8 == 1000)
     }
 
-    // viogpudo 0.1.302 reads the new size on the configuration interrupt, then clears the event.
-    @Test func acknowledgesAReadThenAClear() {
+    // viogpudo 0.1.302 reads the event and the new size on the configuration interrupt, then clears the event.
+    @Test func acknowledgesAnAnswerThenAClear() {
         let (driver, gpu) = Self.driven()
         let change = gpu.setPreferredSize(width: 1600, height: 1000)
+        #expect(Self.events(of: driver) == 1)
         #expect(Self.displayInfo(on: driver, gpu) == [1600, 1000])
         #expect(gpu.state(ofChange: change.number) == .announced)
 
@@ -634,15 +635,21 @@ extension VirtioGPUTests {
         #expect(Self.events(of: driver) == 0)
     }
 
-    // Linux rings for GET_DISPLAY_INFO and clears the event at once, before the device's queue has run.
+    // Linux before 7.2 reads the event, rings for GET_DISPLAY_INFO and clears the event at once, before the device's
+    // queue has run; from 7.2 on it clears once the answer came, as viogpudo 0.1.302 does.
     @Test func acknowledgesARingAClearThenTheReply() {
         let (driver, gpu) = Self.driven()
         let change = gpu.setPreferredSize(width: 1600, height: 1000)
+        let held = DispatchSemaphore(value: 0)
+        gpu.work.async { held.wait() }
         let room = driver.room(408)
+        #expect(Self.events(of: driver) == 1)
         driver.post(on: 0, readable: [driver.buffer(VirtioGPURequests.header(0x0100))], writable: [room])
 
         driver.notify(0)
         Self.clearEvents(1, on: driver)
+        #expect(gpu.state(ofChange: change.number) == .announced, "the queue has not answered")
+        held.signal()
         gpu.finishWork()
 
         #expect(gpu.state(ofChange: change.number) == .acknowledged)
@@ -650,11 +657,12 @@ extension VirtioGPUTests {
         #expect([info.le(UInt32.self, at: 32), info.le(UInt32.self, at: 36)] == [1600, 1000])
     }
 
-    // viogpudo of virtio-win/kvm-guest-drivers-windows#1735 clears the event before it asks, so that a change made
-    // while it reads sets the event again.
-    @Test func acknowledgesAClearThenARead() {
+    // viogpudo of virtio-win/kvm-guest-drivers-windows#1735 reads and clears the event before it asks, so that a change
+    // made while it asks sets the event again.
+    @Test func acknowledgesAClearThenAnAnswer() {
         let (driver, gpu) = Self.driven()
         let change = gpu.setPreferredSize(width: 1600, height: 1000)
+        #expect(Self.events(of: driver) == 1)
 
         Self.clearEvents(1, on: driver)
         #expect(gpu.state(ofChange: change.number) == .announced)
@@ -665,9 +673,10 @@ extension VirtioGPUTests {
     }
 
     // The machine calls it pending after a second (ADR-0044).
-    @Test func aClearWithoutAReadStaysAnnounced() {
+    @Test func aClearWithoutAnAnswerStaysAnnounced() {
         let (driver, gpu) = Self.driven()
         let change = gpu.setPreferredSize(width: 1600, height: 1000)
+        #expect(Self.events(of: driver) == 1)
 
         Self.clearEvents(1, on: driver)
         Self.clearEvents(1, on: driver)
@@ -676,19 +685,23 @@ extension VirtioGPUTests {
         #expect(gpu.state(ofChange: change.number) == .announced)
     }
 
-    @Test func countsOnlyAReadAndAClearAfterTheChange() {
+    @Test func countsOnlyAReadAClearAndAnAnswerAfterTheChange() {
         let (driver, gpu) = Self.driven()
         _ = Self.displayInfo(on: driver, gpu)
-        let readBefore = gpu.setPreferredSize(width: 1600, height: 1000)
+        let answeredBefore = gpu.setPreferredSize(width: 1600, height: 1000)
+        _ = Self.events(of: driver)
         Self.clearEvents(1, on: driver)
-        #expect(gpu.state(ofChange: readBefore.number) == .announced, "the read had the size before")
+        #expect(gpu.state(ofChange: answeredBefore.number) == .announced, "the answer had the size before")
         _ = Self.displayInfo(on: driver, gpu)
-        #expect(gpu.state(ofChange: readBefore.number) == .acknowledged)
+        #expect(gpu.state(ofChange: answeredBefore.number) == .acknowledged)
 
         Self.clearEvents(1, on: driver)
         let clearedBefore = gpu.setPreferredSize(width: 1280, height: 800)
         _ = Self.displayInfo(on: driver, gpu)
         #expect(gpu.state(ofChange: clearedBefore.number) == .announced, "no event was set at the clear")
+        Self.clearEvents(1, on: driver)
+        #expect(gpu.state(ofChange: clearedBefore.number) == .announced, "nor read before this one")
+        #expect(Self.events(of: driver) == 1)
         Self.clearEvents(1, on: driver)
         #expect(gpu.state(ofChange: clearedBefore.number) == .acknowledged)
     }
@@ -744,9 +757,10 @@ extension VirtioGPUTests {
     }
 
     // The next driver reads the size at its start, which no change waits on.
-    @Test func aResetBetweenTheClearAndTheReadLeavesTheChangePending() {
+    @Test func aResetBetweenTheClearAndTheAnswerLeavesTheChangePending() {
         let (driver, gpu) = Self.driven()
         let change = gpu.setPreferredSize(width: 1600, height: 1000)
+        _ = Self.events(of: driver)
         Self.clearEvents(1, on: driver)
 
         driver.start(features: VirtioPCIFunction.version1 | VirtioGPU.edidFeature, queueSizes: [16, 16])
@@ -763,6 +777,7 @@ extension VirtioGPUTests {
         #expect(Self.displayInfo(on: driver, gpu) == [2880, 1800])
         // What the driver read and acknowledged before is acknowledged again at once.
         let change = gpu.setPreferredSize(width: 1280, height: 800)
+        _ = Self.events(of: driver)
         _ = Self.displayInfo(on: driver, gpu)
         Self.clearEvents(1, on: driver)
         #expect(gpu.state(ofChange: change.number) == .acknowledged)

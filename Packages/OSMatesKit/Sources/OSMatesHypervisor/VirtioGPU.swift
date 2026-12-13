@@ -68,7 +68,8 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
     private let presented: @Sendable (_ scanout: Int, _ width: Int, _ height: Int, _ isDrawn: Bool) -> Void
     private let changed: @Sendable (_ scanout: Int) -> Void
     private let cursorChanged: @Sendable (_ scanout: Int, _ shape: CursorShape?) -> Void
-    private let work = DispatchQueue(label: "com.osmates.hypervisor.virtio-gpu")
+    // Not private: tests hold it to put a driver's steps before its work.
+    let work = DispatchQueue(label: "com.osmates.hypervisor.virtio-gpu")
     private let isScheduled = Mutex(false)
     private var resources: [UInt32: Resource] = [:]
 
@@ -205,13 +206,16 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
 
     // events_read, events_clear, num_scanouts and num_capsets: no capability sets.
     override func readDeviceSpecific(at offset: UInt64, width: Int) -> UInt64 {
-        Self.read(
+        changes.read(at: offset)
+        return Self.read(
             AML.bytes(changes.events) + AML.bytes(UInt32(0)) + AML.bytes(UInt32(scanoutCount)) + AML.bytes(UInt32(0)),
             at: offset, width: width)
     }
 
     override func writeDeviceSpecific(_ value: UInt64, at offset: UInt64, width: Int) {
-        changes.write(value, at: offset)
+        if changes.write(value, at: offset) {
+            announceConfigurationChange()
+        }
     }
 
     override func driverReady() {
@@ -260,7 +264,7 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
     }
 
     // Which ports have a monitor, and where the host suggests the guest place each, which no guest reads yet: one
-    // display event announces the whole change, and none goes while one the driver has not cleared is set. Port 0 stays
+    // display event announces the whole change, with one notification until the driver reads the event. Port 0 stays
     // connected. With `deviceLock` taken here.
     func setConnections(_ connected: Set<Int>, places: [Int: (x: Int, y: Int)] = [:]) {
         deviceLock.withLock {
@@ -276,7 +280,7 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
                     changed = true
                 }
             }
-            if changed, changes.raise() {
+            if changed, changes.raise(isDriverReady: isDriverReady, takesChanges: configurationMessageVector != nil) {
                 announceConfigurationChange()
             }
         }
@@ -294,12 +298,12 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
         deviceLock.withLock {
             guard scanouts.indices.contains(index) else { return changes.refuse("the GPU has no scanout \(index)") }
             let display = DisplaySpec(width: width, height: height, scale: scale)
-            let isRead =
+            let isServed =
                 scanouts[index].preferred.sameSize(as: display)
                 && scanouts[index].served.map({ $0 == (width, height) }) == true
             // viogpudo takes a configuration change only by MSI-X (ADR-0044).
             let change = changes.change(
-                scanout: index, isRead: isRead, isDriverReady: isDriverReady,
+                scanout: index, isServed: isServed, isDriverReady: isDriverReady,
                 takesChanges: configurationMessageVector != nil)
             guard change.state != .acknowledged else { return change }
             scanouts[index].preferred = display

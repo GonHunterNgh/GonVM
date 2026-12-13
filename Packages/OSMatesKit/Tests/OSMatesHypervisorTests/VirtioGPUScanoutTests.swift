@@ -235,12 +235,35 @@ import Testing
             gpu.setPreferredSize(width: 1280, height: 800, scanout: 0),
             gpu.setPreferredSize(width: 1600, height: 1000, scanout: 1),
         ]
+        #expect(Self.events(of: driver) == 1)
 
         VirtioGPUTests.clearEvents(1, on: driver)
         #expect(changes.map { gpu.state(ofChange: $0.number) } == [.announced, .announced])
         _ = VirtioGPUTests.displayInfo(on: driver, gpu)
 
         #expect(changes.map { gpu.state(ofChange: $0.number) } == [.acknowledged, .acknowledged])
+    }
+
+    // A change made after the driver read the event outlives its clear, which notifies again, so that the driver's
+    // next pass reads it: Linux reads, has the answer and clears, while another scanout changes.
+    @Test func aChangeAfterTheReadOutlivesTheClear() {
+        let first = gpu.setPreferredSize(width: 1280, height: 800, scanout: 0)
+        #expect(Self.events(of: driver) == 1)
+        _ = VirtioGPUTests.displayInfo(on: driver, gpu)
+        let second = gpu.setPreferredSize(width: 1600, height: 1000, scanout: 1)
+        let notified = driver.messages.count
+
+        VirtioGPUTests.clearEvents(1, on: driver)
+
+        #expect(gpu.state(ofChange: first.number) == .acknowledged)
+        #expect(gpu.state(ofChange: second.number) == .announced)
+        #expect(Array(driver.messages.dropFirst(notified)) == [100], "the configuration's vector")
+        #expect(Self.events(of: driver) == 1)
+        _ = VirtioGPUTests.displayInfo(on: driver, gpu)
+        VirtioGPUTests.clearEvents(1, on: driver)
+        #expect(gpu.state(ofChange: second.number) == .acknowledged)
+        #expect(Self.events(of: driver) == 0)
+        #expect(driver.messages.count == notified + 2, "a GET_DISPLAY_INFO's and no more")
     }
 
     // The sizes stay, as they describe the monitors; what the scanouts show goes.
@@ -337,7 +360,7 @@ import Testing
         let before = messages()
         gpu.setConnections([0, 1, 2])
         gpu.setConnections([0, 1, 2, 3])
-        #expect(messages() == before + 1, "a second change before the clear raises none")
+        #expect(messages() == before + 1, "a second change before the driver reads the event notifies of none")
         #expect(Self.events(of: driver) == 1)
         #expect(Self.modes(on: driver, gpu).map { $0[4] } == [1, 1, 1, 1])
         VirtioGPUTests.clearEvents(1, on: driver)
@@ -350,6 +373,26 @@ import Testing
         #expect(modes[3].prefix(2) == [100, 200], "the place the host suggests")
         gpu.setConnections([])
         #expect(gpu.connections == [0], "port 0 stays")
+    }
+
+    // A port connected after the driver read the event notifies of it, and the event outlives the driver's clear.
+    @Test func aConnectionAfterTheReadOutlivesTheClear() {
+        let (driver, gpu) = Self.ports(connected: 1)
+        let messages = { driver.interrupts.messages.withLock { $0.count } }
+        gpu.setConnections([0, 1])
+        #expect(Self.events(of: driver) == 1)
+        #expect(Self.modes(on: driver, gpu).map { $0[4] } == [1, 1, 0, 0])
+        let read = messages()
+
+        gpu.setConnections([0, 1, 2])
+        #expect(messages() == read + 1, "the driver read the event")
+        VirtioGPUTests.clearEvents(1, on: driver)
+
+        #expect(Self.events(of: driver) == 1)
+        #expect(messages() == read + 2)
+        #expect(Self.modes(on: driver, gpu).map { $0[4] } == [1, 1, 1, 0])
+        VirtioGPUTests.clearEvents(1, on: driver)
+        #expect(Self.events(of: driver) == 0)
     }
 
     @Test func eachPortsEDIDHasItsSerial() {
