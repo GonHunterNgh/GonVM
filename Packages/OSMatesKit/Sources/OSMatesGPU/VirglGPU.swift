@@ -26,8 +26,6 @@ public final class VirglGPU: @unchecked Sendable {
     public private(set) var metalDevice: (any MTLDevice)?
     // The capability sets the renderer fills, which the device offers.
     public private(set) var capsets: [UInt32] = []
-    // The device offers the Direct3D set with Direct3D 12 in it, which a Windows guest's adapter then has.
-    public private(set) var offersDirect3D12 = false
 
     private struct Shown {
         var frames: [UInt64]
@@ -105,9 +103,6 @@ public final class VirglGPU: @unchecked Sendable {
                 self.device = device
                 metalDevice = renderer.metalDevice
                 capsets = device.capsets
-                offersDirect3D12 =
-                    capsets.contains(GPUProtocol.Capset.direct3D)
-                    && renderer.direct3DCapabilities & GPUProtocol.Capset.direct3D12 != 0
                 return nil
             } catch {
                 return String(describing: error)

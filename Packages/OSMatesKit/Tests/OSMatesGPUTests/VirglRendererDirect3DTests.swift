@@ -75,9 +75,8 @@ extension VirglRendererTests {
         #expect(kill(pid, 0) == -1 && errno == ESRCH, "the server is gone")
     }
 
-    // The capability word of the Direct3D set a Windows guest's device reads, from a renderer on `server`, and
-    // whether the GPU says it offers Direct3D 12.
-    func direct3DCapabilities(_ server: RenderServer) throws -> (word: UInt32, offersDirect3D12: Bool) {
+    // The capability word of the Direct3D set a Windows guest's device reads, from a renderer on `server`.
+    func direct3DCapabilities(_ server: RenderServer) throws -> UInt32 {
         let folder = try #require(ANGLELibraries.folder)
         let gpu = VirglGPU(width: 1280, height: 800, edid: nil, limits: .windows, hostVisible: true, direct3D: true)
         try gpu.start { try VirglRenderer(libraries: folder, renderServer: server) }
@@ -86,10 +85,9 @@ extension VirglRendererTests {
         gpu.attach(sharedMemory: FakeGPUSharedMemory(size: 1 << 20, page: 4096))
         let capset = try send(gpu, R.request(R.header(0x0109) + R.words(7, 0)), ram: TestRAM())
         try #require(R.type(of: capset) == 0x1103 && capset.count == 24 + 60)
-        let word = capset.withUnsafeBytes {
+        return capset.withUnsafeBytes {
             UInt32(littleEndian: $0.loadUnaligned(fromByteOffset: 28, as: UInt32.self))
         }
-        return (word, gpu.offersDirect3D12)
     }
 
     // Direct3D 12 and DXIL where the backend exports D3D12CreateDevice, which the renderer reads from the library's
@@ -106,10 +104,10 @@ extension VirglRendererTests {
         }
         let both = Self.dxmtCapabilities | GPUProtocol.Capset.direct3D12 | GPUProtocol.Capset.dxil
 
-        let direct3D12 = try direct3DCapabilities(try backend(exporting: "_D3D12CreateDevice"))
-        #expect(direct3D12.word == both && direct3D12.offersDirect3D12)
-        let direct3D11 = try direct3DCapabilities(try backend(exporting: "_D3D11CreateDevice"))
-        #expect(direct3D11.word == Self.dxmtCapabilities && !direct3D11.offersDirect3D12, "no Direct3D 12")
+        #expect(try direct3DCapabilities(try backend(exporting: "_D3D12CreateDevice")) == both)
+        #expect(
+            try direct3DCapabilities(try backend(exporting: "_D3D11CreateDevice")) == Self.dxmtCapabilities,
+            "no Direct3D 12")
     }
 
     // `make dxmt`'s library has Direct3D 12, which every build's set offers.
@@ -118,8 +116,7 @@ extension VirglRendererTests {
         let server = RenderServer(
             executable: venus.executable, driverManifest: venus.driverManifest,
             direct3D: URL(filePath: try #require(DXMTLibrary.path)))
-        let capabilities = try direct3DCapabilities(server)
-        #expect(capabilities.word == 0xF7 && capabilities.offersDirect3D12)
+        #expect(try direct3DCapabilities(server) == 0xF7)
     }
 
     // A bundle without DXMT offers no Direct3D, and a Windows guest's driver gets Venus alone.

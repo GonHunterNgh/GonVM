@@ -211,7 +211,6 @@ public enum AuditActionWords {
         case "notStartedWhenReady": String(localized: "Not started once made", bundle: .module)
         case "windowsDriversInstalling": String(localized: "Installing Windows drivers", bundle: .module)
         case "windowsDriversInstalled": String(localized: "Windows drivers installed", bundle: .module)
-        case "compatibilityPackInstalled": String(localized: "Compatibility pack installed", bundle: .module)
         case "guestRequest": String(localized: "A program in the machine asked", bundle: .module)
         case "guestRequestsRefused": String(localized: "Requests from the machine refused", bundle: .module)
         case "guestRequestsLimited": String(localized: "Requests from the machine limited", bundle: .module)

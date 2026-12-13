@@ -203,31 +203,6 @@ import Testing
                 ["kind", "windowsDriversInstalled", "report", "results", "1", "output"], in: GuestFields.event))
     }
 
-    // ADR-0251: the version Windows lists for the account, or winget's words, each the guest's.
-    @Test func saysWhetherTheCompatibilityPackWentIn() throws {
-        let installed = VirtualMachineEvent.Kind.compatibilityPackInstalled(version: "1.2404.1.0")
-        #expect(
-            installed.text.pieces == [
-                .host("Microsoft's Compatibility Pack "), .guest("1.2404.1.0"),
-                .host(" is installed, for OpenGL and OpenCL on the GPU"),
-            ])
-        #expect(installed.audited?.op == "compatibilityPackInstalled")
-        #expect(installed.audited?.detail == ["version": AuditValue("1.2404.1.0")])
-        let failed = VirtualMachineEvent.Kind.compatibilityPackNotInstalled(
-            reason: "winget install --id 9NQPSL29BFFF --source msstore exited with 0x8A15001B")
-        #expect(
-            failed.description
-                == "Microsoft's Compatibility Pack was not installed: winget install --id 9NQPSL29BFFF --source msstore "
-                + "exited with 0x8A15001B; Windows' next start tries again")
-        #expect(failed.audited == nil)
-        for kind in [installed, failed] {
-            let event = VirtualMachineEvent(sequence: 2, machine: VirtualMachineID(), name: "win", kind: kind)
-            #expect(try JSONDecoder().decode(VirtualMachineEvent.self, from: JSONEncoder().encode(event)) == event)
-        }
-        #expect(GuestFields.event.contains("kind.compatibilityPackInstalled.version"))
-        #expect(GuestFields.event.contains("kind.compatibilityPackNotInstalled.reason"))
-    }
-
     @Test func saysTheDisplayFellBackAndRecovered() {
         let fell = VirtualMachineEvent.Kind.displayFellBack(
             reason: "the virtio GPU's driver did not start in this boot")

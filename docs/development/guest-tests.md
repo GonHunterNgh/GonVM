@@ -572,11 +572,11 @@ the desktop stays black and Windows stops the GPU about two minutes after it sta
 the GPU, and Direct3D 11 programs for ARM64, x64 and x86 get feature level 11_1 and present at the display's rate. The
 set offers Direct3D 12 and DXIL too, 0xF7 where a DXMT without Direct3D 12 gives 0xB6, as the bundled DXMT exports
 `D3D12CreateDevice`, which the worker reads from its exports without loading it: Direct3D 12 programs get feature level
-11_1 at most, shader model 6.0, and DXBC and DXIL shaders, and Direct3D 9 programs run on it through Windows'
-D3D9On12. The worker's log says "Direct3D contexts may use Direct3D 12", or "Direct3D 12 stays off" with the library
-that exports none. Without `TdrDebugMode`, a GPU that stops answering for 4 seconds ends in a reset that the desktop
-recovers from and the program sees as a removed device, and a longer stall in bug check 0x116 and a restart of
-Windows (ADR-0193, the Windows amendment).
+11_1 at most, shader model 6.0, and DXBC and DXIL shaders, and Direct3D 9, 8 and 7 and DirectDraw programs run on it
+through Windows' D3D9On12. The worker's log says "Direct3D contexts may use Direct3D 12", or "Direct3D 12 stays off"
+with the library that exports none. Without `TdrDebugMode`, a GPU that stops answering for 4 seconds ends in a reset
+that the desktop recovers from and the program sees as a removed device, and a longer stall in bug check 0x116 and a
+restart of Windows (ADR-0193, the Windows amendment).
 
 The package's driver runs every mode at one rate, which it reads from the EDID as it starts: 120 Hz when one of the
 Mac's screens has 120 frames a second or more, else 60 ([ADR-0252](../adr/0252-120-hz-for-each-guest-display-driver.md)).
@@ -589,12 +589,10 @@ such a screen, a Debug build counts one for the machines its `TestHighRefreshScr
 resize from the host keeps 120 Hz; without it, that every mode is 60 Hz. The same clone after `vm set --no-3d` lists
 the modes the 2D GPU listed before. The window's own rate on a ProMotion screen is a hand check.
 
-On such a machine the worker also installs Microsoft's Compatibility Pack from the Store for each account that signs
-in, after the agent serves and once a boot, so OpenGL programs get OpenGL on Direct3D 12 in place of GDI's 1.1. Look
-for "Compatibility Pack" in `osmates vm logs <clone> --source worker` and for `compatibilityPackInstalled` or
-`compatibilityPackNotInstalled` in `osmates vm events <clone>`; in the guest, `Get-AppxPackage
-Microsoft.D3DMappingLayers` as the account shows the version. The pack's Vulkan sits beside Venus, so a Vulkan test
-should name the device it ran on (ADR-0251).
+The package has no OpenGL driver, so OpenGL programs get GDI's 1.1 on the processors unless Microsoft's Compatibility
+Pack is installed, which OSMates never does. The pack's Dozen, Vulkan on Direct3D 12, then comes ahead of Venus in the
+Vulkan loader's list, and its draws fail on the package: while a clone has the pack, a Vulkan test that takes the
+first device crashes in `vulkan_dzn.dll`, so pick Venus' device by name or remove the pack first (ADR-0251).
 
 A Windows 3D driver under development, such as OSMates' own viogpu3d, is test-signed, so it loads only with Secure
 Boot off and test signing on. A Debug build turns Secure Boot off on a shut-down clone:

@@ -92,8 +92,7 @@ extension VirtualMachineCommand {
                 discussion: """
                     A Linux machine with 3D can't be suspended or keep its memory in a snapshot. On Windows, a suspend \
                     or a snapshot with memory restarts the GPU, and most open apps quit, as Windows' own apps draw \
-                    with it too. Windows gets OpenGL on the GPU from Microsoft's OpenCL, OpenGL, and Vulkan \
-                    Compatibility Pack, which OSMates installs from the Microsoft Store once someone signs in.
+                    with it too.
                     """))
         var graphics3D: Bool?
 

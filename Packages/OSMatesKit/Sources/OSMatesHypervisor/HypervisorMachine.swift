@@ -931,10 +931,6 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         }
     }
 
-    public var gpuOffersDirect3D12: Bool {
-        get async { (gpu as? AcceleratedVirtioGPU)?.gpu.offersDirect3D12 == true }
-    }
-
     // Saved devices without the GPU would have to come back without it at every restore (ADR-0114). The accelerated
     // GPU saves only once its driver let it go, which only a Windows guest's agent can ask for (ADR-0248).
     public var memorySaving: MemorySaving {
