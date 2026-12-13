@@ -142,24 +142,30 @@ the Mac's clock fails there and nowhere else. Time a test needs passes on a cloc
   clock to a macOS set-up and to its displays' changes, whose tries after a sign-in last 5 seconds of it. A sign-in's
   waits, its fixed ones before and after Control, its focus rounds and its verification's looks, a job's wait for its
   end or its output, a throwaway run's waits for its clone's start and desktop, and a stop's waits for the agent and the
-  diff of a workspace count on the supervisor's clock. Guest agent replies, MCP limits, Virtualization.framework's start
-  limit, vmnet calls, a pairing dial, keyboard turns and handovers, a network link's cycle, a recording's looks, the
-  notices' hang and memory waits, the summary of a guest's refused requests, Activity's tail interval, a forward's UDP
-  idle, retries and notices, and a diagnostics collection's bounds wait the same way. Leases and the agent pointer's
-  pace stay on the Mac's time, and so do the runner's re-checks of its own state every 50 to 100 ms, whose deadlines
-  count on its clock.
-- A test hands such code a `ManualClock` from `OSMatesTesting`, waits until `sleepers` says the code waits on it, with
-  `untilSleepers(_:)` rather than a timed `eventually`, and moves it with `advance(by:)`. A limit is checked on that clock: moved to just short of it, the
-  waiter still sleeps; moved the rest of the way, it answers. "Nothing happens meanwhile" moves the clock past the time
-  and looks, rather than sleeping and looking.
+  diff of a workspace count on the supervisor's clock. A worker's `DisplayStream` counts its start's deadline, a look's
+  wait for a frame, a screenshot's and a display condition's waits, the pause after a failure, its idle time, a video's
+  capture interval and each frame's age on its `Timing.clock`, the continuous clock, and its captures' deadlines on its
+  `Timing.deadlineClock`, the suspending clock (ADR-0109), unless a test gives another. Guest agent replies, MCP limits, Virtualization.framework's start limit, vmnet calls, a pairing dial,
+  keyboard turns and handovers, a network link's cycle, a recording's looks, the notices' hang and memory waits, the
+  summary of a guest's refused requests, Activity's tail interval, a forward's UDP idle, retries and notices, and a
+  diagnostics collection's bounds wait the same way. Leases and the agent pointer's pace stay on the Mac's time, and so
+  do the loops that look again at their own state, whose limits count on the clock: the runner's every 50 to 100 ms, a
+  forward's flows, and a display stream's polls, captures and idle check.
+- A test hands such code a `ManualClock` from `OSMatesTesting` and moves it with `advance(by:)`. Before it moves the
+  clock, it waits until the code sleeps on it, with `untilSleepers(_:)` or `untilSleeper(dueAt:)` rather than a timed
+  `eventually`; after, where a loop on the Mac's time checks the limit, until `looks` says the loop read the clock
+  again. A limit is checked on that clock: moved to just short of it, the waiter still waits; moved the rest of the way,
+  it answers. "Nothing happens meanwhile" moves the clock past the time and looks, rather than sleeping and looking.
 - A running machine's heartbeats and guest monitor wait on the runner's clock too, so on a `ManualClock` they go round
   only as it moves. `RunnerWorld` in `OSMatesApplicationTests` runs a machine on the fake engine with the tests' timing
   and the clock a test gives, and `drive(_:by:until:)` moves a clock a step at a time while something sleeps on it,
-  until what the test waits for holds.
+  until what the test waits for holds. `DisplayStreamTests` moves a stream's clock a step each time the stream looked
+  at it, until a look, a screenshot or a wait that counts on it answers, and once a test ends moves it past the idle
+  time, so its streams stop as they would on the Mac's time instead of going round for the rest of the run.
 - The fakes that take a while to answer, such as `FakeGuestAgent`, `FakeMachine`, `FakeMachineControl` and
-  `FakeNetworkProvider`, wait on their `clock`. A test holds an answer in flight for as long as it needs, and lets it
-  go by moving that clock. `FakeWorkerLauncher` tells a worker's exit as the event the supervisor's waits for a worker
-  take, and counts those waits.
+  `FakeNetworkProvider`, wait on their `clock`, and so does a display stream's scripted start. A test holds an answer
+  in flight for as long as it needs, and lets it go by moving that clock. `FakeWorkerLauncher` tells a worker's exit as
+  the event the supervisor's waits for a worker take, and counts those waits.
 - A test that waits for something to happen, not for time to pass, waits for the event: a scripted guest agent holds
   its reply until the test signals it, a download's cancel waits until the partial file has its bytes, a stop that
   waits for a snapshot is seen waiting by the runner's `agentWaiters`, a machine's second setting change by the
@@ -177,7 +183,7 @@ Remote sessions, the update transition, job queue creations and a guest's revert
 the Mac's clock, and with every `OSMatesApplicationTests` test started at once their bounds run out. The USB input tests
 of `OSMatesHypervisorTests` wait for a guest's thread to take keyboard reports, and with the target's 1,100 tests
 started at once on CI's 3 cores they waited 12 to 13 seconds for a turn, past `eventually`'s 10. Both targets run 24
-tests at a time. `DisplayStream` and `VolumeMonitor` still wait on the Mac's clock too.
+tests at a time. `VolumeMonitor` still waits on the Mac's clock too.
 
 ### Other unit test settings
 

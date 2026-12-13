@@ -82,7 +82,7 @@ public struct DiagnosticsCollector: Sendable {
         self.host = host
         self.app = app
         self.bounds = bounds
-        now = suspendingInstants(on: bounds.clock)
+        now = instants(of: SuspendingClock(), on: bounds.clock)
     }
 
     // MARK: - The plan

@@ -175,7 +175,7 @@ extension MacOSSetUp {
         init(setUp: MacOSSetUp, user: String) async {
             self.setUp = setUp
             self.user = user
-            clockNow = suspendingInstants(on: setUp.timing.clock)
+            clockNow = instants(of: SuspendingClock(), on: setUp.timing.clock)
             ends = clockNow() - (await setUp.heldTime()) + setUp.timing.budget
         }
 

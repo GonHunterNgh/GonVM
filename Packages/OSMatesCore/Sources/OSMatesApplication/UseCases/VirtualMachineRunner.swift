@@ -575,7 +575,7 @@ public actor VirtualMachineRunner {
         self.bundleLock = bundleLock
         self.retryDelays = retryDelays
         self.timing = timing
-        clockNow = suspendingInstants(on: timing.clock)
+        clockNow = instants(of: SuspendingClock(), on: timing.clock)
         self.guestAgents = guestAgents
         readWorkerLog = workerLog
         self.log = log

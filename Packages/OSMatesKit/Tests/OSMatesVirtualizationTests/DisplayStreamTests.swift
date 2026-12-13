@@ -17,9 +17,11 @@ final class ScriptedFrames: Sendable {
         case fails
         // Hands a frame of these bytes to the counter.
         case draws(UInt8)
-        // A start that takes this long, then draws.
+        // A start that takes this long of the test's clock, then draws.
         case drawsAfter(Duration, UInt8)
     }
+
+    let clock: ManualClock
 
     private let state = Mutex<(start: Outcome, capture: Outcome, starts: Int, captures: Int)>((.hangs, .hangs, 0, 0))
     private let thumbnailCount = Mutex(0)
@@ -52,6 +54,10 @@ final class ScriptedFrames: Sendable {
         made.withLock { $0 }
     }
 
+    init(clock: ManualClock) {
+        self.clock = clock
+    }
+
     static func draw(_ byte: UInt8, into frames: FrameCounter, from origin: FrameCounter.Origin, width: Int = 2) {
         let pixels = [UInt8](repeating: byte, count: width * 2 * 4)
         pixels.withUnsafeBytes {
@@ -79,7 +85,7 @@ final class ScriptedFrames: Sendable {
                         return made[made.count - 1]
                     }
                 case .drawsAfter(let delay, let byte):
-                    try await Task.sleep(for: delay)
+                    try await self.clock.sleep(for: delay)
                     Self.draw(byte, into: frames, from: .stream)
                     return self.made.withLock { made in
                         made.append(Stream())
@@ -176,13 +182,14 @@ final class ScriptedFrames: Sendable {
     }
 }
 
-// A display macOS does not draw is not waited on; a window not on screen is read by captures (ADR-0071).
+// A display macOS does not draw is not waited on; a window not on screen is read by captures (ADR-0071). In turn: a
+// wake reaches every stream of the process.
 @MainActor
-@Suite(.timeLimit(.minutes(1))) struct DisplayStreamTests {
+@Suite(.serialized, .timeLimit(.minutes(1))) final class DisplayStreamTests {
     static let timing = DisplayStream.Timing(
         startDeadline: .milliseconds(300), captureDeadline: .milliseconds(300), captureInterval: .milliseconds(20),
         screenshotWait: .milliseconds(200), drawnWithin: .milliseconds(200), retryEvery: .milliseconds(400))
-    // For a test about where frames come from, not how soon: on a loaded host the main actor runs the captures late.
+    // For a test about where frames come from, not how soon.
     static let patient = DisplayStream.Timing(
         startDeadline: .seconds(10), captureDeadline: .seconds(10), captureInterval: .milliseconds(20),
         screenshotWait: .seconds(10), drawnWithin: .seconds(10), retryEvery: .milliseconds(400))
@@ -197,40 +204,100 @@ final class ScriptedFrames: Sendable {
         contentRect: NSRect(x: 0, y: 0, width: 64, height: 64), styleMask: [.titled], backing: .buffered,
         defer: false)
     let view = NSView(frame: NSRect(x: 0, y: 0, width: 64, height: 64))
-    let scripted = ScriptedFrames()
+    let clock = ManualClock()
+    let scripted: ScriptedFrames
 
     init() {
+        scripted = ScriptedFrames(clock: clock)
         window.contentView?.addSubview(view)
+    }
+
+    // The test's clock stands still once it ends: past the idle time, its streams stop and their loops end.
+    deinit {
+        clock.advance(by: DisplayStream.Timing().idleTimeout)
     }
 
     static let epoch = DisplayEpoch(rawValue: 0x10)
 
-    func stream(onScreen: Bool = true, timing: DisplayStream.Timing = Self.timing) -> DisplayStream {
-        DisplayStream(
+    func stream(onScreen: Bool = true, timing: DisplayStream.Timing = DisplayStreamTests.timing) -> DisplayStream {
+        var timing = timing
+        timing.clock = clock
+        timing.deadlineClock = clock
+        return DisplayStream(
             view: view, width: 2, height: 2, machine: "dev", sources: scripted.sources { onScreen }, timing: timing,
             readings: { HostDisplays.Readings(displaysAsleep: true, isOnConsole: true, load: 1) }, epoch: Self.epoch)
+    }
+
+    // Until the stream's loops, which go round on the Mac's time, looked at the clock `times` more.
+    func lookedAgain(_ times: Int = 3, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        let looks = clock.looks
+        try await eventually(every: .milliseconds(5), sourceLocation: sourceLocation) { clock.looks >= looks + times }
+    }
+
+    // Moves the clock by `step` each time the stream looked at it, until `body`, which waits on it, answers.
+    func driving<T: Sendable>(
+        by step: Duration = .milliseconds(50), sourceLocation: SourceLocation = #_sourceLocation,
+        _ body: @escaping @MainActor () async throws -> T
+    ) async throws -> T {
+        let ended = Locked(false)
+        let task = Task { @MainActor in
+            defer { ended.withLock { $0 = true } }
+            return try await body()
+        }
+        while !ended.value {
+            let looks = clock.looks
+            try await eventually(every: .milliseconds(1), sourceLocation: sourceLocation) {
+                ended.value || clock.looks > looks
+            }
+            if !ended.value {
+                clock.advance(by: step)
+            }
+        }
+        return try await task.value
+    }
+
+    // Moves the clock by `step`, each time once the stream's loops looked at it, until `done`.
+    func drive(
+        by step: Duration, upTo limit: Duration = .seconds(5), sourceLocation: SourceLocation = #_sourceLocation,
+        until done: () async throws -> Bool
+    ) async throws {
+        let end = clock.now.advanced(by: limit)
+        while !(try await done()) {
+            try #require(clock.now < end, "Not within \(limit) of the test's clock.", sourceLocation: sourceLocation)
+            clock.advance(by: step)
+            try await lookedAgain(sourceLocation: sourceLocation)
+        }
     }
 
     @Test func aStartThatNeverReturnsLeavesTheDisplayUndrawnAtOnce() async throws {
         let stream = stream()
 
-        // The first waits out the 300 ms start deadline; the second waits for nothing.
-        var started = ContinuousClock.now
-        let first = await stream.state()
-        #expect(ContinuousClock.now - started < .seconds(2))
-        #expect(first.undrawn?.contains("the Mac's displays are asleep") == true)
+        // The first look waits out the start's deadline; the second waits for nothing.
+        let answered = Locked(false)
+        let first = Task {
+            defer { answered.withLock { $0 = true } }
+            return await stream.state()
+        }
+        try await eventually { scripted.starts == 1 }
+        #expect(await clock.untilSleepers(2), "the start's and the capture's deadlines")
+        clock.advance(by: Self.timing.startDeadline - .milliseconds(1))
+        try await lookedAgain()
+        #expect(!answered.value)
+        clock.advance(by: .milliseconds(1))
+        #expect(await first.value.undrawn?.contains("the Mac's displays are asleep") == true)
 
-        started = ContinuousClock.now
-        let second = await stream.state()
-        #expect(ContinuousClock.now - started < .milliseconds(100))
-        #expect(second.undrawn != nil)
+        #expect(await stream.state().undrawn != nil)
         #expect(scripted.starts == 1)
 
-        // Past the pause after a failure the captures try again behind it, and the state still comes at once.
-        try await Task.sleep(for: .milliseconds(450))
-        started = ContinuousClock.now
+        // The captures try again behind it once the pause after the failed one passed, and the state still comes at
+        // once. Their loop goes round first, so that the failed capture counts from now rather than from a later move.
+        try await lookedAgain()
+        clock.advance(by: Self.timing.retryEvery - .milliseconds(1))
+        try await lookedAgain()
+        #expect(scripted.captures == 1)
+        clock.advance(by: .milliseconds(1))
+        try await eventually { scripted.captures == 2 }
         #expect(await stream.state().undrawn != nil)
-        #expect(ContinuousClock.now - started < .milliseconds(100))
     }
 
     // Starts and captures share one pause after a failure; once a capture finds the window drawn, the stream starts
@@ -240,13 +307,12 @@ final class ScriptedFrames: Sendable {
         scripted.capture = .fails
         let stream = stream()
 
-        _ = await stream.state()
+        _ = try await driving { await stream.state() }
         _ = await stream.state()
         #expect(scripted.starts == 1)
         scripted.start = .draws(1)
         scripted.capture = .draws(1)
-        try await Task.sleep(for: .milliseconds(450))
-        try await eventually { await stream.state().undrawn == nil }
+        try await drive(by: Self.timing.retryEvery) { await stream.state().undrawn == nil }
         try await eventually { scripted.starts == 2 }
     }
 
@@ -257,7 +323,7 @@ final class ScriptedFrames: Sendable {
         #expect(await stream.state().undrawn == nil)
 
         for _ in 0..<5 {
-            try await Task.sleep(for: .milliseconds(100))
+            clock.advance(by: .milliseconds(100))
             stream.frames.noteDrawn(from: .stream)
         }
 
@@ -271,47 +337,55 @@ final class ScriptedFrames: Sendable {
         let stream = stream()
         #expect(await stream.state().undrawn == nil)
 
-        try await Task.sleep(for: .milliseconds(250))
+        clock.advance(by: Self.timing.drawnWithin - .milliseconds(1))
+        #expect(stream.countedFrame() != nil)
+        clock.advance(by: .milliseconds(1))
 
-        #expect(await stream.state().undrawn != nil)
+        #expect(try await driving { await stream.state() }.undrawn != nil)
         await #expect {
-            _ = try await stream.latest()
+            _ = try await driving { try await stream.latest() }
         } throws: { error in
             if case .displayNotDrawn = error as? ServiceError { true } else { false }
         }
     }
 
+    // Long before the last frame stops counting.
     @Test func aBlankSampleMakesItUndrawnAtOnce() async throws {
         scripted.start = .draws(1)
         scripted.capture = .fails
-        let stream = stream()
+        let stream = stream(timing: Self.streamOnly)
         #expect(await stream.state().undrawn == nil)
 
+        clock.advance(by: .milliseconds(1))
         stream.frames.noteBlank()
 
-        let started = ContinuousClock.now
-        #expect(await stream.state().undrawn != nil)
-        #expect(ContinuousClock.now - started < .seconds(1))
+        #expect(try await driving(by: .seconds(1)) { await stream.state() }.undrawn != nil)
+        #expect(clock.now.offset < Self.streamOnly.drawnWithin)
     }
 
     @Test func aStillScreenIsNeverStableWhileUndrawn() async throws {
         let stream = stream()
 
-        let wait = await stream.wait(for: .stable(quiet: .milliseconds(50)), timeout: .milliseconds(300))
+        let wait = try await driving {
+            await stream.wait(for: .stable(quiet: .milliseconds(50)), timeout: .milliseconds(300))
+        }
 
         #expect(!wait.isSatisfied)
         #expect(wait.undrawn != nil)
     }
 
+    // Before the pause after a failure ends. Captures that never end fail nothing meanwhile.
     @Test func aWakeTriesAgainAtOnce() async throws {
         scripted.start = .fails
-        let stream = stream()
-        _ = await stream.state()
+        var timing = Self.timing
+        timing.captureDeadline = .seconds(10)
+        let stream = stream(timing: timing)
+        _ = try await driving { await stream.state() }
         #expect(scripted.starts == 1)
 
         scripted.start = .draws(1)
         NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
-        try await Task.sleep(for: .milliseconds(10))
+        try await eventually { stream.watch.mayTry(at: stream.frames.now) }
         _ = await stream.state()
 
         try await eventually { scripted.starts == 2 }
@@ -334,22 +408,21 @@ final class ScriptedFrames: Sendable {
     }
 
     // A recording's video of a window not on screen takes a capture an interval of its own, which counts only when its
-    // pixels changed, and starts no capture loop (ADR-0101 point 13). The interval passes on the test's clock.
+    // pixels changed, and starts no capture loop (ADR-0101 point 13).
     @Test func aVideoCapturesAWindowNotOnScreenAtItsOwnPace() async throws {
-        let paced = Locked(ContinuousClock.now)
-        var timing = Self.video
-        timing.useClock = { paced.value }
+        let interval = Self.video.videoCaptureInterval
         scripted.capture = .draws(1)
-        let stream = stream(onScreen: false, timing: timing)
+        let stream = stream(onScreen: false, timing: Self.video)
         let first = try #require(await stream.videoFrame(after: nil))
+        #expect(stream.countedFrame() == nil, "no loop of captures")
+        clock.advance(by: interval - .milliseconds(1))
         #expect(await stream.videoFrame(after: first.frame) == nil)
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(scripted.captures == 1, "one capture within the interval, and no loop of captures")
-        paced.withLock { $0 += timing.videoCaptureInterval }
+        #expect(scripted.captures == 1, "one capture within the interval")
+        clock.advance(by: .milliseconds(1))
         #expect(await stream.videoFrame(after: first.frame) == nil, "an unchanged capture")
         #expect(scripted.captures == 2)
         scripted.capture = .draws(2)
-        paced.withLock { $0 += timing.videoCaptureInterval }
+        clock.advance(by: interval)
         let next = await stream.videoFrame(after: first.frame)
         #expect(next != nil && next?.frame != first.frame && scripted.captures == 3)
         #expect(scripted.starts == 0)
@@ -363,31 +436,27 @@ final class ScriptedFrames: Sendable {
         try await eventually { scripted.starts == 1 && stream.frames.streamDrawnAt != nil }
         let captures = scripted.captures
         for _ in 0..<25 {
+            clock.advance(by: .milliseconds(20))
             stream.frames.noteDrawn(from: .stream)
             _ = await stream.videoFrame(after: nil)
-            try await Task.sleep(for: .milliseconds(20))
         }
         #expect(scripted.captures == captures, "the stream's frames for longer than the video's capture interval")
     }
 
-    // A video's looks keep the stream past the idle time, which stops it once they end. The time passes on the test's
-    // clock.
+    // A video's looks keep the stream past the idle time, which stops it once they end.
     @Test func aVideoKeepsTheStream() async throws {
-        let used = Locked(ContinuousClock.now)
-        var timing = Self.video
-        timing.useClock = { used.value }
         scripted.start = .draws(1)
         scripted.capture = .draws(1)
-        let stream = stream(timing: timing)
+        let stream = stream(timing: Self.video)
         _ = await stream.videoFrame(after: nil)
         try await eventually { scripted.starts == 1 }
-        for _ in 0..<20 {
-            used.withLock { $0 += .milliseconds(40) }
+        for _ in 0..<4 {
+            clock.advance(by: .milliseconds(200))
             _ = await stream.videoFrame(after: nil)
-            try await Task.sleep(for: timing.idleCheck)
+            try await lookedAgain(2)
         }
         #expect(scripted.starts == 1, "kept for 800 ms, past an idle time of 300")
-        used.withLock { $0 += .milliseconds(500) }
+        clock.advance(by: .milliseconds(500))
         try await eventually { scripted.streams.first?.stops == 1 }
         _ = await stream.videoFrame(after: nil)
         try await eventually { scripted.starts == 2 }
@@ -396,39 +465,60 @@ final class ScriptedFrames: Sendable {
     // A capture that never returns: a screenshot or a thumbnail fails at its deadline with the reason.
     @Test(arguments: [false, true]) func aPictureEndsAtTheCapturesDeadline(thumbnail: Bool) async throws {
         let stream = stream(onScreen: false)
-
-        let started = ContinuousClock.now
-        await #expect {
+        let answered = Locked(false)
+        let picture = Task {
+            defer { answered.withLock { $0 = true } }
             if thumbnail {
                 _ = try await stream.thumbnail(maxPixelSize: 64)
             } else {
                 _ = try await stream.latest()
             }
+        }
+        // The thumbnail's capture, or the screenshot's and the loop's.
+        let deadlines = thumbnail ? 1 : 2
+        #expect(await clock.untilSleepers(deadlines))
+
+        clock.advance(by: Self.timing.captureDeadline - .milliseconds(1))
+        #expect(clock.sleepers == deadlines && !answered.value)
+        clock.advance(by: .milliseconds(1))
+
+        await #expect {
+            try await picture.value
         } throws: { error in
             guard case .displayNotDrawn(let reason) = error as? ServiceError else { return false }
             return reason.contains("the Mac's displays are asleep")
         }
-        let took = ContinuousClock.now - started
-        #expect(took >= Self.timing.captureDeadline && took < .seconds(2), "\(took)")
+    }
+
+    // The clock a worker's displays count on still ends a capture that never returns.
+    @Test func theMacsClockEndsACaptureThatNeverReturns() async throws {
+        let stream = DisplayStream(
+            view: view, width: 2, height: 2, machine: "dev", sources: scripted.sources { false }, timing: Self.timing,
+            readings: { HostDisplays.Readings(displaysAsleep: true, isOnConsole: true, load: 1) }, epoch: Self.epoch)
+        let started = ContinuousClock.now
+
+        await #expect {
+            _ = try await stream.thumbnail(maxPixelSize: 64)
+        } throws: { error in
+            if case .displayNotDrawn = error as? ServiceError { true } else { false }
+        }
+        #expect(ContinuousClock.now - started < .seconds(30), "the capture's deadline, not its hour")
     }
 
     // A Dock tile's look takes a picture only once this moved; with nothing counting, at every look (ADR-0009).
     @Test func theCountedFrameIsTheStreamsWhileItRuns() async throws {
-        let used = Locked(ContinuousClock.now)
-        var timing = Self.video
-        timing.useClock = { used.value }
         scripted.start = .draws(1)
         scripted.capture = .draws(1)
-        let stream = stream(timing: timing)
+        let stream = stream(timing: Self.video)
         #expect(stream.countedFrame() == nil)
 
         #expect(await stream.state().undrawn == nil)
         let counted = try #require(stream.countedFrame())
         #expect(counted == stream.frames.latest?.frame)
 
-        used.withLock { $0 += .milliseconds(500) }
+        clock.advance(by: .milliseconds(500))
         try await eventually { scripted.streams.first?.stops == 1 }
-        #expect(stream.countedFrame() == nil)
+        try await eventually { stream.countedFrame() == nil }
     }
 
     // A Dock tile's look cancelled at a pause: the next read tries at once, not after the pause that follows a failure.
@@ -447,8 +537,8 @@ final class ScriptedFrames: Sendable {
 
     // Complete, started and idle samples say macOS draws the window, a blank one says it does not, and a suspended
     // one says nothing.
-    @Test func samplesSayWhetherMacOSDrawsTheWindow() async throws {
-        let frames = FrameCounter(width: 2, height: 2, epoch: Self.epoch)
+    @Test func samplesSayWhetherMacOSDrawsTheWindow() throws {
+        let frames = FrameCounter(width: 2, height: 2, epoch: Self.epoch, clock: clock)
         frames.configured(stream: Self.epoch)
         let watch = DrawWatch(
             machine: "dev", readings: { HostDisplays.Readings(displaysAsleep: false, isOnConsole: true) },
@@ -459,22 +549,22 @@ final class ScriptedFrames: Sendable {
         frames.receive(try ScriptedFrames.sample(.complete, byte: 1))
         let drawn = try #require(frames.drawnAt)
         #expect(frames.streamDrawnAt == drawn)
-        #expect(watch.isDrawn(drawnAt: frames.drawnAt, blankAt: frames.blankAt, at: .now))
+        #expect(watch.isDrawn(drawnAt: frames.drawnAt, blankAt: frames.blankAt, at: frames.now))
         frames.receive(try ScriptedFrames.sample(.complete, byte: 2))
         #expect(frames.shown().frame.number == 1)
 
-        try await Task.sleep(for: .milliseconds(5))
+        clock.advance(by: .milliseconds(5))
         frames.receive(try ScriptedFrames.sample(.idle))
         #expect(try #require(frames.drawnAt) > drawn)
         #expect(frames.shown().frame.number == 1)
 
-        try await Task.sleep(for: .milliseconds(5))
+        clock.advance(by: .milliseconds(5))
         frames.receive(try ScriptedFrames.sample(.blank))
-        #expect(!watch.isDrawn(drawnAt: frames.drawnAt, blankAt: frames.blankAt, at: .now))
+        #expect(!watch.isDrawn(drawnAt: frames.drawnAt, blankAt: frames.blankAt, at: frames.now))
 
-        try await Task.sleep(for: .milliseconds(5))
+        clock.advance(by: .milliseconds(5))
         frames.receive(try ScriptedFrames.sample(.started, byte: 3))
-        #expect(watch.isDrawn(drawnAt: frames.drawnAt, blankAt: frames.blankAt, at: .now))
+        #expect(watch.isDrawn(drawnAt: frames.drawnAt, blankAt: frames.blankAt, at: frames.now))
         #expect(frames.shown().frame.number == 2)
     }
 }
@@ -516,7 +606,7 @@ extension DisplayStreamTests {
     // A Linux desktop that applied a mode inside the device's size shows another picture: a frame before the agent's
     // answer is of the epoch before, and the device's own end does not end the guest step (ADR-0136).
     @Test func aGuestModeInsideTheSameSizeStartsAnEpoch() throws {
-        let frames = FrameCounter(width: 2, height: 2, epoch: Self.epoch)
+        let frames = FrameCounter(width: 2, height: 2, epoch: Self.epoch, clock: clock)
         frames.configured(stream: Self.epoch)
         ScriptedFrames.draw(1, into: frames, from: .stream)
         frames.beginGuestStep(within: .seconds(10))
@@ -537,11 +627,12 @@ extension DisplayStreamTests {
     }
 
     @Test func aGuestStepWithoutAnAnswerKeepsTheEpoch() {
-        let frames = FrameCounter(width: 2, height: 2, epoch: Self.epoch)
-        let now = ContinuousClock.now
-        frames.beginGuestStep(within: .seconds(10), at: now)
-        #expect(frames.shown(at: now + .seconds(9)).isResizing)
-        #expect(!frames.shown(at: now + .seconds(10)).isResizing, "no answer holds longer than the host's bound")
+        let frames = FrameCounter(width: 2, height: 2, epoch: Self.epoch, clock: clock)
+        frames.beginGuestStep(within: .seconds(10))
+        clock.advance(by: .seconds(9))
+        #expect(frames.shown().isResizing)
+        clock.advance(by: .seconds(1))
+        #expect(!frames.shown().isResizing, "no answer holds longer than the host's bound")
 
         #expect(!frames.endGuestStep(answered: false))
         #expect(frames.shown().frame == FrameID(epoch: Self.epoch, number: 0) && !frames.shown().isResizing)
@@ -603,8 +694,10 @@ extension DisplayStreamTests {
 
         scripted.start = .drawsAfter(.milliseconds(100), 2)
         _ = await stream.state()
+        #expect(await clock.untilSleeper(dueAt: ManualClock.Instant(offset: .milliseconds(100))), "the start under way")
         ScriptedFrames.draw(3, into: stream.frames, from: .stream)
         #expect(stream.frames.latest == nil, "a sample of the stopped stream")
+        clock.advance(by: .milliseconds(100))
 
         try await eventually(timeout: .seconds(5)) {
             settle(stream.frames)
@@ -634,7 +727,7 @@ extension DisplayStreamTests {
         #expect(source.updates == 1)
 
         let screenshot = Task { try await stream.latest() }
-        try await Task.sleep(for: .milliseconds(50))
+        try await lookedAgain()
         ScriptedFrames.draw(5, into: stream.frames, from: .stream)
         #expect(stream.frames.latest == nil, "a sample of the configuration before")
         source.completeUpdates()
@@ -656,10 +749,18 @@ extension DisplayStreamTests {
         _ = try await started(stream)
         stream.reconfigurationBegan()
 
-        let asked = ContinuousClock.now
-        let shot = try await stream.latest()
+        let answered = Locked(false)
+        let screenshot = Task {
+            defer { answered.withLock { $0 = true } }
+            return try await stream.latest()
+        }
+        try await lookedAgain()
+        clock.advance(by: Self.shortWait.screenshotWait - .milliseconds(1))
+        try await lookedAgain()
+        #expect(!answered.value, "between two sizes")
+        clock.advance(by: .milliseconds(1))
+        let shot = try await screenshot.value
 
-        #expect(ContinuousClock.now - asked >= Self.shortWait.screenshotWait)
         #expect(shot.frame.epoch == Self.epoch && shot.image.width == 2)
     }
 
@@ -669,7 +770,7 @@ extension DisplayStreamTests {
         stream.reconfigurationEnded(width: 3, height: 2)
 
         await #expect {
-            _ = try await stream.latest()
+            _ = try await driving { try await stream.latest() }
         } throws: { error in
             guard case .displayNotDrawn(let reason) = error as? ServiceError else { return false }
             return reason.hasPrefix("No frame of dev's display at its size came within")
@@ -683,10 +784,11 @@ extension DisplayStreamTests {
         stream.reconfigurationEnded(width: 3, height: 2)
         scripted.capture = .draws(7)
 
-        let shot = try await stream.latest()
+        let shot = try await driving { try await stream.latest() }
 
         #expect(shot.frame == FrameID(epoch: Self.epoch.next(), number: 1))
         #expect(scripted.captures >= 1)
+        #expect(clock.now.offset >= Self.patient.captureInterval)
     }
 
     @Test func aStreamStartedAcrossAResizeIsReconfigured() async throws {
@@ -694,8 +796,9 @@ extension DisplayStreamTests {
         scripted.start = .drawsAfter(.milliseconds(200), 1)
         let look = Task { await stream.state() }
         defer { look.cancel() }
-        try await Task.sleep(for: .milliseconds(50))
+        #expect(await clock.untilSleeper(dueAt: ManualClock.Instant(offset: .milliseconds(200))), "the start under way")
         stream.reconfigurationEnded(width: 3, height: 2)
+        clock.advance(by: .milliseconds(200))
 
         try await eventually(timeout: .seconds(5)) { scripted.streams.first?.updates == 1 }
         #expect(stream.frames.latest == nil, "its first sample was of the size before")
@@ -730,13 +833,14 @@ extension DisplayStreamTests {
     }
 
     @Test func aReconfigurationWithNoEndEndsAfterFiveSeconds() {
-        let frames = FrameCounter(width: 2, height: 2, epoch: Self.epoch)
-        let began = ContinuousClock.now
-        frames.beginResize(at: began)
+        let frames = FrameCounter(width: 2, height: 2, epoch: Self.epoch, clock: clock)
+        frames.beginResize()
 
-        #expect(frames.shown(at: began + .milliseconds(4999)).isResizing)
-        #expect(!frames.shown(at: began + .seconds(5)).isResizing)
-        #expect(frames.shown(at: began + .seconds(5)).frame.epoch == Self.epoch)
+        clock.advance(by: .milliseconds(4999))
+        #expect(frames.shown().isResizing)
+        clock.advance(by: .milliseconds(1))
+        #expect(!frames.shown().isResizing)
+        #expect(frames.shown().frame.epoch == Self.epoch)
     }
 }
 

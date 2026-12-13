@@ -33,7 +33,9 @@ final class DisplayStream {
 
     // How long a start and a capture may take, how often a window the stream does not draw is captured while someone
     // asks, and for a recording's video, how long a screenshot waits for a frame of one macOS does not draw, and how
-    // long the stream and captures go on without a request or a video's look.
+    // long the stream and captures go on without a request or a video's look. Pauses, ages and the start's deadline
+    // count on `clock`, a capture's deadline on `deadlineClock`, which tests move; the loops look again on the Mac's
+    // time.
     struct Timing {
         var startDeadline = Duration.seconds(5)
         var captureDeadline = Duration.seconds(10)
@@ -44,8 +46,9 @@ final class DisplayStream {
         var retryEvery = DrawWatch.retryEvery
         var idleTimeout = Duration.seconds(60)
         var idleCheck = Duration.seconds(5)
-        // The clock the idle time and a video's captures are paced on, which tests move.
-        var useClock: @Sendable () -> ContinuousClock.Instant = { .now }
+        var clock: any Clock<Duration> = ContinuousClock()
+        // A Mac sleep does not run out a capture under way (ADR-0109 point 7).
+        var deadlineClock: any Clock<Duration> = SuspendingClock()
     }
 
     private let view: NSView
@@ -75,10 +78,10 @@ final class DisplayStream {
     ) {
         self.view = view
         self.machine = machine
-        frames = FrameCounter(width: width, height: height, epoch: epoch)
+        frames = FrameCounter(width: width, height: height, epoch: epoch, clock: timing.clock)
         self.sources = sources
         self.timing = timing
-        lastRequest = timing.useClock()
+        lastRequest = frames.now
         watch = DrawWatch(
             machine: machine, readings: readings, drawnWithin: timing.drawnWithin, retryEvery: timing.retryEvery)
         frames.onStop { [weak self] stopped in
@@ -175,7 +178,7 @@ final class DisplayStream {
     func state() async -> (shown: FrameCounter.Shown, undrawn: String?) {
         let isFirstLook = watch.undrawnSince == nil
         request()
-        let now = ContinuousClock.now
+        let now = frames.now
         if !isDrawn(at: now), isFirstLook, watch.mayTry(at: now) {
             await waitForFrame(upTo: timing.startDeadline)
         }
@@ -185,10 +188,10 @@ final class DisplayStream {
     // Waits out a resize so the frame names the image's epoch; a window macOS draws nothing of fails (ADR-0108).
     func latest() async throws -> (image: CGImage, frame: FrameID) {
         request()
-        let deadline = ContinuousClock.now + timing.screenshotWait
+        let deadline = frames.now + timing.screenshotWait
         var captured: ContinuousClock.Instant?
         while true {
-            let now = ContinuousClock.now
+            let now = frames.now
             let isResizing = frames.shown(at: now).isResizing
             let isStreamFresh = frames.streamDrawnAt.map { now - $0 < timing.captureInterval } ?? false
             let isDue = captured.map { now - $0 >= timing.captureInterval } ?? true
@@ -199,19 +202,19 @@ final class DisplayStream {
                 do {
                     try await capture(window: window, configuration: configuration, epoch: epoch)
                 } catch {
-                    watch.failed(at: .now)
-                    throw ServiceError.displayNotDrawn(watch.reason(at: .now))
+                    watch.failed(at: frames.now)
+                    throw ServiceError.displayNotDrawn(watch.reason(at: frames.now))
                 }
             }
-            if !frames.shown().isResizing, isDrawn(at: .now), let latest = frames.latest {
+            if !frames.shown().isResizing, isDrawn(at: frames.now), let latest = frames.latest {
                 return latest
             }
-            guard ContinuousClock.now < deadline, !Task.isCancelled else { break }
+            guard frames.now < deadline, !Task.isCancelled else { break }
             try? await Task.sleep(for: Self.pollInterval)
         }
-        guard isDrawn(at: .now) else {
-            watch.failed(at: .now)
-            throw ServiceError.displayNotDrawn(watch.reason(at: .now))
+        guard isDrawn(at: frames.now) else {
+            watch.failed(at: frames.now)
+            throw ServiceError.displayNotDrawn(watch.reason(at: frames.now))
         }
         // Still between two sizes: the newest frame of the epoch it has not left yet.
         guard let latest = frames.latest else {
@@ -224,14 +227,14 @@ final class DisplayStream {
 
     // The frame a thumbnail would scale, while the stream or captures count frames for someone else (ADR-0009).
     func countedFrame() -> FrameID? {
-        guard stream != nil || capturing != nil, isDrawn(at: .now) else { return nil }
+        guard stream != nil || capturing != nil, isDrawn(at: frames.now) else { return nil }
         return frames.latest?.frame
     }
 
     // The newest frame of a stream or captures that run for someone else, without starting either, or one capture at
     // the thumbnail's size within the capture's deadline (ADR-0047).
     func thumbnail(maxPixelSize: Int) async throws -> Screenshot {
-        let now = ContinuousClock.now
+        let now = frames.now
         if stream != nil || capturing != nil, isDrawn(at: now), let frame = frames.latest?.image,
             let image = DisplayCapture.scaled(frame, maxPixelSize: maxPixelSize)
         {
@@ -247,12 +250,14 @@ final class DisplayStream {
         else { throw VirtualizationError.displayUnavailable }
         let thumbnail = sources.thumbnail
         do {
-            return try await withDeadline(timing.captureDeadline) { try await thumbnail(id, configuration) }
+            return try await withDeadline(timing.captureDeadline, on: timing.deadlineClock) {
+                try await thumbnail(id, configuration)
+            }
         } catch {
             // A caller that left says nothing of whether macOS draws the window.
             if Task.isCancelled { throw CancellationError() }
-            watch.failed(at: .now)
-            throw ServiceError.displayNotDrawn(watch.reason(at: .now))
+            watch.failed(at: frames.now)
+            throw ServiceError.displayNotDrawn(watch.reason(at: frames.now))
         }
     }
 
@@ -261,12 +266,12 @@ final class DisplayStream {
         shown: FrameCounter.Shown, isSatisfied: Bool, undrawn: String?
     ) {
         request()
-        let deadline = ContinuousClock.now + timeout
+        let deadline = frames.now + timeout
         var last = frames.shown().frame
-        var changed = ContinuousClock.now
+        var changed = frames.now
         while true {
             let shown = frames.shown()
-            let time = ContinuousClock.now
+            let time = frames.now
             if shown.frame != last {
                 last = shown.frame
                 changed = time
@@ -283,7 +288,7 @@ final class DisplayStream {
             if time >= deadline {
                 return (shown, false, undrawn())
             }
-            lastRequest = timing.useClock()
+            lastRequest = time
             try? await Task.sleep(for: Self.pollInterval)
             if Task.isCancelled { return (shown, false, undrawn()) }
         }
@@ -294,39 +299,38 @@ final class DisplayStream {
     }
 
     private func undrawn() -> String? {
-        isDrawn(at: .now) ? nil : watch.reason(at: .now)
+        isDrawn(at: frames.now) ? nil : watch.reason(at: frames.now)
     }
 
     private func waitForFrame(upTo wait: Duration) async {
-        let deadline = ContinuousClock.now + wait
-        while !isDrawn(at: .now), ContinuousClock.now < deadline, !Task.isCancelled {
+        let deadline = frames.now + wait
+        while !isDrawn(at: frames.now), frames.now < deadline, !Task.isCancelled {
             try? await Task.sleep(for: Self.pollInterval)
         }
-        if !isDrawn(at: .now) {
-            watch.failed(at: .now)
+        if !isDrawn(at: frames.now) {
+            watch.failed(at: frames.now)
         }
     }
 
     // The stream's newest frame once it is not `last`; while the stream draws nothing and nobody else asks, a capture
     // at most every `videoCaptureInterval`, which counts only when its pixels changed (ADR-0101 point 13).
     func videoFrame(after last: FrameID?) async -> (image: CGImage, frame: FrameID)? {
-        let now = ContinuousClock.now
-        let used = timing.useClock()
-        lastVideoLook = used
+        let now = frames.now
+        lastVideoLook = now
         startStream()
         let streamDraws = frames.streamDrawnAt.map { now - $0 < timing.captureInterval * 5 } ?? false
-        let due = lastVideoCapture.map { used - $0 >= timing.videoCaptureInterval } ?? true
+        let due = lastVideoCapture.map { now - $0 >= timing.videoCaptureInterval } ?? true
         if !streamDraws, capturing == nil, due, isDrawn(at: now) || watch.mayTry(at: now), let window = windowID,
             let (configuration, epoch) = configuration()
         {
-            lastVideoCapture = used
+            lastVideoCapture = now
             do {
                 try await capture(window: window, configuration: configuration, epoch: epoch)
             } catch {
-                watch.failed(at: .now)
+                watch.failed(at: frames.now)
             }
         }
-        guard isDrawn(at: .now), let latest = frames.latest, latest.frame != last else { return nil }
+        guard isDrawn(at: frames.now), let latest = frames.latest, latest.frame != last else { return nil }
         return latest
     }
 
@@ -334,7 +338,7 @@ final class DisplayStream {
 
     // Starts the stream while the window is on screen, and captures while the stream draws nothing.
     private func request() {
-        lastRequest = timing.useClock()
+        lastRequest = frames.now
         startStream()
         if capturing == nil {
             capturing = Task { [weak self] in await self?.captureWhileAsked() }
@@ -343,7 +347,7 @@ final class DisplayStream {
 
     private func startStream() {
         if stream == nil, starting == nil, let window = view.window, let id = windowID, sources.isOnScreen(window),
-            watch.mayTry(at: .now)
+            watch.mayTry(at: frames.now)
         {
             start(id)
         }
@@ -361,7 +365,7 @@ final class DisplayStream {
     // leaves it with an earlier epoch's configuration, which it updates.
     private func start(_ id: CGWindowID) {
         guard let (configuration, epoch) = configuration() else { return }
-        let started = ContinuousClock.now
+        let started = frames.now
         frames.beginBaseline()
         starting = Task { @MainActor [weak self, sources, frames] in
             do {
@@ -374,14 +378,14 @@ final class DisplayStream {
                 }
             } catch {
                 self?.starting = nil
-                self?.watch.failed(at: .now)
+                self?.watch.failed(at: frames.now)
             }
         }
-        let deadline = timing.startDeadline
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: deadline)
-            if self?.starting != nil, ContinuousClock.now - started >= deadline {
-                self?.watch.failed(at: .now)
+        let (deadline, clock) = (timing.startDeadline, timing.clock)
+        Task { @MainActor [weak self, frames] in
+            try? await clock.sleep(for: deadline)
+            if self?.starting != nil, frames.now - started >= deadline {
+                self?.watch.failed(at: frames.now)
             }
         }
     }
@@ -389,15 +393,15 @@ final class DisplayStream {
     // One capture at a time, each within its deadline, while the stream draws nothing and someone asks.
     private func captureWhileAsked() async {
         defer { capturing = nil }
-        while !Task.isCancelled, timing.useClock() - lastRequest < timing.idleTimeout {
-            let now = ContinuousClock.now
+        while !Task.isCancelled, frames.now - lastRequest < timing.idleTimeout {
+            let now = frames.now
             let streamDraws = frames.streamDrawnAt.map { now - $0 < timing.captureInterval * 5 } ?? false
             if !streamDraws, watch.mayTry(at: now), let window = windowID, let (configuration, epoch) = configuration()
             {
                 do {
                     try await capture(window: window, configuration: configuration, epoch: epoch)
                 } catch {
-                    watch.failed(at: .now)
+                    watch.failed(at: frames.now)
                 }
             }
             try? await Task.sleep(for: timing.captureInterval)
@@ -406,7 +410,9 @@ final class DisplayStream {
 
     private func capture(window: CGWindowID, configuration: SCStreamConfiguration, epoch: DisplayEpoch) async throws {
         let (capture, frames) = (sources.capture, frames)
-        try await withDeadline(timing.captureDeadline) { try await capture(window, configuration, epoch, frames) }
+        try await withDeadline(timing.captureDeadline, on: timing.deadlineClock) {
+            try await capture(window, configuration, epoch, frames)
+        }
     }
 
     private func stopWhenIdle() async {
@@ -414,7 +420,7 @@ final class DisplayStream {
         while !Task.isCancelled {
             try? await Task.sleep(for: timing.idleCheck)
             let lastUse = max(lastRequest, lastVideoLook ?? lastRequest)
-            if timing.useClock() - lastUse >= timing.idleTimeout {
+            if frames.now - lastUse >= timing.idleTimeout {
                 capturing?.cancel()
                 stream?.stop()
                 stream = nil
@@ -531,12 +537,23 @@ final class FrameCounter: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
 
     let queue = DispatchQueue(label: "com.osmates.OSMates.display-stream")
     private let state: Mutex<State>
+    private let instant: @Sendable () -> ContinuousClock.Instant
 
-    init(width: Int, height: Int, epoch: DisplayEpoch = .random()) {
+    // Its times are on `clock`, as the stream's are.
+    init(width: Int, height: Int, epoch: DisplayEpoch = .random(), clock: any Clock<Duration> = ContinuousClock()) {
         state = Mutex(State(epoch: epoch, size: (width, height), streamEpoch: epoch))
+        instant = instants(of: ContinuousClock(), on: clock)
     }
 
-    func shown(at now: ContinuousClock.Instant = .now) -> Shown {
+    var now: ContinuousClock.Instant {
+        instant()
+    }
+
+    func shown() -> Shown {
+        shown(at: now)
+    }
+
+    func shown(at now: ContinuousClock.Instant) -> Shown {
         state.withLock { state in
             Shown(
                 frame: FrameID(epoch: state.epoch, number: state.count), width: state.size.width,
@@ -589,7 +606,8 @@ final class FrameCounter: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
         }
     }
 
-    func beginResize(at now: ContinuousClock.Instant = .now) {
+    func beginResize() {
+        let now = self.now
         state.withLock { $0.resizingSince = now }
     }
 
@@ -607,7 +625,8 @@ final class FrameCounter: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
     }
 
     // A guest step without an answer holds no longer than the host waits for the agent.
-    func beginGuestStep(within limit: Duration, at now: ContinuousClock.Instant = .now) {
+    func beginGuestStep(within limit: Duration) {
+        let now = self.now
         state.withLock { $0.guestStep = (now, limit) }
     }
 
@@ -666,9 +685,9 @@ final class FrameCounter: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
     // A sample of another epoch's configuration neither counts nor says the window is drawn, and nor does a stream's of
     // the size before, which ScreenCaptureKit does not order behind an update's handler.
     func take(
-        _ frame: UnsafeRawBufferPointer, geometry: (width: Int, height: Int, bytesPerRow: Int), from origin: Origin,
-        at now: ContinuousClock.Instant = .now
+        _ frame: UnsafeRawBufferPointer, geometry: (width: Int, height: Int, bytesPerRow: Int), from origin: Origin
     ) {
+        let now = self.now
         state.withLock { state in
             guard Self.counts(origin, in: state) else { return }
             if case .stream = origin, let before = state.sizeBefore, before == (geometry.width, geometry.height) {
@@ -685,7 +704,8 @@ final class FrameCounter: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
         }
     }
 
-    func noteDrawn(from origin: Origin, at now: ContinuousClock.Instant = .now) {
+    func noteDrawn(from origin: Origin) {
+        let now = self.now
         state.withLock { state in
             guard Self.counts(origin, in: state) else { return }
             Self.noteDrawn(&state, from: origin, at: now)
@@ -706,7 +726,8 @@ final class FrameCounter: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
         }
     }
 
-    func noteBlank(at now: ContinuousClock.Instant = .now) {
+    func noteBlank() {
+        let now = self.now
         state.withLock { $0.blankAt = now }
     }
 

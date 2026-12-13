@@ -489,7 +489,7 @@ public actor VirtualMachineSupervisor {
         self.processes = processes
         self.access = access
         self.timing = timing
-        clockNow = suspendingInstants(on: timing.clock)
+        clockNow = instants(of: SuspendingClock(), on: timing.clock)
         identity = (processIdentifier, version, startedAt)
     }
 
