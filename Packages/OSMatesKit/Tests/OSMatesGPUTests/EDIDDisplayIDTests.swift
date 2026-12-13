@@ -4,8 +4,8 @@ import Testing
 
 @testable import OSMatesGPU
 
-// The size at 120 Hz where a detailed timing cannot hold it, in a DisplayID 2.0 extension, and the one-rate layout of the
-// Windows 3D driver; `DecodedEDID` reads every block back by the standards alone (ADR-0252).
+// The size at 120 Hz where a detailed timing cannot hold it, in a DisplayID 1.3 extension, and the one-rate layout of the
+// Windows 3D driver in a DisplayID 2.0 one; `DecodedEDID` reads every block back by the standards alone (ADR-0252).
 @Suite struct EDIDDisplayIDTests {
     static let linux = DisplaySpec.limits(engine: .hypervisor, system: .linux, scale: 1)
     static let windows = DisplaySpec.limits(engine: .hypervisor, system: .windows, scale: 2)
@@ -29,15 +29,23 @@ import Testing
         return (Int((hertz / 1000).rounded(.down)), blanking)
     }
 
-    static func checkReducedBlankingV2(_ timing: DecodedEDID.DisplayIDTiming, rate: Int) {
+    // The clock floored to the timing's steps of `step` kHz, which leaves the rate less than 0.002 Hz short.
+    static func checkReducedBlankingV2(_ timing: DecodedEDID.DisplayIDTiming, rate: Int, step: Int) {
         let expected = reducedBlankingV2(width: timing.width, height: timing.height, rate: rate)
-        #expect(timing.pixelClockInKilohertz == expected.clock, "\(timing.width) x \(timing.height) at \(rate) Hz")
+        let clock = expected.clock / step * step
+        #expect(timing.pixelClockInKilohertz == clock, "\(timing.width) x \(timing.height) at \(rate) Hz")
         #expect(timing.verticalBlanking == expected.verticalBlanking, "\(timing.width) x \(timing.height)")
         #expect(timing.horizontalBlanking == 80 && timing.horizontalFrontPorch == 8 && timing.horizontalSync == 32)
         #expect(timing.verticalSync == 8 && timing.verticalBackPorch == 6 && timing.verticalFrontPorch >= 1)
         #expect(timing.horizontalSyncIsPositive && !timing.verticalSyncIsPositive && !timing.isInterlaced)
         #expect(timing.verticalBlankingTime >= 460)
-        #expect(abs(timing.refreshRate - Double(rate)) < 0.001, "\(timing.refreshRate) Hz")
+        #expect((0..<0.002).contains(Double(rate) - timing.refreshRate), "\(timing.refreshRate) Hz")
+    }
+
+    // drm_mode_vrefresh: the clock over the total raster, to the closest hertz.
+    static func linuxRate(_ timing: DecodedEDID.DisplayIDTiming) -> Int {
+        let total = (timing.width + timing.horizontalBlanking) * (timing.height + timing.verticalBlanking)
+        return (timing.pixelClockInKilohertz * 1000 + total / 2) / total
     }
 
     // edid-decode's CVT calculator (v4l-utils, calc-gtf-cvt.cpp) for `--cvt w=...,h=...,fps=...,rb=2`.
@@ -64,14 +72,17 @@ import Testing
             #expect(bytes.count == 256 && decoded.extensionTags == [0x70], "\(width) x \(height)")
             let preferred = try #require(decoded.preferred)
             #expect(preferred.width == width && preferred.height == height && preferred.refreshRate < 60.01)
+            // libdisplay-info before 0.2 drops an EDID with a DisplayID 2.0 section, and Linux before 5.18 reads no
+            // Type VII timing.
             let section = try #require(decoded.displayIDs.first)
-            #expect(section.version == 0x20 && section.productType == 2 && section.extensionCount == 0)
-            #expect(section.dataBlocks.map(\.tag) == [0x22] && section.dataBlocks[0].revision == 0)
+            #expect(section.version == 0x13 && section.productType == 3 && section.extensionCount == 0)
+            #expect(section.dataBlocks.map(\.tag) == [0x03] && section.dataBlocks[0].revision == 0)
             let timing = try #require(section.timings.first)
             #expect(section.timings.count == 1 && timing.width == width && timing.height == height)
             #expect(!timing.isPreferred, "Linux keeps the 60 Hz timing first")
             #expect(timing.aspectRatio == aspect, "\(width) x \(height)")
-            Self.checkReducedBlankingV2(timing, rate: 120)
+            Self.checkReducedBlankingV2(timing, rate: 120, step: 10)
+            #expect(Self.linuxRate(timing) == 120, "\(width) x \(height)")
             let without = try #require(
                 EDID(width: width, height: height, limits: Self.linux, rates: .offeringHighRefresh(displayID: false)))
             #expect((0..<128).filter { bytes[$0] != without.bytes[$0] } == [126, 127], "only the extension count")
@@ -213,7 +224,7 @@ import Testing
                     let timing = try #require(section.timings.first)
                     #expect(section.timings.count == 1 && timing.isPreferred)
                     #expect(timing.width == width && timing.height == height)
-                    Self.checkReducedBlankingV2(timing, rate: rate)
+                    Self.checkReducedBlankingV2(timing, rate: rate, step: 1)
                     let read = try #require(Self.driverRate(edid.bytes))
                     #expect(read.numerator == rate && read.denominator == 1, "\(width) x \(height) at \(rate) Hz")
                 }
@@ -263,8 +274,6 @@ import Testing
         }
     }
 
-    // The driver takes block 1 for CTA-861 and reads its bytes from 4 to d - 2 as VICs: without HDR there are none,
-    // and the DisplayID extension is never block 1.
     // What the same guest kept of the 3D GPU's EDID at 2560 x 1600, scale 2, after the driver rewrote it.
     @Test func windowsKeepsTheMonitorItHad() throws {
         let seen = Self.bytes(
@@ -279,6 +288,8 @@ import Testing
         }
     }
 
+    // The driver takes block 1 for CTA-861 and reads its bytes from 4 to d - 2 as VICs: without HDR there are none,
+    // and the DisplayID extension is never block 1.
     @Test func theDriverFindsNoVideoCodes() throws {
         for (width, height) in Self.windowsSizes {
             let bytes = try #require(Self.windowsEDID(width, height, rates: .single(120))).bytes

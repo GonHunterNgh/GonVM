@@ -65,7 +65,7 @@ import Testing
 
     @Test func aLinuxDisplayFinds120HzPastADetailedTiming() {
         let bytes = edid(of: gpu(DisplaySpec(width: 2880, height: 1800), system: .linux))
-        #expect(bytes.count == 256 && bytes[126] == 1 && bytes[128] == 0x70)
+        #expect(bytes.count == 256 && bytes[126] == 1 && bytes[128] == 0x70 && bytes[129] == 0x13)
     }
 
     // viogpudo hands Windows 256 bytes and reads block 1 as CTA-861.

@@ -7,7 +7,7 @@ import OSMatesDomain
 public struct EDID: Equatable, Sendable {
     public enum Rates: Equatable, Sendable {
         case preferred
-        // 120 Hz in the CTA-861 extension where a detailed timing holds it, else in a DisplayID 2.0 one if `displayID`.
+        // 120 Hz in the CTA-861 extension where a detailed timing holds it, else in a DisplayID 1.3 one if `displayID`.
         case offeringHighRefresh(displayID: Bool)
         // The size at this rate alone in a DisplayID 2.0 extension, for a driver that runs every mode at one rate.
         case single(Int)
@@ -78,8 +78,8 @@ public struct EDID: Equatable, Sendable {
     public static let largestSide = 4095
     // A detailed timing's pixel clock is two bytes of 10 kHz.
     static let fastestClock = 655.35
-    // A Type VII timing's is three bytes of 1 kHz, less one.
-    static let fastestDisplayIDClock = 1 << 24
+    // A DisplayID timing's is three bytes of steps, less one: 10 kHz in Type I, 1 kHz in Type VII.
+    static let displayIDClockSteps = 1 << 24
     // The base block gives each side a byte of whole centimetres, which is 0 only for an unknown size.
     static let imageSides = 5...2554
     static let refreshRates = [60, 30]
@@ -119,8 +119,9 @@ public struct EDID: Equatable, Sendable {
         let high = Self.offeredHighRefreshRate
         let fitsDetailedTiming =
             Self.timing(width: width, height: height, refreshRate: high).clock <= Self.fastestClock
-        let fitsDisplayID = { (rate: Int) in
-            Self.reducedBlankingV2(width: width, height: height, refreshRate: rate).clock <= Self.fastestDisplayIDClock
+        let fitsDisplayID = { (rate: Int, step: Int) in
+            Self.reducedBlankingV2(width: width, height: height, refreshRate: rate).clock / step
+                <= Self.displayIDClockSteps
         }
         switch rates {
         case .preferred:
@@ -128,9 +129,10 @@ public struct EDID: Equatable, Sendable {
             displayIDRefreshRate = nil
         case .offeringHighRefresh(let displayID):
             highRefreshRate = timed != nil && fitsDetailedTiming ? high : nil
-            displayIDRefreshRate = displayID && timed != nil && !fitsDetailedTiming && fitsDisplayID(high) ? high : nil
+            displayIDRefreshRate =
+                displayID && timed != nil && !fitsDetailedTiming && fitsDisplayID(high, 10) ? high : nil
         case .single(let rate):
-            guard rate > 0, fitsDisplayID(rate) else { return nil }
+            guard rate > 0, fitsDisplayID(rate, 1) else { return nil }
             highRefreshRate = timed != nil && fitsDetailedTiming ? high : nil
             displayIDRefreshRate = rate
         }
@@ -214,12 +216,17 @@ public struct EDID: Equatable, Sendable {
         return block
     }
 
-    // DisplayID 2.0 in an E-EDID extension: a generic display's section with one Type VII timing block. With no product
-    // identification block first, Windows 11 ignores it. Only the single rate is preferred, so Linux keeps 60 Hz first.
+    // A DisplayID section in an E-EDID extension with one timing block. The single rate's driver gets DisplayID 2.0, a
+    // generic display's section with a Type VII timing at 1 kHz, preferred. Linux gets DisplayID 1.3, a standalone
+    // display's with a Type I timing at 10 kHz, not preferred so that 60 Hz stays first: libdisplay-info before 0.2
+    // drops an EDID with a 2.0 section, and Linux before 5.18 reads no Type VII. Without a product identification
+    // block first, Windows 11 ignores either.
     private func displayIDExtension(at refreshRate: Int) -> [UInt8] {
-        let timing = displayIDTiming(at: refreshRate, preferred: isSingleRate)
-        let blocks: [UInt8] = [0x22, 0x00, UInt8(timing.count)] + timing
-        var section: [UInt8] = [0x20, UInt8(blocks.count), 0x02, 0x00] + blocks
+        let (version, productType, tag, step): (UInt8, UInt8, UInt8, Int) =
+            isSingleRate ? (0x20, 0x02, 0x22, 1) : (0x13, 0x03, 0x03, 10)
+        let timing = displayIDTiming(at: refreshRate, step: step, preferred: isSingleRate)
+        let blocks: [UInt8] = [tag, 0x00, UInt8(timing.count)] + timing
+        var section: [UInt8] = [version, UInt8(blocks.count), productType, 0x00] + blocks
         section.append(Self.checksum(section))
         var block: [UInt8] = [0x70] + section
         block += [UInt8](repeating: 0, count: 127 - block.count)
@@ -227,15 +234,15 @@ public struct EDID: Equatable, Sendable {
         return block
     }
 
-    // CVT reduced blanking v2, whose 1 kHz clock steps a Type VII timing holds and a detailed timing does not.
-    private func displayIDTiming(at refreshRate: Int, preferred: Bool) -> [UInt8] {
+    // CVT reduced blanking v2, its clock floored to the timing's steps of `step` kHz.
+    private func displayIDTiming(at refreshRate: Int, step: Int, preferred: Bool) -> [UInt8] {
         let (clock, blankingLines) = Self.reducedBlankingV2(width: width, height: height, refreshRate: refreshRate)
         let aspects = [(1, 1), (5, 4), (4, 3), (15, 9), (16, 9), (16, 10), (64, 27), (256, 135)]
         let aspect = aspects.firstIndex { width * $0.1 == height * $0.0 }.map(UInt8.init) ?? 8
         func field(_ value: Int, positive: Bool = false) -> [UInt8] {
             Self.littleEndian(UInt16(value - 1) | (positive ? 0x8000 : 0))
         }
-        let stored = clock - 1
+        let stored = clock / step - 1
         let options = (preferred ? 0x80 : 0) | aspect
         return [UInt8(stored & 0xFF), UInt8(stored >> 8 & 0xFF), UInt8(stored >> 16 & 0xFF), options]
             + field(width) + field(80) + field(8, positive: true) + field(32)

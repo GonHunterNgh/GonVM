@@ -153,7 +153,8 @@ import Testing
                 #expect(decoded.extensions.count == (fits ? 1 : 0), "\(width) x \(height)")
                 #expect(decoded.displayIDs.count == (displayID && !fits ? 1 : 0), "\(width) x \(height)")
                 if let timing = decoded.displayIDs.first?.timings.first {
-                    #expect(timing.width == width && timing.height == height && abs(timing.refreshRate - 120) < 0.001)
+                    #expect(timing.width == width && timing.height == height)
+                    #expect((0..<0.002).contains(120 - timing.refreshRate), "\(width) x \(height)")
                 }
                 guard fits, let fast = decoded.extensions.first?.timings.first else { continue }
                 #expect(fast.width == width && fast.height == height && Self.isNear(fast, 120), "\(width) x \(height)")
