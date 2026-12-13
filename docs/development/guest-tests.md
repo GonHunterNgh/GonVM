@@ -301,7 +301,7 @@ alignment for texel buffers vkd3d-proton needs, `vkcube` and glmark2 on Hyprland
 `eglinfo`, a 2880 x 1800 screenshot, kmscube on another console and the refusal to suspend. Without the disk it is
 skipped ([ADR-0166](../adr/0166-vulkan-through-venus-on-kosmickrisp.md), ADR-0193).
 A Linux display on the engine whose 120 Hz clock passes a detailed timing's, 2880 x 1800 and larger, finds 120 Hz in
-a DisplayID extension ([ADR-0252](../adr/0252-120-hz-for-each-guest-display-driver.md)). A hand check resizes a Debian
+a DisplayID 1.3 extension ([ADR-0252](../adr/0252-120-hz-for-each-guest-display-driver.md)). A hand check resizes a Debian
 13 clone with `osmates vm resize <clone> 2880x1800 --scale 2` and `3024x1964 --scale 2`, with 3D on and after
 `vm set --no-3d`. It checks that the connector's `edid` under `/sys/class/drm` has two blocks, that
 `DRM_IOCTL_MODE_GETCONNECTOR` lists the size at 60 Hz preferred and at 120 Hz, that `xrandr` on the desktop shows

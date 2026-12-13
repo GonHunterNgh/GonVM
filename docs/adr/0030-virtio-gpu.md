@@ -104,4 +104,4 @@ Manager draws through the ramfb's GOP.
 - Point 3 is amended by [ADR-0206](0206-retina-and-hdr-displays-for-windows.md) (2026-11-13): a Windows display's
   EDID gives its physical size, a size past a detailed timing prefers its half, and HDR adds its CTA-861 blocks.
 - Point 3 is amended by [ADR-0252](0252-120-hz-for-each-guest-display-driver.md) (2026-12-14): a Linux display past
-  a detailed timing gets the size at 120 Hz in a DisplayID 2.0 extension; Windows' bytes stay.
+  a detailed timing gets the size at 120 Hz in a DisplayID 1.3 extension; Windows' bytes stay.

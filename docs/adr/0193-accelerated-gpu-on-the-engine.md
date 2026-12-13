@@ -652,5 +652,5 @@ date: 2026-11-12
   renderer holds no context of the guest's, without the renderer's objects, and a restore builds the GPU the save
   had. Linux keeps point 8.
 - Point 4 is amended by [ADR-0252](0252-120-hz-for-each-guest-display-driver.md) (2026-12-14): a Linux display
-  gets 120 Hz in a DisplayID 2.0 extension past a detailed timing, and a Windows display one rate for every mode in a
-  DisplayID 2.0 extension, 120 Hz where a Mac screen has it.
+  gets 120 Hz in a DisplayID 1.3 extension past a detailed timing, and a Windows display whose driver took VIRGL one
+  rate for every mode in a DisplayID 2.0 extension, 120 Hz where a Mac screen has it; viogpudo gets the 2D GPU's EDID.

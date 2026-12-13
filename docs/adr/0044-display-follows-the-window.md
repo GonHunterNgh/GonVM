@@ -205,4 +205,5 @@ and give a temporary profile.
   screen's scale.
 - Point 4 and the consequence that 120 Hz needs a DisplayID extension are amended by
   [ADR-0252](0252-120-hz-for-each-guest-display-driver.md) (2026-12-14): Linux gets 120 Hz past a detailed timing
-  in a DisplayID 2.0 extension, and Windows with 3D gets one rate for every mode, the Mac screen's.
+  in a DisplayID 1.3 extension, and Windows with 3D gets one rate for every mode, the Mac screen's, in a DisplayID 2.0
+  one.
