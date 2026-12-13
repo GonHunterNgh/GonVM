@@ -75,8 +75,9 @@ struct RenderServerTests {
         }
     }
 
-    // DXMT's Direct3D 12 as a Direct3D context's process binds it: a device, the root signature serializer's own ABI,
-    // and the heap import, whose placed buffer maps the pages it was given.
+    // DXMT's Direct3D 12 as a Direct3D context's process binds it: a device whose wave lane counts Windows' runtime
+    // accepts, the root signature serializer's own ABI, and the heap import, whose placed buffer maps the pages it was
+    // given.
     @Test(.enabled(if: DXMTLibrary.direct3D12Path != nil)) func dxmtMakesADirect3D12DeviceForTheRenderer() throws {
         setenv("DXMT_LOG_PATH", "none", 1)
         let handle = try #require(
@@ -100,6 +101,15 @@ struct RenderServerTests {
         #expect(create(nil, 0xB000, device, &d3d12) == 0, "D3D_FEATURE_LEVEL_11_0")
         let made = try #require(d3d12)
         defer { DXMTLibrary.release(made) }
+
+        // D3D12_FEATURE_D3D12_OPTIONS1: WaveOps, WaveLaneCountMin, WaveLaneCountMax, TotalLaneCount and two more BOOLs.
+        let check = method(
+            made, 13, as: (@convention(c) (Object, UInt32, UnsafeMutableRawPointer, UInt32) -> Int32).self)
+        var options1 = [UInt32](repeating: 0, count: 6)
+        #expect(options1.withUnsafeMutableBytes { check(made, 8, $0.baseAddress!, 24) } == 0)
+        #expect(options1[1] >= 4, "WaveLaneCountMin, which the runtime refuses below 4 with wave operations or not")
+        #expect(options1[1] <= options1[2], "WaveLaneCountMax")
+        #expect(options1[3] >= options1[2], "TotalLaneCount")
 
         // D3D12_ROOT_SIGNATURE_DESC with no parameters and ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT, at offset 32.
         let serialize = try function(
