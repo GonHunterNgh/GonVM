@@ -47,7 +47,8 @@ import Testing
         for (width, height, clock) in [
             (1280, 800, 14625), (1920, 1080, 28550), (1920, 1200, 31700), (2560, 1600, 55275),
         ] {
-            let edid = try #require(EDID(width: width, height: height, limits: Self.engine, offersHighRefresh: true))
+            let edid = try #require(
+                EDID(width: width, height: height, limits: Self.engine, rates: .offeringHighRefresh(displayID: false)))
             #expect(edid.refreshRate == 60 && edid.highRefreshRate == 120)
             let bytes = edid.bytes
             #expect(bytes.count == 256 && bytes[126] == 1, "one extension")
@@ -70,7 +71,9 @@ import Testing
     // table with it less one, so a zero would read before the table (AddEdidModes, GetVICResolution); with d at 4 it
     // reads none.
     @Test func givesViogpudoNoBytesToReadAsVideoCodes() throws {
-        let bytes = try #require(EDID(width: 1920, height: 1200, limits: Self.engine, offersHighRefresh: true)).bytes
+        let bytes = try #require(
+            EDID(width: 1920, height: 1200, limits: Self.engine, rates: .offeringHighRefresh(displayID: false))
+        ).bytes
         let cta = Array(bytes[128..<256])
         #expect(cta[0] >= 2 && cta[1] >= 3, "the driver takes the block")
         #expect(cta[2] <= 4, "and finds no codes")
@@ -83,7 +86,11 @@ import Testing
             (2000, 1200), (2560, 1600),
         ] {
             let decoded = try DecodedEDID(
-                try #require(EDID(width: width, height: height, limits: Self.engine, offersHighRefresh: true)).bytes)
+                try #require(
+                    EDID(
+                        width: width, height: height, limits: Self.engine, rates: .offeringHighRefresh(displayID: false)
+                    )
+                ).bytes)
             #expect(decoded.timings.count == 2, "\(width) x \(height)")
             for (timing, rate) in zip(decoded.timings, [60.0, 120.0]) {
                 let expected = Self.reducedBlanking(width: width, height: height, rate: rate)
@@ -104,7 +111,7 @@ import Testing
     @Test func keepsOneBlockWhereTheClockDoesNotFit() throws {
         for (width, height) in [(2880, 1800), (2568, 1904), (3024, 1964), (4000, 2500), (4088, 2555)] {
             let offered = try #require(
-                EDID(width: width, height: height, limits: Self.engine, offersHighRefresh: true))
+                EDID(width: width, height: height, limits: Self.engine, rates: .offeringHighRefresh(displayID: false)))
             let plain = try #require(EDID(width: width, height: height, limits: Self.engine))
             #expect(offered.highRefreshRate == nil && offered.bytes == plain.bytes, "\(width) x \(height)")
             let decoded = try DecodedEDID(offered.bytes)
@@ -115,22 +122,25 @@ import Testing
     @Test func theBaseBlockChangesOnlyInItsExtensionCount() throws {
         for (width, height) in [(1280, 800), (1920, 1200), (2560, 1600)] {
             let offered = try #require(
-                EDID(width: width, height: height, limits: Self.engine, offersHighRefresh: true)
+                EDID(width: width, height: height, limits: Self.engine, rates: .offeringHighRefresh(displayID: false))
             ).bytes
             let plain = try #require(EDID(width: width, height: height, limits: Self.engine)).bytes
             #expect((0..<128).filter { offered[$0] != plain[$0] } == [126, 127])
         }
     }
 
-    // Each width of the rule at heights around every boundary: two blocks exactly where CVT's 120 Hz clock fits.
-    @Test func everyWidthOfTheEngineDecodes() throws {
+    // Each width of the rule at heights around every boundary: 120 Hz in CTA-861 exactly where CVT's clock fits a
+    // detailed timing, and elsewhere in DisplayID where that is offered.
+    @Test(arguments: [false, true]) func everyWidthOfTheEngineDecodes(displayID: Bool) throws {
         let heights = [
             480, 768, 900, 1080, 1181, 1200, 1440, 1600, 1696, 1697, 1800, 2160, 2362, 2431, 2555, 3543, 4095,
         ]
         for width in stride(from: 640, through: 4088, by: 8) {
             for height in heights {
                 let edid = try #require(
-                    EDID(width: width, height: height, limits: Self.engine, offersHighRefresh: true))
+                    EDID(
+                        width: width, height: height, limits: Self.engine,
+                        rates: .offeringHighRefresh(displayID: displayID)))
                 let decoded = try DecodedEDID(edid.bytes)
                 #expect(decoded.manufacturer == "OSM" && decoded.product == 1)
                 #expect(decoded.isDigital && decoded.bitsPerColor == 8 && decoded.established.contains("640x480@60"))
@@ -141,6 +151,10 @@ import Testing
                 #expect(Self.isNear(preferred, Double(edid.refreshRate)), "\(width) x \(height)")
                 let fits = Self.reducedBlanking(width: width, height: height, rate: 120).clock <= 65535
                 #expect(decoded.extensions.count == (fits ? 1 : 0), "\(width) x \(height)")
+                #expect(decoded.displayIDs.count == (displayID && !fits ? 1 : 0), "\(width) x \(height)")
+                if let timing = decoded.displayIDs.first?.timings.first {
+                    #expect(timing.width == width && timing.height == height && abs(timing.refreshRate - 120) < 0.001)
+                }
                 guard fits, let fast = decoded.extensions.first?.timings.first else { continue }
                 #expect(fast.width == width && fast.height == height && Self.isNear(fast, 120), "\(width) x \(height)")
             }

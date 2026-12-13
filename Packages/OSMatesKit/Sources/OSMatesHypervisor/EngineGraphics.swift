@@ -23,8 +23,8 @@ extension HypervisorMachine {
     // GPU, so such a run keeps the 2D GPU and its display driver.
     static func acceleratedGraphics(
         for spec: VirtualMachineSpec, accelerated: Bool, displays: Int, connected: Int? = nil,
-        limits: HypervisorLimits, linearTextures: (any LinearTextureSupport)?,
-        makeRenderer: HypervisorEngine.GPURendererMaker?
+        screenRate: Int? = nil, limits: HypervisorLimits,
+        linearTextures: (any LinearTextureSupport)?, makeRenderer: HypervisorEngine.GPURendererMaker?
     ) -> EngineGraphics? {
         guard accelerated, spec.hasVirtioGPU, let display = spec.display, displays > 0 else { return nil }
         let name = spec.name
@@ -47,7 +47,7 @@ extension HypervisorMachine {
         guard
             let initial = AcceleratedVirtioGPU.displays(
                 display, count: displays, connected: connected, system: spec.guestSystem,
-                highDynamicRange: spec.highDynamicRange == true)
+                highDynamicRange: spec.highDynamicRange == true, screenRate: screenRate)
         else {
             graphicsLogger.error(
                 "\(name, privacy: .public) runs on the 2D GPU: no EDID describes \(display.width) x \(display.height)")
@@ -90,6 +90,13 @@ extension HypervisorMachine {
             return nil
         }
         graphicsLogger.notice("The GPU offers the capability sets \(capsets, privacy: .public)")
+        if windows {
+            let rate = AcceleratedVirtioGPU.windowsRate(screenRate: screenRate)
+            let screen = screenRate.map { "\($0) frames a second" } ?? "an unknown rate"
+            graphicsLogger.notice(
+                "The EDID gives the 3D driver \(rate) Hz for every mode: the Mac's fastest screen draws \(screen, privacy: .public)"
+            )
+        }
         let graphics = EngineGraphics(
             gpu: gpu, highWindow: highWindow, granule: granule(for: spec, hostVisible: highWindow != nil))
         if graphics.granule == .sixteenKiB {

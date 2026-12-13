@@ -58,20 +58,21 @@ final class AcceleratedGPUHarness {
     // can have Venus contexts says whether it took blob alignment to `venusDrivers`.
     init(
         displays: Int = 1, hostVisible: Bool = true, system: GuestOperatingSystem = .linux, page: UInt64? = nil,
-        framebuffer: Bool = false
+        framebuffer: Bool = false, screenRate: Int? = nil
     ) throws {
         let page = page ?? (system == .windows ? 4096 : 16384)
         space = RecordedAddressSpace(page: page)
         renderer.update { $0.capsets[4] = (0, 160) }
-        guard let initial = AcceleratedVirtioGPU.displays(Self.display, count: displays, system: system) else {
-            throw NoEDID()
-        }
+        guard
+            let initial = AcceleratedVirtioGPU.displays(
+                Self.display, count: displays, system: system, screenRate: screenRate)
+        else { throw NoEDID() }
         let gpu = VirglGPU(displays: initial, hostVisible: hostVisible)
         let renderer = renderer
         try gpu.start { renderer }
         let sender = driver.interruptSender
         device = AcceleratedVirtioGPU(
-            memory: driver.memory, ram: driver, gpu: gpu, display: Self.display, system: system,
+            memory: driver.memory, ram: driver, gpu: gpu, display: Self.display, system: system, screenRate: screenRate,
             hostVisible: hostVisible ? HostVisibleRegion(window: window, page: page, space: space.space) : nil,
             framebuffer: framebuffer
                 ? AcceleratedVirtioGPU.framebuffer(window: window, page: page, space: space.space) : nil,
@@ -676,6 +677,31 @@ typealias V = VirglRequests
                 == EDID.ImageSize(width: windows.width, height: windows.height))
         #expect(try #require(AcceleratedVirtioGPU.edid(of: retina, system: nil)).imageSize == nil)
         #expect(AcceleratedVirtioGPU.edid(of: DisplaySpec(width: 641, height: 480), system: .linux) == nil)
+    }
+
+    // The Windows 3D driver runs every mode at the rate of the one DisplayID timing it gets, 120 Hz where a screen of
+    // the Mac has it, and the device keeps that rate through a resize (ADR-0252).
+    @Test func windowsGetsTheScreensRate() throws {
+        for (screen, rate) in [(nil, 60), (60, 60), (90, 60), (120, 120), (144, 120)] as [(Int?, Int)] {
+            let harness = try AcceleratedGPUHarness(system: .windows, screenRate: screen)
+            defer { harness.device.stop() }
+            harness.start()
+            let display = AcceleratedGPUHarness.display
+            let edid = try #require(AcceleratedVirtioGPU.edid(of: display, system: .windows, screenRate: screen))
+            #expect(edid.rates == .single(rate) && edid.bytes.count == 384)
+            let told = try #require(harness.send(V.header(0x010A) + V.words(0, 0)))
+            #expect(Array(told[32..<416]) == edid.bytes)
+            let size = DisplaySpec(width: 1920, height: 1200)
+            _ = harness.device.setPreferredSize(size, scanout: 0)
+            let resized = try #require(AcceleratedVirtioGPU.edid(of: size, system: .windows, screenRate: screen))
+            let after = try #require(harness.send(V.header(0x010A) + V.words(0, 0)))
+            #expect(Array(after[32..<416]) == resized.bytes && resized.rates == .single(rate))
+        }
+        let retina = DisplaySpec(width: 2880, height: 1800, scale: 2)
+        let linux = try #require(AcceleratedVirtioGPU.edid(of: retina, system: .linux, screenRate: 120))
+        #expect(linux.rates == .offeringHighRefresh(displayID: true) && linux.displayIDRefreshRate == 120)
+        let other = try #require(AcceleratedVirtioGPU.edid(of: retina, system: nil, screenRate: 120))
+        #expect(other.rates == .offeringHighRefresh(displayID: false) && other.displayIDRefreshRate == nil)
     }
 }
 

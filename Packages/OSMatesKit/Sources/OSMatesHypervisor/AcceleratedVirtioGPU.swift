@@ -67,6 +67,7 @@ final class AcceleratedVirtioGPU: VirtioPCIFunction, StatefulDevice, MachineGPU,
     private var ram: AnyObject?
     private let system: GuestOperatingSystem?
     private let highDynamicRange: Bool
+    private let screenRate: Int?
     // Not private: tests hold it to put a driver's steps before its work.
     let work = DispatchQueue(label: "com.osmates.hypervisor.virtio-gpu-3d", qos: .userInitiated)
     private let isScheduled = Mutex(false)
@@ -82,7 +83,7 @@ final class AcceleratedVirtioGPU: VirtioPCIFunction, StatefulDevice, MachineGPU,
     // `hostVisible` is there. The first `connected` scanouts have a monitor. `ram` owns `memory`.
     init(
         memory: GuestMemory, ram: AnyObject, gpu: VirglGPU, display: DisplaySpec, system: GuestOperatingSystem?,
-        connected: Int? = nil, highDynamicRange: Bool = false, hostVisible: HostVisibleRegion?,
+        connected: Int? = nil, highDynamicRange: Bool = false, screenRate: Int? = nil, hostVisible: HostVisibleRegion?,
         framebuffer: HostVisibleRegion? = nil, powerManaged: Bool = false,
         venusDriverReady: @escaping @Sendable (_ blobAlignment: Bool) -> Void = { _ in },
         interruptLine: @escaping @Sendable (Bool) -> Void,
@@ -93,6 +94,7 @@ final class AcceleratedVirtioGPU: VirtioPCIFunction, StatefulDevice, MachineGPU,
         self.ram = ram
         self.system = system
         self.highDynamicRange = highDynamicRange
+        self.screenRate = screenRate
         self.hostVisible = hostVisible
         let backing = framebuffer.flatMap { AnonymousMemory(size: Int($0.size)) }
         self.framebuffer = backing == nil ? nil : framebuffer
@@ -134,11 +136,13 @@ final class AcceleratedVirtioGPU: VirtioPCIFunction, StatefulDevice, MachineGPU,
     // monitor; nil when no EDID holds the display.
     static func displays(
         _ display: DisplaySpec, count: Int, connected: Int? = nil, system: GuestOperatingSystem?,
-        highDynamicRange: Bool = false
+        highDynamicRange: Bool = false, screenRate: Int? = nil
     ) -> [GPUDisplay]? {
         let connected = connected ?? count
         let displays = (0..<count).map { index in
-            edid(of: display, system: system, highDynamicRange: highDynamicRange, scanout: index).map {
+            edid(
+                of: display, system: system, highDynamicRange: highDynamicRange, screenRate: screenRate, scanout: index
+            ).map {
                 GPUDisplay(
                     width: display.width, height: display.height, edid: $0.bytes,
                     isConnected: index < max(connected, 1))
@@ -149,11 +153,12 @@ final class AcceleratedVirtioGPU: VirtioPCIFunction, StatefulDevice, MachineGPU,
     }
 
     // The display's size at its scale tells a Linux desktop which scale to pick, as on Virtualization.framework
-    // (ADR-0157), and Windows its default scale (ADR-0206); the EDID offers 120 Hz as the engine's 2D GPU's does
-    // (ADR-0189), HDR where the machine has it, and where the guest draws every scanout each port's serial number
-    // (ADR-0226). Nil for a size no EDID holds.
+    // (ADR-0157), and Windows its default scale (ADR-0206); HDR where the machine has it, and where the guest draws
+    // every scanout each port's serial number (ADR-0226). Linux is offered 120 Hz as on the 2D GPU, and the Windows 3D
+    // driver, which runs every mode at one rate, gets the screen's (ADR-0189, ADR-0252). Nil for a size no EDID holds.
     static func edid(
-        of display: DisplaySpec, system: GuestOperatingSystem?, highDynamicRange: Bool = false, scanout: Int = 0
+        of display: DisplaySpec, system: GuestOperatingSystem?, highDynamicRange: Bool = false,
+        screenRate: Int? = nil, scanout: Int = 0
     ) -> EDID? {
         let size: (width: Int, height: Int)? =
             switch system {
@@ -161,12 +166,30 @@ final class AcceleratedVirtioGPU: VirtioPCIFunction, StatefulDevice, MachineGPU,
             case .windows: display.windowsPhysicalSize
             case .macOS, .freeBSD, nil: nil
             }
+        let rates: EDID.Rates =
+            switch system {
+            case .windows: .single(windowsRate(screenRate: screenRate))
+            case .linux: .offeringHighRefresh(displayID: true)
+            case .macOS, .freeBSD, nil: .offeringHighRefresh(displayID: false)
+            }
         return EDID(
             width: display.width, height: display.height,
             limits: DisplaySpec.limits(engine: .hypervisor, system: system, scale: display.scale),
-            imageSize: size.map { EDID.ImageSize(width: $0.width, height: $0.height) }, offersHighRefresh: true,
+            imageSize: size.map { EDID.ImageSize(width: $0.width, height: $0.height) }, rates: rates,
             highDynamicRange: highDynamicRange ? .standard : nil,
             serial: system?.displayDriverDrawsEveryScanout == true ? UInt32(scanout + 1) : nil)
+    }
+
+    // 120 Hz where the Mac's fastest screen has it, else the 60 Hz every screen has; `screenRate` is that screen's
+    // most frames a second, nil where unknown.
+    static func windowsRate(screenRate: Int?) -> Int {
+        let high = EDID.offeredHighRefreshRate
+        return (screenRate ?? 0) >= high ? high : 60
+    }
+
+    private func edid(of display: DisplaySpec, scanout: Int) -> EDID? {
+        Self.edid(
+            of: display, system: system, highDynamicRange: highDynamicRange, screenRate: screenRate, scanout: scanout)
     }
 
     // MARK: - Configuration (5.7.4)
@@ -257,7 +280,7 @@ final class AcceleratedVirtioGPU: VirtioPCIFunction, StatefulDevice, MachineGPU,
         deviceLock.withLock {
             guard displays.indices.contains(index) else { return changes.refuse("the GPU has no scanout \(index)") }
             guard
-                let edid = Self.edid(of: display, system: system, highDynamicRange: highDynamicRange, scanout: index)
+                let edid = self.edid(of: display, scanout: index)
             else {
                 return changes.refuse("no EDID describes \(display.width) x \(display.height)")
             }
@@ -326,8 +349,7 @@ final class AcceleratedVirtioGPU: VirtioPCIFunction, StatefulDevice, MachineGPU,
                 displays[index].place = place
                 changed = true
                 let preferred = displays[index].preferred
-                let edid = Self.edid(
-                    of: preferred, system: system, highDynamicRange: highDynamicRange, scanout: index)
+                let edid = self.edid(of: preferred, scanout: index)
                 gpu.setDisplay(
                     GPUDisplay(
                         width: preferred.width, height: preferred.height, edid: edid?.bytes,
@@ -537,7 +559,7 @@ final class AcceleratedVirtioGPU: VirtioPCIFunction, StatefulDevice, MachineGPU,
         }
         let edids = preferred.enumerated().map { index, display in
             DisplaySpec.scales.contains(display.scale)
-                ? Self.edid(of: display, system: system, highDynamicRange: highDynamicRange, scanout: index) : nil
+                ? self.edid(of: display, scanout: index) : nil
         }
         guard edids.allSatisfy({ $0 != nil }), saved.displays.first?.isConnected == true,
             saved.events & ~DisplayChanges.displayEvent == 0
