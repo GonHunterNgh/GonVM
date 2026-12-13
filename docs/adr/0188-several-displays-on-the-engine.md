@@ -55,10 +55,10 @@ layout, and `display/set` of the guest agent makes one GPU path the only active 
    frames. `GET_DISPLAY_INFO` enables every scanout at its size, side by side from scanout 0 at the origin. `GET_EDID`
    answers each scanout's size, and a scanout past the count is `VIRTIO_GPU_RESP_ERR_INVALID_SCANOUT_ID`, as is a
    `SET_SCANOUT` of one. A flush reaches every scanout showing the resource whose rectangle it meets. The cursor shows
-   on the scanout it names; a cursor command of a scanout past the count changes nothing. Clearing the display event
-   settles every announced change, each by whether `GET_DISPLAY_INFO` served it. A reset turns every scanout off and
-   keeps the sizes. The saved state keeps every scanout and the cursor's scanout, and a restore refuses another
-   count. The machine's saved shape counts displays.
+   on the scanout it names; a cursor command of a scanout past the count changes nothing. One clear of the display
+   event counts for every announced change, each acknowledged once `GET_DISPLAY_INFO` served it too, before or after
+   the clear (ADR-0044). A reset turns every scanout off and keeps the sizes. The saved state keeps every scanout and
+   the cursor's scanout, and a restore refuses another count. The machine's saved shape counts displays.
 3. **Displays.** `HypervisorMachine` has a `MachineDisplay` a scanout. Display 0 keeps the ramfb and everything ADR-0030,
    ADR-0044, ADR-0108 and ADR-0114 say. A display after the first has no ramfb: it shows its scanout once the guest's
    driver sets it up and nothing before, keeps its last frame while a mode changes, and starts a new epoch on a
