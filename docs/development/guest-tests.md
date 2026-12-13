@@ -303,8 +303,9 @@ skipped ([ADR-0166](../adr/0166-vulkan-through-venus-on-kosmickrisp.md), ADR-019
 A Linux display on the engine whose 120 Hz clock passes a detailed timing's, 2880 x 1800 and larger, finds 120 Hz in
 a DisplayID extension ([ADR-0252](../adr/0252-120-hz-for-each-guest-display-driver.md)). A hand check resizes a Debian
 13 clone with `osmates vm resize <clone> 2880x1800 --scale 2` and `3024x1964 --scale 2`, with 3D on and after
-`vm set --no-3d`, and checks that the connector's `edid` under `/sys/class/drm` has two blocks, that
-`DRM_IOCTL_MODE_GETCONNECTOR` lists the size at 60 Hz preferred and at 120 Hz, and that the desktop stays at 60 Hz.
+`vm set --no-3d`. It checks that the connector's `edid` under `/sys/class/drm` has two blocks, that
+`DRM_IOCTL_MODE_GETCONNECTOR` lists the size at 60 Hz preferred and at 120 Hz, that `xrandr` on the desktop shows
+60 Hz current with 120 beside it, and that `xrandr --rate 120` switches to it and back.
 `IntegrationTests.HypervisorEngine.wakesFromSuspendToIdleByKey` keeps Ubuntu's console on through suspend with the PM
 core's messages; `OSMATES_ENGINE_SLEEP_DEBUG=1` also puts each device's suspend and resume call and the kernel's debug
 lines there, which slows each cycle ([ADR-0178](../adr/0178-linux-wakes-through-root-port-pme.md)).

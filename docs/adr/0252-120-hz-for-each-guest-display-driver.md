@@ -103,11 +103,17 @@ a detailed timing, and Linux puts a preferred 120 Hz timing first.
   of them a second (ADR-0189 point 4).
 - Windows keeps a monitor's settings by its EDID, so a Windows machine with 3D at a size that gets the empty CTA-861
   extension finds a new monitor once; the agent writes the scale again.
-- Linux on the engine lists 120 Hz at every size up to 4088 x 4095 and starts at 60 Hz.
+- Linux on the engine lists 120 Hz at every size up to 4088 x 4095 and starts at the preferred rate, 60 Hz, or 30
+  past about 4000 x 2500.
+- A Windows display with 3D whose base block preferred 30 Hz, such as 4088 x 2555, now runs at 60 Hz or 120.
 - Windows on the 2D GPU keeps 120 Hz up to about 2560 x 1600 in its EDID, and no rate in its modes (ADR-0189).
 - `edid-decode --check` reads every block, and flags what the points above choose: no display parameters block, no
   preferred DisplayID timing for Linux, and for viogpu3d a base block without its preferred timing and a CTA-861
   native count with no detailed timing to count.
+- Seen on 2026-12-14 with Windows 11 on ARM and Debian 13: Windows with 3D and a 120 Hz screen counted listed 11 modes
+  at 120 Hz, DWM at 120 a second and 600 Direct3D 11 presents in 5.0 s, through resizes to 2560 x 1600 and 3024 x 1964;
+  without one, 11 modes at 60 Hz; on the 2D GPU the same EDID and modes as before. Linux listed 2880 x 1800 and
+  3024 x 1964 at 60 Hz preferred and at 120.000 Hz, on both GPUs, and Xfce switched to 120 and back.
 - Not seen: the host window's rate on a ProMotion screen, as the test Mac's screens are 60 Hz.
 
 ## Alternatives
