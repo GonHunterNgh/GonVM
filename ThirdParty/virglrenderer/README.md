@@ -22,10 +22,10 @@ rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle
   contexts as shm imported as host memory (!1696, Venus' maintainer's, which replaced the four vkr commits OSMates
   carried for it until 2026-12-06). It builds on macOS as it is.
 - Fork: `main` mirrors upstream's `main`. `osmates` is upstream's `main` at `7b0f9d6ad3a8` plus OSMates' commits, one
-  or a series for each merge request, in this order, each signed. The seven vrend commits sent upstream and `122b36e1`
-  each carry their test in virglrenderer's `tests/`. `7ee7299f`, the three vkr commits, the shared image series,
-  `77429ed0` and `be766c1c` have none there; OSMates' tests cover them, as their entries say. The Direct3D series is not for
-  upstream:
+  or a series for each merge request, in this order, each signed. The seven vrend commits sent upstream, `122b36e1`,
+  `29366e70` and `7d50b565` each carry their test in virglrenderer's `tests/`. `7ee7299f`, the three vkr commits, the
+  shared image series, `77429ed0` and `be766c1c` have none there; OSMates' tests cover them, as their entries say. The
+  Direct3D series is not for upstream:
   - `70c107cb` vrend/blitter: build GLSL ES 3.00 shaders on ES 3.0 hosts,
     [!1713](https://gitlab.freedesktop.org/virgl/virglrenderer/-/merge_requests/1713). The blitter's shaders asked
     for GLSL ES 3.10, which an OpenGL ES 3.0 host such as ANGLE on Metal does not compile, so blits that need a shader
@@ -199,6 +199,13 @@ rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle
     `VirglRendererTests.makesFencesReadableOnDescriptors`
     (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererFenceTests.swift`) has a vrend fence make vrend's
     descriptor readable before and after a reset, and a Venus context's fence its own.
+  - `7d50b565`, `70d46e8c` neptune: run a multi-ring context's rings at USER_INITIATED, not UTILITY, for the Direct3D
+    series and not for upstream. Every Direct3D 12 context has two rings, its own and the one the guest's driver makes
+    for gate waits, so all its ring threads ran UTILITY. On a loaded Mac a UTILITY thread's 1 ms sleep woke up to 9 ms
+    late, against 0.6 ms at USER_INITIATED, and the gates and fences of a frame waited on those sleeps. The rings of a
+    context with more than one now run USER_INITIATED, level with the vCPU threads; a lone ring stays
+    USER_INTERACTIVE. `70d46e8c` corrects the timings in the note. The test, `tests/test_neptune_ring_qos.c`, checks
+    both classes and that a thread gets each.
 - Merge requests not carried: !1688 (fences through a pipe where there is no eventfd) is superseded by upstream's
   eventfd emulation (!1727), pipes that a renderer started with `VIRGL_RENDERER_THREAD_SYNC` uses. The worker starts it
   so: vrend's sync thread and the render server make a pipe readable on a fence, and the renderer's thread polls when
