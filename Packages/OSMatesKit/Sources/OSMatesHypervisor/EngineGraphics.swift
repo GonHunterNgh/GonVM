@@ -47,7 +47,7 @@ extension HypervisorMachine {
         guard
             let initial = AcceleratedVirtioGPU.displays(
                 display, count: displays, connected: connected, system: spec.guestSystem,
-                highDynamicRange: spec.highDynamicRange == true, screenRate: screenRate)
+                highDynamicRange: spec.highDynamicRange == true)
         else {
             graphicsLogger.error(
                 "\(name, privacy: .public) runs on the 2D GPU: no EDID describes \(display.width) x \(display.height)")
