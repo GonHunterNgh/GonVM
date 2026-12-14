@@ -663,10 +663,11 @@ date: 2026-11-12
   watches vrend's pipe and each server context's and polls when one turns readable; the millisecond poll stays for
   fences no pipe tells of. It stops watching a context's pipe before the renderer closes it, and vrend's before a
   reset, which keeps that pipe unless the sync thread the fork's `be766c1c` starts again fails to start, when it closes
-  it and opens none; after the reset the thread watches whatever pipe vrend has. The sync thread waits on
-  `EGL_KHR_fence_sync` fences in `eglClientWaitSyncKHR`, which ANGLE runs under no context lock (the fork's
-  `b66d2e90`): ANGLE holds its share group's lock across a whole `glClientWaitSync`, and every GL call takes it, so a
-  wait there held each GL call of the renderer's thread until the GPU finished its last work. With the fork's
+  it and opens none; after the reset the thread watches whatever pipe vrend has. Under thread sync vrend's fences are
+  `EGL_KHR_fence_sync` ones, even while the sync thread is down, and the thread waits on them in
+  `eglClientWaitSyncKHR`, which ANGLE runs under no context lock (the fork's `b66d2e90` and `9744cadf`): ANGLE holds
+  its share group's lock across a whole `glClientWaitSync`, and every GL call takes it, so a wait there held each GL
+  call of the renderer's thread until the GPU finished its last work. With the fork's
   `5e14bf3e`, the sync thread gives up the fence it waits on within a second of being told to stop, and the reset or
   the renderer's end frees it. A fence the GPU never reaches then holds up a reset or stop only as long as ANGLE's own
   calls wait for its Metal queue, until Metal gives up on the command buffer. A context's process holds the write end

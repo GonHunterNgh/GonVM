@@ -24,8 +24,8 @@ rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle
 - Fork: `main` mirrors upstream's `main`. `osmates` is upstream's `main` at `7b0f9d6ad3a8` plus OSMates' commits, one
   or a series for each merge request, in this order, each signed. The seven vrend commits sent upstream, `122b36e1`,
   `29366e70`, `7d50b565` and `ba116d05` each carry their test in virglrenderer's `tests/`. `7ee7299f`, the three vkr
-  commits, the shared image series, `77429ed0`, `be766c1c`, `5e14bf3e` and `b66d2e90` have none there; OSMates' tests
-  cover them, as their entries say. The Direct3D series is not for upstream:
+  commits, the shared image series, `77429ed0`, `be766c1c`, `5e14bf3e`, `b66d2e90` and `9744cadf` have none there;
+  OSMates' tests cover them, as their entries say. The Direct3D series is not for upstream:
   - `70c107cb` vrend/blitter: build GLSL ES 3.00 shaders on ES 3.0 hosts,
     [!1713](https://gitlab.freedesktop.org/virgl/virglrenderer/-/merge_requests/1713). The blitter's shaders asked
     for GLSL ES 3.10, which an OpenGL ES 3.0 host such as ANGLE on Metal does not compile, so blits that need a shader
@@ -221,17 +221,20 @@ rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle
     Direct3D 12 and DXIL for a library without `D3D12CreateDevice`. A build without the option, as `make virgl`'s is,
     reads neither and logs that it ignored one that is set. `tests/test_neptune_d3d12.c` and
     `tests/test_neptune_init.c` check both builds.
-  - `b66d2e90` vrend: let the sync thread wait on EGL_KHR_fence_sync fences where EGL has no native fences, not yet
-    sent. ANGLE holds its share group's lock across a whole `glClientWaitSync`, and every GL call takes that lock, so
-    while the sync thread waited on a fence a second at a time, each GL call of the renderer's thread waited for the
-    GPU's last work: decoding stopped overlapping the GPU's work, and a fence that never signalled held the renderer's
-    calls for good. Where EGL offers `EGL_KHR_fence_sync` and not `EGL_ANDROID_native_fence_sync`, vrend now makes its
-    fences with `eglCreateSyncKHR` and the sync thread waits in `eglClientWaitSyncKHR` without the flush bit, which
-    ANGLE runs under no context lock; without the sync thread, fences stay GL's.
-    `VirglRendererTests.letsGLCallsThroughWhileTheFenceThreadWaits` (the same file) times `glGetIntegerv` on the
-    renderer's thread while the sync thread waits on a fence behind a Metal event nothing signals: each call is under
-    100 ms, where one took 4.3 s before, until the test's watchdog let the GPU go. On a Debian 13 guest,
-    glmark2-es2-drm scored 2400 and 2565 before and 5084 to 5867 after.
+  - `b66d2e90`, `9744cadf` vrend: let the sync thread wait on EGL_KHR_fence_sync fences where EGL has no native
+    fences, not yet sent. ANGLE holds its share group's lock across a whole `glClientWaitSync`, and every GL call takes
+    that lock, so while the sync thread waited on a fence a second at a time, each GL call of the renderer's thread
+    waited for the GPU's last work: decoding stopped overlapping the GPU's work, and a fence that never signalled held
+    the renderer's calls for good. Where EGL offers `EGL_KHR_fence_sync` and not `EGL_ANDROID_native_fence_sync`, a
+    renderer started with thread sync now makes its fences with `eglCreateSyncKHR`, and the sync thread waits in
+    `eglClientWaitSyncKHR` without the flush bit, which ANGLE runs under no context lock; without thread sync, fences
+    stay GL's. `9744cadf` picks them from thread sync, not from a running sync thread, so a thread that fails to start
+    at init and starts after a reset still waits on EGL fences; until then the renderer's thread polls them with no
+    timeout, which takes no lock either. `VirglRendererTests.letsGLCallsThroughWhileTheFenceThreadWaits` (the same
+    file) times `glGetIntegerv` on the renderer's thread while the sync thread waits on a fence behind a Metal event
+    nothing signals: each call is under 100 ms, where one took 4.3 s before, until the test's watchdog let the GPU go.
+    No test covers `9744cadf`: nothing makes the sync thread fail to start without a hook in the library. On a Debian
+    13 guest, glmark2-es2-drm scored 2400 and 2565 before and 5084 to 5867 after.
 - Merge requests not carried: !1688 (fences through a pipe where there is no eventfd) is superseded by upstream's
   eventfd emulation (!1727), pipes that a renderer started with `VIRGL_RENDERER_THREAD_SYNC` uses. The worker starts it
   so: vrend's sync thread and the render server make a pipe readable on a fence, and the renderer's thread polls when
