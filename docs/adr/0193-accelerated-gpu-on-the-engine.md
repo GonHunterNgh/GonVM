@@ -418,14 +418,15 @@ date: 2026-11-12
     `D3D12CreateDevice` from the library's export trie without loading DXMT: where it is, the set has the Direct3D 12
     and DXIL bits, 0xF7 where DXMT's Direct3D 11 alone gives 0xB6, and the context's process binds DXMT's Direct3D 12
     entry points, its heap import and `D3D11On12CreateDevice`, which DXMT answers with `E_NOTIMPL`. A library without
-    it leaves both bits out, whatever the environment's `NPT_CAPSET_*` overrides say, and the context's process binds
-    none of them, so a guest that calls one anyway gets a failure, and programs that need Direct3D 12 or 9 fail to
-    start or fall back as on a PC without them. The worker's log says the run's Direct3D contexts may use Direct3D 12,
-    or names the library that lacks it. The package has no OpenGL driver, and OSMates leaves Microsoft's Compatibility
-    Pack, whose GLOn12 would run OpenGL on Direct3D 12, to the person
-    ([ADR-0251](0251-windows-compatibility-pack-left-to-the-person.md)). A Debug build's `DeveloperDirect3D12` default,
-    which named the machines that got Direct3D 12 before every build had it, is gone with its checks in `release.sh`
-    and `DebugOnlySwitchTests`.
+    it leaves both bits out and the context's process binds none of them, so a guest that calls one anyway gets a
+    failure, and programs that need Direct3D 12 or 9 fail to start or fall back as on a PC without them. The fork's
+    `NPT_CAPSET_D3D12` and `NPT_CAPSET_CAPS`, which state the set's answers outright, are read only by a build with
+    `-Dcapset-overrides=true`, which `make virgl` never makes, so the worker's environment can't add the bits. The
+    worker's log says the run's Direct3D contexts may use Direct3D 12, or names the library that lacks it. The
+    package has no OpenGL driver, and OSMates leaves Microsoft's Compatibility Pack, whose GLOn12 would run OpenGL on
+    Direct3D 12, to the person ([ADR-0251](0251-windows-compatibility-pack-left-to-the-person.md)). A Debug build's
+    `DeveloperDirect3D12` default, which named the machines that got Direct3D 12 before every build had it, is gone
+    with its checks in `release.sh` and `DebugOnlySwitchTests`.
   - The package: `ThirdParty/viogpu3d` pins its release's zip by SHA-256, and `scripts/build/build-guest-agent.sh`
     downloads it into the app's `WindowsDrivers/viogpu3d`; `WindowsGraphicsDriver.current` names the zip, where it
     keeps the INF and the INF's DriverVer version, by which Windows shows the package on a device. Windows checks each
@@ -655,11 +656,19 @@ date: 2026-11-12
 - Point 4 is amended by [ADR-0252](0252-120-hz-for-each-guest-display-driver.md) (2026-12-14): a Linux display
   gets 120 Hz in a DisplayID 1.3 extension past a detailed timing, and a Windows display whose driver took VIRGL one
   rate for every mode in a DisplayID 2.0 extension, 120 Hz where a Mac screen has it; viogpudo gets the 2D GPU's EDID.
-- Point 3 is amended on 2026-12-14: fences wake the renderer's thread. The worker starts virglrenderer with
-  `VIRGL_RENDERER_THREAD_SYNC`, so the eventfd emulation's pipes tell of fences: vrend's sync thread makes vrend's
-  readable as each of its fences signals, again after a reset with the fork's `be766c1c`, and the render server makes
-  a server context's readable as it writes the context's rings. The thread watches vrend's pipe and each server
-  context's, stops watching a context's before the renderer closes it, and polls when one turns readable; the
-  millisecond poll stays for fences no pipe tells of. On a Windows guest's Direct3D 12, a list and a fence went from
-  1.45 ms to 0.16 ms a round trip, and the kernel driver's presents, which wait for a vrend copy each, about three
-  times as many a second.
+- Point 3 is amended on 2026-12-14 for the engine and for Linux machines on Virtualization.framework, which share the
+  renderer and its thread: fences wake the thread. The worker starts virglrenderer with `VIRGL_RENDERER_THREAD_SYNC`,
+  so the eventfd emulation's pipes tell of fences: vrend's sync thread makes vrend's readable as each of its fences
+  signals, and the render server makes a server context's readable as it writes the context's rings. The thread
+  watches vrend's pipe and each server context's and polls when one turns readable; the millisecond poll stays for
+  fences no pipe tells of. It stops watching a context's pipe before the renderer closes it, and vrend's before a
+  reset, which closes it and may open another under the same number, then watches the pipe of the sync thread the
+  fork's `be766c1c` starts again. With the fork's `5e14bf3e`, the sync thread gives up the fence it waits on within a
+  second of being told to stop, and the reset or the renderer's end frees it. The worker ends virglrenderer before it
+  lets go of its EGL context, since the sync thread holds ANGLE's lock of the shared contexts while it waits. A fence
+  the GPU never reaches then holds up a reset or stop only as long as ANGLE's own calls wait for its Metal queue,
+  until Metal gives up on the command buffer. A context's process holds the write end of its pipe and can make it
+  readable as often as it likes, which costs the worker a poll for each wake, merged while the thread is busy, and
+  retires no fence the shared memory doesn't already mark ([threat model](../threat-model.md)). On a Windows guest's
+  Direct3D 12, a list and a fence went from 1.45 ms to 0.16 ms a round trip, and the kernel driver's presents, which
+  wait for a vrend copy each, about three times as many a second.
