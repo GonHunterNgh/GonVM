@@ -144,7 +144,8 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
 - What crosses: MMIO and PCI configuration accesses, and what a guest's drivers put in RAM for a device to read by
   DMA: virtqueues, xHCI rings, contexts and TRBs, USB control, bulk and isochronous data, NVMe queues and PRP lists,
   fw_cfg's DMA descriptors, ramfb's configuration, TPM command buffers, the console's bytes.
-- Entry points, on the Hypervisor.framework engine: `VirtualCPU.swift` (data aborts, PSCI, system registers), then
+- Entry points, on the Hypervisor.framework engine: `VirtualCPU.swift` (data aborts, PSCI, system registers, and the
+  timers it hands `TimerWake.swift`), then
   `MMIO.swift`, `PCI.swift` with `PCIExpress.swift`, `VirtioPCI.swift`, `Virtqueue.swift`, `VirtioNet.swift`,
   `VirtioGPU.swift`, `AcceleratedVirtioGPU.swift` with `HostVisibleRegion.swift` and `OSMatesGPU/VirglDevice.swift`,
   `VirtioFileSystem.swift` with `OSMatesFUSE/FUSEServer.swift`, `VirtioSocket.swift` with
@@ -177,7 +178,9 @@ refused by the Vagrant provider before `osmates vm clone` sees it.
   896 judged isochronous TDs of at most 8 TRBs an endpoint, a vsock packet of 64 KiB and 256 KiB of a connection's
   bytes the host has yet to take, on at most 32 connections the host opened. The isochronous thread's work a wake: at most 1024
   TRBs fetched to judge, Link TRBs among them, and 1024 moved, whatever the guest writes, and it wakes at most each
-  microframe.
+  microframe. The timer wake thread, which runs real-time, does one pass over the vCPUs and one `hv_vcpus_exit` a wake,
+  whatever the guest sets its timers to; it wakes at most every 100 µs and kicks a vCPU at most every 250 µs
+  ([ADR-0253](adr/0253-timer-wake-for-vcpus.md)).
 - Controls: `GuestMemory` bounds every access; a virtqueue refuses loops, long chains, nested indirect tables and
   buffers outside RAM; queue sizes are powers of 2 up to the device's; xHCI counts every TRB a doorbell or a wake of the
   isochronous thread fetches, Link TRBs among them, gives a device no more of a control transfer than its wLength, takes

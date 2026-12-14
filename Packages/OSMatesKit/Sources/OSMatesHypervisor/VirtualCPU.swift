@@ -368,7 +368,14 @@ final class VirtualCPU: @unchecked Sendable {
             try followCounter(to: offset)
             try updateTimer()
             try watchLateTimer()
-            try check(hv_vcpu_run(handle), "hv_vcpu_run")
+            let timerWake = machine.timerWake
+            if let timerWake {
+                let now = mach_absolute_time()
+                timerWake.enter(index, handle: handle, timers: try timersForWake(now: now), now: now)
+            }
+            let ran = hv_vcpu_run(handle)
+            timerWake?.leave(index)
+            try check(ran, "hv_vcpu_run")
             if sampleRequested.load(ordering: .acquiring), sampleRequested.exchange(false, ordering: .acquiring) {
                 recordActivity()
             }
@@ -700,6 +707,25 @@ final class VirtualCPU: @unchecked Sendable {
         if let deadline = try timerDeadline(), deadline <= (try virtualCount()) { return }
         timerInjected = false
         try check(hv_vcpu_set_vtimer_mask(handle, false), "hv_vcpu_set_vtimer_mask")
+    }
+
+    // Both EL1 timers by the host's clock, for the timer wake (ADR-0253). The framework offsets the physical count as it
+    // does the virtual one (GuestCounter). A virtual timer the engine raised is fired until the guest takes it.
+    private func timersForWake(now: UInt64) throws -> TimerWake.Timers {
+        var offset: UInt64 = 0
+        try check(hv_vcpu_get_vtimer_offset(handle, &offset), "hv_vcpu_get_vtimer_offset")
+        var timers = TimerWake.Timers(fired: timerInjected)
+        let virtual = (HV_SYS_REG_CNTV_CTL_EL0, HV_SYS_REG_CNTV_CVAL_EL0)
+        let physical = (HV_SYS_REG_CNTP_CTL_EL0, HV_SYS_REG_CNTP_CVAL_EL0)
+        for (control, compare) in timerInjected ? [physical] : [virtual, physical] {
+            var controlValue: UInt64 = 0
+            var compareValue: UInt64 = 0
+            try check(hv_vcpu_get_sys_reg(handle, control, &controlValue), "hv_vcpu_get_sys_reg")
+            try check(hv_vcpu_get_sys_reg(handle, compare, &compareValue), "hv_vcpu_get_sys_reg")
+            timers.add(
+                control: controlValue, compare: compareValue, offset: offset, now: now, horizon: TimerWake.horizon)
+        }
+        return timers
     }
 
     // When the virtual timer fires next, in virtual counter ticks; nil when it is off or masked.
@@ -1323,10 +1349,13 @@ protocol MachineContext: AnyObject, Sendable {
     func powerOff()
     func reset()
     func fail(_ reason: String)
+    var timerWake: TimerWake? { get }
 }
 
 extension MachineContext {
     var isStopping: Bool {
         gate.isStopping
     }
+
+    var timerWake: TimerWake? { nil }
 }

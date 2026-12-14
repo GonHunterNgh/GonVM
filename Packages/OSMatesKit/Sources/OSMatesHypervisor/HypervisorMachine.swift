@@ -35,6 +35,8 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     // meter's timer, which reads the vCPUs right after it kicks them (ADR-0076).
     private let queue: DispatchQueue
     private let meter: ActivityMeter
+    // Wakes the vCPUs on time for their timers, but at EL2 (ADR-0253).
+    let timerWake: TimerWake?
     // A snapshot's hold, which lasts as long as APFS takes to give the copies their own data (ADR-0053).
     private let snapshotQueue = DispatchQueue(label: "com.osmates.hypervisor.snapshot", qos: .userInitiated)
     // Where the camera's wakes for its next frame come from (ADR-0198).
@@ -202,6 +204,8 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         let queue = DispatchQueue(label: "com.osmates.hypervisor.machine", qos: .userInitiated)
         self.queue = queue
         meter = ActivityMeter(queue: queue, readsGuestTime: VirtualCPU.waitTimeReader(on: macOS) != nil)
+        // At EL2 the late timer watch takes the timer (ADR-0205).
+        timerWake = spec.nestedVirtualization == true ? nil : TimerWake(cpus: spec.cpuCount)
     }
 
     deinit {
@@ -643,12 +647,15 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     private func startThreads() async throws {
         let cpus = cpus
         let threads = DispatchGroup()
+        let preciseTimers = timerWake != nil
+        timerWake?.start()
         let creation = await withCheckedContinuation { continuation in
             queue.async {
                 // Ahead of the Mac's default-QoS work, behind its interface (ADR-0070).
                 continuation.resume(
                     returning: Result {
-                        try VirtualCPUThreads.start(cpus, qualityOfService: .userInitiated, running: threads)
+                        try VirtualCPUThreads.start(
+                            cpus, qualityOfService: .userInitiated, preciseTimers: preciseTimers, running: threads)
                     })
             }
         }
@@ -798,6 +805,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
 
     private func stopThreads() {
         meter.stop()
+        timerWake?.stop()
         gate.stop()
         tpm?.stop()
         VirtualCPU.kick(cpus)
