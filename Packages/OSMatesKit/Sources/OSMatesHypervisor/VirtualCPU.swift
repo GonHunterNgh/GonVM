@@ -364,6 +364,8 @@ final class VirtualCPU: @unchecked Sendable {
     // Runs the vCPU until it powers off or the machine stops.
     private func execute() throws {
         guard let exit else { return }
+        // A vCPU powered on or reset reads its timers before it enters.
+        timersStale = true
         while !machine.isStopping, machine.resets == generation {
             // A pause waits for the guest's instructions and what they started in the devices to finish.
             guard let offset = machine.gate.enter(serving: self) else { return }

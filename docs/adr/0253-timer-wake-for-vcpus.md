@@ -56,7 +56,7 @@ What the host showed:
    framework's offset, for each timer enabled, unmasked and not yet fired. At the earliest the thread kicks it out with
    `hv_vcpus_exit`, and the framework finds the timer pending as the vCPU enters again. A deadline under 200 µs away is
    left to the framework, whose leeway on so short a wait is microseconds. While exits come thick, a vCPU reads its
-   timers at most every 200 µs, and always after a kick or a timer's exit.
+   timers at most every 200 µs, and always after a kick or a timer's exit and when it powers on or resets.
 3. **Read again.** A guest sets its timers without leaving the guest, so the thread kicks a vCPU to read them again:
    - 250 µs after it entered with a timer fired and not yet taken, doubling while it stays so, up to 4 ms;
    - otherwise 4 ms after it entered, and twice as long each time its timers read the same, up to 32 ms. A changed
@@ -76,11 +76,12 @@ What the host showed:
 
 ## Consequences
 
-- Windows with 3D at sync interval 1, medians of five on a quiet guest: D3D12 from 46.2 to 49.8 before to 54.4 and
-  54.6 after, GL from 46.4 to 50.4 to 53.7. D3D11 and D3D9 stay at 60.1 to 60.3 and 58.5 to 59.8; unsynced runs show
-  no loss. A guest busy with Windows' component servicing gained less: 49.8 to 51.9 for D3D12. These are the first
-  version's, which read every vCPU every 4 ms; a vsync's timer fires every period, which keeps its vCPU at 4 ms here
-  too.
+- Windows with 3D at sync interval 1, medians of five on a quiet guest: D3D12 from 46.2 to 49.8 before to 53.7 to
+  54.6 after (`lag`, two frames in flight, 54.0), GL from 46.4 to 50.4 to 53.5 to 53.7. D3D11 and D3D9 stay at 60.0
+  to 60.3. Unsynced, D3D12 made 4,857 fps and GL 3,129 as built. A guest busy with Windows' component servicing gained
+  less: 49.8 to 51.9 for D3D12.
+- Every boot of the build reached its guest agent: 8 of a Windows clone with 3D, the first in 45 s with its driver
+  installation and the rest in 6.9 to 7.6 s, and 7 of an 8-vCPU Debian clone in 5.3 to 6.0 s.
 - An idle Windows guest's high-resolution timers end 0.3 to 0.5 ms late, against 0.55 to 2.1 before. A Linux guest's
   sleeps end a median 0.10 to 0.19 ms late on 1, 4 and 16.67 ms schedules, against 0.27 to 0.40, 0.11 to 1.4 and 1.4
   to 3.8. A 16.67 ms loop started on a vCPU idle for 2 s is on time from its first period: 0.12 to 0.23 ms late in
