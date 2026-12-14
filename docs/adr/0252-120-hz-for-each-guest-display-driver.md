@@ -61,7 +61,7 @@ What the drivers do:
   marks a Type VII one preferred only where its block's revision is below 2. Of two preferred modes of a size, the
   faster sorts first. A mode's rate is its clock over the total pixels to the closest hertz. `virtio_gpu` reads every
   block of the reply and, with an EDID, lists the EDID's modes alone. Linux reads Type I timings since 4.7 and Type VII
-  since 5.18, so the kernels of Ubuntu 22.04 and RHEL 9 read Type I alone.
+  since 5.18, so Ubuntu 22.04's 5.15 kernel and RHEL 9.0's read Type I alone; RHEL 9.1 and later backport Type VII.
 - libdisplay-info 0.1.1, the version Ubuntu 24.04 LTS ships, which GNOME 46's mutter and wlroots 0.17 read the EDID
   with, parses DisplayID 1.x only: a section of version 2 fails the whole EDID, and the desktop shows an unknown display
   without HDR or BT.2020. From 0.2.0 it skips such a section.
