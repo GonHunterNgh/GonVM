@@ -39,6 +39,9 @@ final class VirtualCPU: @unchecked Sendable {
     private var loggedHypervisorCall = false
     private var kicked = false
     private var timerInjected = false
+    // When the vCPU last gave the timer wake its timers, and whether they must be read at the next entry.
+    private var timersRead: UInt64 = 0
+    private var timersStale = true
     // The machine's counter offset this vCPU's vtimer has caught up with.
     private var counterOffset: UInt64 = 0
     // Work for this thread, which alone may touch the vCPU's registers.
@@ -371,11 +374,18 @@ final class VirtualCPU: @unchecked Sendable {
             let timerWake = machine.timerWake
             if let timerWake {
                 let now = mach_absolute_time()
-                timerWake.enter(index, handle: handle, timers: try timersForWake(now: now), now: now)
+                if timersStale || now &- timersRead >= TimerWake.reread {
+                    timersRead = now
+                    timerWake.enter(index, handle: handle, timers: try timersForWake(now: now), now: now)
+                } else {
+                    timerWake.reenter(index)
+                }
             }
             let ran = hv_vcpu_run(handle)
             timerWake?.leave(index)
             try check(ran, "hv_vcpu_run")
+            // A kick, or the timer's own exit, is when its timers changed.
+            timersStale = timerInjected || exit.pointee.reason != HV_EXIT_REASON_EXCEPTION
             if sampleRequested.load(ordering: .acquiring), sampleRequested.exchange(false, ordering: .acquiring) {
                 recordActivity()
             }
@@ -709,22 +719,36 @@ final class VirtualCPU: @unchecked Sendable {
         try check(hv_vcpu_set_vtimer_mask(handle, false), "hv_vcpu_set_vtimer_mask")
     }
 
-    // Both EL1 timers by the host's clock, for the timer wake (ADR-0253). The framework offsets the physical count as it
-    // does the virtual one (GuestCounter). A virtual timer the engine raised is fired until the guest takes it.
+    // Both EL1 timers by the host's clock, for the timer wake (ADR-0253).
     private func timersForWake(now: UInt64) throws -> TimerWake.Timers {
         var offset: UInt64 = 0
         try check(hv_vcpu_get_vtimer_offset(handle, &offset), "hv_vcpu_get_vtimer_offset")
-        var timers = TimerWake.Timers(fired: timerInjected)
-        let virtual = (HV_SYS_REG_CNTV_CTL_EL0, HV_SYS_REG_CNTV_CVAL_EL0)
-        let physical = (HV_SYS_REG_CNTP_CTL_EL0, HV_SYS_REG_CNTP_CVAL_EL0)
-        for (control, compare) in timerInjected ? [physical] : [virtual, physical] {
-            var controlValue: UInt64 = 0
-            var compareValue: UInt64 = 0
-            try check(hv_vcpu_get_sys_reg(handle, control, &controlValue), "hv_vcpu_get_sys_reg")
-            try check(hv_vcpu_get_sys_reg(handle, compare, &compareValue), "hv_vcpu_get_sys_reg")
+        let virtual = timerInjected ? nil : try timer(HV_SYS_REG_CNTV_CTL_EL0, HV_SYS_REG_CNTV_CVAL_EL0)
+        let physical = try timer(HV_SYS_REG_CNTP_CTL_EL0, HV_SYS_REG_CNTP_CVAL_EL0)
+        return Self.timers(virtual: virtual, physical: physical, offset: offset, now: now)
+    }
+
+    private func timer(_ control: hv_sys_reg_t, _ compare: hv_sys_reg_t) throws -> (control: UInt64, compare: UInt64) {
+        var timer: (control: UInt64, compare: UInt64) = (0, 0)
+        try check(hv_vcpu_get_sys_reg(handle, control, &timer.control), "hv_vcpu_get_sys_reg")
+        try check(hv_vcpu_get_sys_reg(handle, compare, &timer.compare), "hv_vcpu_get_sys_reg")
+        return timer
+    }
+
+    // The guest's count is the host's less the framework's offset (GuestCounter), for the physical timer too. A virtual
+    // timer the engine raised (nil) is fired until the guest takes it.
+    static func timers(
+        virtual: (control: UInt64, compare: UInt64)?, physical: (control: UInt64, compare: UInt64), offset: UInt64,
+        now: UInt64
+    ) -> TimerWake.Timers {
+        var timers = TimerWake.Timers(fired: virtual == nil)
+        if let virtual {
             timers.add(
-                control: controlValue, compare: compareValue, offset: offset, now: now, horizon: TimerWake.horizon)
+                control: virtual.control, compare: virtual.compare, offset: offset, now: now,
+                horizon: TimerWake.horizon)
         }
+        timers.add(
+            control: physical.control, compare: physical.compare, offset: offset, now: now, horizon: TimerWake.horizon)
         return timers
     }
 

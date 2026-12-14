@@ -647,15 +647,13 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     private func startThreads() async throws {
         let cpus = cpus
         let threads = DispatchGroup()
-        let preciseTimers = timerWake != nil
         timerWake?.start()
         let creation = await withCheckedContinuation { continuation in
             queue.async {
                 // Ahead of the Mac's default-QoS work, behind its interface (ADR-0070).
                 continuation.resume(
                     returning: Result {
-                        try VirtualCPUThreads.start(
-                            cpus, qualityOfService: .userInitiated, preciseTimers: preciseTimers, running: threads)
+                        try VirtualCPUThreads.start(cpus, qualityOfService: .userInitiated, running: threads)
                     })
             }
         }

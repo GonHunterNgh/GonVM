@@ -101,5 +101,3 @@ with it they stayed at 31.
 - Point 1 is amended by [ADR-0099](0099-engine-uses-usb-audio.md): the
   xHCI's isochronous thread runs at user-initiated QoS too
   (`IsochronousSchedulerTests.startsOnTheFirstWakeAtUserInitiatedQoS`).
-- Point 1 is amended by [ADR-0253](0253-timer-wake-for-vcpus.md): the vCPU threads run at latency QoS tier 0, and a
-  real-time thread kicks them out of the guest when their timers are due.

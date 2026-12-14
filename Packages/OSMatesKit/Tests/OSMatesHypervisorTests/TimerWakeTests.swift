@@ -7,7 +7,7 @@ import Testing
 // ADR-0253: a vCPU in the guest is kicked when its timer is due, again soon after the timer fired, and a while after it
 // entered, to read the timer the guest set without leaving; never two kicks closer than the follow-up.
 @Suite struct TimerWakeTests {
-    static let timing = TimerWake.Timing(lead: 200, followUp: 250, recheck: 4000, window: 100)
+    static let timing = TimerWake.Timing(lead: 200, followUp: 250, recheck: 4000, longestRecheck: 32000, window: 100)
 
     static func entered(_ timers: TimerWake.Timers, at now: UInt64, after slot: TimerWake.Slot = .init())
         -> TimerWake.Slot
@@ -17,8 +17,16 @@ import Testing
         return slot
     }
 
+    // One pass of the thread over these slots.
     static func due(_ slots: inout [TimerWake.Slot], at now: UInt64) -> (kicks: [hv_vcpu_t], next: UInt64?) {
-        TimerWake.due(&slots, now: now, timing: timing)
+        var kicks: [hv_vcpu_t] = []
+        var next: UInt64?
+        for index in slots.indices {
+            let (kicked, at) = TimerWake.due(&slots[index], now: now, timing: timing)
+            if kicked { kicks.append(slots[index].handle) }
+            if let at { next = min(next ?? at, at) }
+        }
+        return (kicks, next)
     }
 
     static let fired = TimerWake.Timers(fired: true)
@@ -34,8 +42,8 @@ import Testing
     @Test func aTimerFarOffIsReadAgainFirst() {
         var slots = [Self.entered(TimerWake.Timers(deadline: 100_000), at: 1000)]
 
-        #expect(Self.due(&slots, at: 1000) == ([], 5000))
-        #expect(Self.due(&slots, at: 5000) == ([7], nil))
+        #expect(Self.due(&slots, at: 1000) == ([], 8000))
+        #expect(Self.due(&slots, at: 8000) == ([7], nil))
     }
 
     // The framework's own wait on so short a deadline is a few microseconds late: no kick, a read once it fired.
@@ -69,6 +77,50 @@ import Testing
         #expect(second.check == 1350)
     }
 
+    // A quiet vCPU whose timers read the same each time is read half as often each time, down to every 32 ms, on a 4 ms
+    // grid.
+    @Test func aQuietVCPUIsReadLessOften() {
+        var slot = TimerWake.Slot()
+        var checks: [UInt64?] = []
+        var now: UInt64 = 1000
+        for _ in 0..<6 {
+            slot = Self.entered(TimerWake.Timers(deadline: 1_000_000), at: now, after: slot)
+            checks.append(slot.check)
+            now = slot.check ?? now
+        }
+
+        #expect(checks == [8000, 20000, 40000, 76000, 112_000, 148_000])
+    }
+
+    // A new deadline, or a timer that fired, brings the reads back to every 4 ms.
+    @Test func aChangeOrAFireReadsAgainSoon() {
+        var slot = TimerWake.Slot()
+        var now: UInt64 = 1000
+        for _ in 0..<4 {
+            slot = Self.entered(TimerWake.Timers(deadline: 1_000_000), at: now, after: slot)
+            now = slot.check ?? now
+        }
+        #expect(slot.recheck == 32000)
+
+        let changed = Self.entered(TimerWake.Timers(deadline: 900_000), at: now, after: slot)
+        let fired = Self.entered(Self.fired, at: now, after: slot)
+        let firedThenQuiet = Self.entered(TimerWake.Timers(deadline: 1_000_000), at: now + 250, after: fired)
+
+        #expect(changed.recheck == 4000)
+        #expect(changed.check == 84000)
+        #expect(fired.recheck == 4000)
+        #expect(firedThenQuiet.check == 84000)
+    }
+
+    // An entry for other work before the read it asked for keeps the interval.
+    @Test func anEarlyEntryKeepsTheRecheck() {
+        let first = Self.entered(TimerWake.Timers(deadline: 1_000_000), at: 1000)
+        let second = Self.entered(TimerWake.Timers(deadline: 1_000_000), at: 2000, after: first)
+
+        #expect(second.recheck == 4000)
+        #expect(second.check == 8000)
+    }
+
     @Test func aFiredTimerKeepsTheOtherOnesDeadline() {
         let slot = Self.entered(TimerWake.Timers(deadline: 3000, fired: true), at: 1000)
 
@@ -80,7 +132,7 @@ import Testing
         let slot = Self.entered(TimerWake.Timers(), at: 1000)
 
         #expect(slot.deadline == nil)
-        #expect(slot.check == 5000)
+        #expect(slot.check == 8000)
     }
 
     @Test func theEarlierOfTheTwoTimersIsDue() {
@@ -176,6 +228,7 @@ import Testing
         let kicked = DispatchSemaphore(value: 0)
         var timing = TimerWake.Timing.standard
         timing.recheck = TimerWake.ticks(microseconds: 1_000_000)
+        timing.longestRecheck = timing.recheck
         let wake = TimerWake(cpus: 1, timing: timing) { _ in
             kicks.lock.withLock { kicks.times.append(mach_absolute_time()) }
             kicked.signal()
@@ -211,5 +264,74 @@ import Testing
 
         #expect(kicked.wait(timeout: .now() + 0.1) == .timedOut)
         #expect(kicks.lock.withLock { kicks.times.count } == 1)
+    }
+
+    // A vCPU back in the guest with the timers it read last is kicked for them as before.
+    @Test(.timeLimit(.minutes(1))) func aVCPUBackWithItsLastTimersIsKickedForThem() {
+        let kicked = DispatchSemaphore(value: 0)
+        var timing = TimerWake.Timing.standard
+        timing.recheck = TimerWake.ticks(microseconds: 1_000_000)
+        timing.longestRecheck = timing.recheck
+        let wake = TimerWake(cpus: 1, timing: timing) { _ in kicked.signal() }
+        wake.start()
+        defer { wake.stop() }
+        let now = mach_absolute_time()
+        let deadline = now + TimerWake.ticks(microseconds: 20000)
+
+        wake.enter(0, handle: 3, timers: TimerWake.Timers(deadline: deadline), now: now)
+        wake.leave(0)
+        Thread.sleep(forTimeInterval: 0.002)
+        wake.reenter(0)
+
+        #expect(kicked.wait(timeout: .now() + 5) == .success)
+        #expect(mach_absolute_time() + timing.window >= deadline)
+    }
+
+    // vCPUs entering together before the thread looks cost it one wake, not one each.
+    @Test(.timeLimit(.minutes(1))) func vCPUsEnteringTogetherWakeTheThreadOnce() {
+        let kicked = DispatchSemaphore(value: 0)
+        var timing = TimerWake.Timing.standard
+        timing.recheck = TimerWake.ticks(microseconds: 1_000_000)
+        timing.longestRecheck = timing.recheck
+        let wake = TimerWake(cpus: 8, timing: timing) { _ in kicked.signal() }
+        wake.start()
+        defer { wake.stop() }
+        while wake.passes == 0 { Thread.sleep(forTimeInterval: 0.001) }
+        let now = mach_absolute_time()
+        let deadline = now + TimerWake.ticks(microseconds: 50000)
+
+        DispatchQueue.concurrentPerform(iterations: 8) { index in
+            wake.enter(index, handle: hv_vcpu_t(index), timers: TimerWake.Timers(deadline: deadline), now: now)
+        }
+        #expect(kicked.wait(timeout: .now() + 5) == .success)
+        Thread.sleep(forTimeInterval: 0.02)
+
+        // The first pass, one for the entries, one at the deadline, and at most one for an entry during a pass.
+        #expect(wake.passes <= 4)
+    }
+}
+
+// The timer wake reads the vCPU's timers by the host's clock: the guest's count is the host's less the framework's offset.
+@Suite struct VirtualCPUTimersForWakeTests {
+    @Test func aTimerAheadOfTheGuestsCountIsDueThatFarAheadOfTheHost() {
+        let timers = VirtualCPU.timers(
+            virtual: (control: 1, compare: 8000), physical: (control: 0, compare: 0), offset: 3000, now: 10_000)
+
+        #expect(timers == TimerWake.Timers(deadline: 11_000))
+    }
+
+    @Test func thePhysicalTimerCountsTheSameWay() {
+        let timers = VirtualCPU.timers(
+            virtual: (control: 0, compare: 0), physical: (control: 1, compare: 7500), offset: 3000, now: 10_000)
+
+        #expect(timers == TimerWake.Timers(deadline: 10_500))
+    }
+
+    // A virtual timer the engine raised is fired until the guest takes it, whatever its registers say.
+    @Test func aRaisedVirtualTimerIsFired() {
+        let timers = VirtualCPU.timers(
+            virtual: nil, physical: (control: 1, compare: 9000), offset: 3000, now: 10_000)
+
+        #expect(timers == TimerWake.Timers(deadline: 12_000, fired: true))
     }
 }

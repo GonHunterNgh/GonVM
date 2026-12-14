@@ -36,14 +36,16 @@ final class TimerWake: @unchecked Sendable {
         // The shortest time between two kicks of one vCPU, and the first read of a timer after it fired, which doubles
         // while the timer stays fired.
         var followUp: UInt64
-        // The guest sets its timers without leaving the guest: a vCPU is read again this long after it entered.
+        // The guest sets its timers without leaving the guest: a vCPU is read again this long after it entered, and
+        // twice as long each time its timers read the same, up to `longestRecheck`.
         var recheck: UInt64
+        var longestRecheck: UInt64
         // Kicks due this close together go out at once, and the thread wakes no more often than this.
         var window: UInt64
 
         static let standard = Timing(
             lead: ticks(microseconds: 200), followUp: ticks(microseconds: 250), recheck: ticks(microseconds: 4000),
-            window: ticks(microseconds: 100))
+            longestRecheck: ticks(microseconds: 32000), window: ticks(microseconds: 100))
     }
 
     // Past this a deadline is left to the next read.
@@ -55,6 +57,9 @@ final class TimerWake: @unchecked Sendable {
         var deadline: UInt64?
         var check: UInt64?
         var followUp: UInt64 = 0
+        var recheck: UInt64 = 0
+        // The deadline the last entry read.
+        var seen: UInt64?
         // When the last entry asked to be read again.
         var readAt: UInt64 = 0
         var lastKick: UInt64?
@@ -75,36 +80,52 @@ final class TimerWake: @unchecked Sendable {
         }
     }
 
-    private struct State {
-        var slots: [Slot]
-        var waitingUntil = UInt64.max
+    // Each vCPU's slot has a lock of its own, so vCPUs entering and leaving the guest never wait for each other.
+    private final class SlotLock: Sendable {
+        let slot = Mutex(Slot())
+        // The slot's next time, readable without its lock; `max` out of the guest.
+        let next = Atomic<UInt64>(.max)
+    }
+
+    private struct Control {
+        var passes = 0
         var isStarted = false
         var isStopped = false
     }
 
-    typealias Kick = @Sendable ([hv_vcpu_t]) -> Void
+    typealias Kick = @Sendable (hv_vcpu_t) -> Void
 
-    private let state: Mutex<State>
+    private let slots: [SlotLock]
+    // Held through a pass, so none is under way once `stop` returns.
+    private let control = Mutex(Control())
+    // When the thread wakes next. A vCPU publishes its next time, then lowers this and signals if it needs the thread
+    // sooner; the thread publishes this, then reads the vCPUs' times again: one of the two sees the other's.
+    private let waitingUntil = Atomic<UInt64>(.max)
     private let semaphore = DispatchSemaphore(value: 0)
     private let timing: Timing
     private let kick: Kick
 
     init(cpus: Int, timing: Timing = .standard, kick: @escaping Kick = TimerWake.exit) {
-        state = Mutex(State(slots: Array(repeating: Slot(), count: cpus)))
+        slots = (0..<cpus).map { _ in SlotLock() }
         self.timing = timing
         self.kick = kick
     }
 
-    static func exit(_ handles: [hv_vcpu_t]) {
-        var handles = handles
-        hv_vcpus_exit(&handles, UInt32(handles.count))
+    static func exit(_ handle: hv_vcpu_t) {
+        var handle = handle
+        hv_vcpus_exit(&handle, 1)
+    }
+
+    // How many times the thread has looked at the vCPUs.
+    var passes: Int {
+        control.withLock { $0.passes }
     }
 
     // Once; a later call does nothing.
     func start() {
-        let first = state.withLock { state in
-            defer { state.isStarted = true }
-            return !state.isStarted
+        let first = control.withLock { control in
+            defer { control.isStarted = true }
+            return !control.isStarted
         }
         guard first else { return }
         let thread = Thread { [self] in
@@ -118,22 +139,60 @@ final class TimerWake: @unchecked Sendable {
 
     // The thread ends within `window`; no kick follows this.
     func stop() {
-        state.withLock { $0.isStopped = true }
+        control.withLock { $0.isStopped = true }
         semaphore.signal()
     }
 
+    // Exits come thick while a guest works a device: a vCPU then reads its timers again no sooner than this after it
+    // last did, unless a kick took it out.
+    static let reread = ticks(microseconds: 200)
+
     // On the vCPU's thread, right before hv_vcpu_run.
     func enter(_ index: Int, handle: hv_vcpu_t, timers: Timers, now: UInt64) {
-        let wakesEarlier = state.withLock { state in
-            Self.enter(&state.slots[index], handle: handle, timers: timers, now: now, timing: timing)
-            return state.slots[index].next(spacing: timing.followUp).map { $0 < state.waitingUntil } ?? false
+        let lock = slots[index]
+        let next = lock.slot.withLock { slot in
+            Self.enter(&slot, handle: handle, timers: timers, now: now, timing: timing)
+            let next = slot.next(spacing: timing.followUp)
+            lock.next.store(next ?? .max, ordering: .sequentiallyConsistent)
+            return next
         }
-        if wakesEarlier { semaphore.signal() }
+        wake(before: next)
+    }
+
+    // As `enter`, with the timers the vCPU read last.
+    func reenter(_ index: Int) {
+        let lock = slots[index]
+        let next = lock.slot.withLock { slot in
+            slot.inGuest = true
+            let next = slot.next(spacing: timing.followUp)
+            lock.next.store(next ?? .max, ordering: .sequentiallyConsistent)
+            return next
+        }
+        wake(before: next)
+    }
+
+    private func wake(before next: UInt64?) {
+        guard let next else { return }
+        // One wake for however many vCPUs enter before the thread looks.
+        var current = waitingUntil.load(ordering: .sequentiallyConsistent)
+        while next < current {
+            let (exchanged, original) = waitingUntil.compareExchange(
+                expected: current, desired: next, ordering: .sequentiallyConsistent)
+            if exchanged {
+                semaphore.signal()
+                return
+            }
+            current = original
+        }
     }
 
     // On the vCPU's thread, once hv_vcpu_run returns.
     func leave(_ index: Int) {
-        state.withLock { $0.slots[index].inGuest = false }
+        let lock = slots[index]
+        lock.slot.withLock { slot in
+            slot.inGuest = false
+            lock.next.store(.max, ordering: .sequentiallyConsistent)
+        }
     }
 
     static func enter(_ slot: inout Slot, handle: hv_vcpu_t, timers: Timers, now: UInt64, timing: Timing) {
@@ -147,11 +206,20 @@ final class TimerWake: @unchecked Sendable {
             } else if now >= slot.readAt {
                 slot.followUp = min(slot.followUp * 2, timing.recheck)
             }
+            slot.recheck = timing.recheck
             slot.check = now &+ slot.followUp
         } else {
+            // A vCPU whose timers read the same is read less often; any change or fire brings it back to `recheck`.
             slot.followUp = 0
-            slot.check = now &+ timing.recheck
+            if slot.recheck == 0 || timers.deadline != slot.seen {
+                slot.recheck = timing.recheck
+            } else if now >= slot.readAt {
+                slot.recheck = min(slot.recheck * 2, timing.longestRecheck)
+            }
+            // On a grid of `recheck`, so the vCPUs' reads fall due together and take one wake of the thread.
+            slot.check = (now &+ slot.recheck) / timing.recheck &* timing.recheck &+ timing.recheck
         }
+        slot.seen = timers.deadline
         if let deadline = timers.deadline {
             if deadline >= now &+ timing.lead {
                 slot.deadline = deadline
@@ -162,26 +230,17 @@ final class TimerWake: @unchecked Sendable {
         slot.readAt = slot.check ?? .max
     }
 
-    // The vCPUs to kick now, each once until it enters again and never twice within `followUp`, and when the next one
-    // is due.
-    static func due(_ slots: inout [Slot], now: UInt64, timing: Timing) -> (kicks: [hv_vcpu_t], next: UInt64?) {
-        var kicks: [hv_vcpu_t] = []
-        var next: UInt64?
-        for index in slots.indices where slots[index].inGuest {
-            guard let target = slots[index].target, let at = slots[index].next(spacing: timing.followUp) else {
-                continue
-            }
-            let spaced = slots[index].lastKick.map { now >= $0 &+ timing.followUp } ?? true
-            if target <= now &+ timing.window, spaced {
-                kicks.append(slots[index].handle)
-                slots[index].deadline = nil
-                slots[index].check = nil
-                slots[index].lastKick = now
-            } else {
-                next = min(next ?? at, at)
-            }
+    // Whether to kick the vCPU now, once until it enters again and never twice within `followUp`, and if not, when.
+    static func due(_ slot: inout Slot, now: UInt64, timing: Timing) -> (kick: Bool, next: UInt64?) {
+        guard slot.inGuest, let target = slot.target, let at = slot.next(spacing: timing.followUp) else {
+            return (false, nil)
         }
-        return (kicks, next)
+        let spaced = slot.lastKick.map { now >= $0 &+ timing.followUp } ?? true
+        guard target <= now &+ timing.window, spaced else { return (false, at) }
+        slot.deadline = nil
+        slot.check = nil
+        slot.lastKick = now
+        return (true, nil)
     }
 
     private func serve() {
@@ -191,13 +250,29 @@ final class TimerWake: @unchecked Sendable {
             let earliest = lastWake &+ timing.window
             if mach_absolute_time() < earliest { mach_wait_until(earliest) }
             lastWake = mach_absolute_time()
-            let next: UInt64? = state.withLock { state in
-                guard !state.isStopped else { return nil }
-                let (kicks, next) = Self.due(&state.slots, now: mach_absolute_time(), timing: timing)
-                // Under the lock, so no kick reaches a vCPU whose thread has gone.
-                if !kicks.isEmpty { kick(kicks) }
-                state.waitingUntil = next ?? .max
-                return next ?? .max
+            let next: UInt64? = control.withLock { control in
+                guard !control.isStopped else { return nil }
+                control.passes += 1
+                let now = mach_absolute_time()
+                var next = UInt64.max
+                for lock in slots {
+                    let at = lock.slot.withLock { slot in
+                        let (kicked, at) = Self.due(&slot, now: now, timing: timing)
+                        // Under the slot's lock, so no kick reaches a vCPU that has left the guest.
+                        if kicked { kick(slot.handle) }
+                        lock.next.store(at ?? .max, ordering: .sequentiallyConsistent)
+                        return at
+                    }
+                    if let at { next = min(next, at) }
+                }
+                waitingUntil.store(next, ordering: .sequentiallyConsistent)
+                // A vCPU that entered after its slot was read, and saw the old time, is seen here.
+                let published = next
+                for lock in slots {
+                    next = min(next, lock.next.load(ordering: .sequentiallyConsistent))
+                }
+                if next < published { waitingUntil.store(next, ordering: .sequentiallyConsistent) }
+                return next
             }
             guard let next else { return }
             if next == .max {
@@ -210,20 +285,21 @@ final class TimerWake: @unchecked Sendable {
         }
     }
 
-    // No period, a short computation: it only kicks. Its timed waits then have no leeway.
+    // No period, and a pass takes microseconds: 100 µs of computation within 200 µs, as the kernel raises a computation
+    // under half the constraint to half. Its timed waits then have no leeway.
     private static func becomeRealTime() {
         let result = setThreadPolicy(
             THREAD_TIME_CONSTRAINT_POLICY,
             thread_time_constraint_policy_data_t(
-                period: 0, computation: UInt32(ticks(microseconds: 50)),
-                constraint: UInt32(ticks(microseconds: 1000)), preemptible: 1))
+                period: 0, computation: UInt32(ticks(microseconds: 100)),
+                constraint: UInt32(ticks(microseconds: 200)), preemptible: 1))
         if result != KERN_SUCCESS {
             logger.error("The timer wake thread runs without real-time scheduling (\(result)), so vCPUs wake late")
         }
     }
 
     // On the calling thread. The policy's count is its size in integer_t, as the C headers' _COUNT macros give it.
-    static func setThreadPolicy<Policy>(_ flavor: Int32, _ policy: Policy) -> kern_return_t {
+    private static func setThreadPolicy<Policy>(_ flavor: Int32, _ policy: Policy) -> kern_return_t {
         var policy = policy
         let count = mach_msg_type_number_t(MemoryLayout<Policy>.size / MemoryLayout<integer_t>.size)
         return withUnsafeMutablePointer(to: &policy) {
