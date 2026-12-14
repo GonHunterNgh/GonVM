@@ -681,7 +681,8 @@ final class VirglDevice {
         }
         mapped?.removeAll()
         counters.mappedBytes = 0
-        // The reset closes the renderer's descriptor and may open another, which can take the same number.
+        // vrend keeps its descriptor through a reset but closes it when its fence thread fails to start again, and a
+        // context's pipe may then take the number.
         rendererWatch?.cancel()
         rendererWatch = nil
         renderer.reset()
