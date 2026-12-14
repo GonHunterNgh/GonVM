@@ -280,9 +280,10 @@ date: 2026-11-12
   Microsoft-signed Windows 3D driver package on a Windows machine's accelerated GPU (the amendment of 2026-12-07),
   but on a Debug build's clone with Secure Boot off, which keeps its developer's driver.
 - Only that clone's renderer shares images in shared memory (point 11): the signed package, Linux guests and every
-  Release build see the renderer and Venus as before. Its guest's Vulkan and Direct3D share a surface with no copy;
-  a texture that the shared bind puts in shared memory is linear, so it renders and samples without the GPU's own
-  tiling, and its memory is whole 16 KiB pages of the Mac's.
+  Release build see Venus as before, and vrend's shareable textures keep its own storage. Its guest's Vulkan and
+  Direct3D share a surface with no copy; a texture that the shared bind puts in shared memory is linear, so it renders
+  and samples without the GPU's own tiling, and its memory is whole 16 KiB pages of the Mac's. Every run types a blob
+  of shared memory whose plane Metal takes in place as a view of it (the amendment of 2026-12-15).
 - The machine's windows show the scanouts through the presenter both engines share.
 
 ## Alternatives
@@ -500,8 +501,9 @@ date: 2026-11-12
     and after one writes it the box goes back, each through a buffer of vrend's own, so the guest's writes meanwhile
     change nothing vrend already read. The blob keeps its own map and scanout, which never go through the texture.
     Each copy moves the rectangle through the Mac's processor too, where a host with dma-buf shares the memory with
-    the texture. A shader that samples the texture reads what the last copy left, not the blob, so any other run
-    refuses the command as before: a Linux guest's OpenGL driver types the Venus memory it imports with it too.
+    the texture. A shader that samples the texture reads what the last copy left, not the blob, so only a run with the
+    shared images copies: a Linux guest's OpenGL driver types the Venus memory it imports with the command too. A
+    plane Metal takes in place needs no copy in any run (the amendment of 2026-12-15).
 - Point 2's renderer is amended again on 2026-11-14: the fork draws polygon modes too, so KosmicKrisp has
   `fillModeNonSolid` and meets every device requirement of DXVK for Direct3D 11 and 9. Lines are Metal's lines fill
   mode; points are drawn by a geometry shader, the application's or a passthrough one, as the vertices of each triangle
@@ -677,3 +679,15 @@ date: 2026-11-12
   driver's presents, which wait for a vrend copy each, about three times as many a second. On a Debian 13 guest,
   glmark2's score went from about 1040 with the poll alone to 5084 to 5867; with the sync thread waiting in
   `glClientWaitSync` it was 2400 and 2565, and scenes heavy on the GPU fell below the poll's, terrain 1002 to 319.
+- Point 11 is amended on 2026-12-15 for every run: `PIPE_RESOURCE_SET_TYPE` makes a blob of shared memory whose
+  plane's offset and stride are multiples of Metal's linear alignment for its format an EGL image of a linear Metal
+  texture over a mapping of the blob's own memory, so copies, blits and sampling all reach the memory and nothing is
+  copied (the fork's `29a5c333`). The signed package presents a windowed Direct3D 9 device and a blt-model DXGI swap
+  chain, `DISCARD` or `SEQUENTIAL`, by copying from the Direct3D renderer's shared texture in its kernel driver's VIRGL
+  context, `virgl-shadow-win32`, which types the texture first. That texture is shared memory with rows Metal takes,
+  and vrend refused it without shared images, so the context failed at the first present and every such window stayed
+  black while its program ran at full rate; flip-model swap chains and exclusive full screen draw through DWM and
+  showed. A plane Metal cannot take is still copied around copies and blits with shared images alone, and refused
+  without, as point 11 has it. `VirglRendererTests.copiesBetweenVenusMemoryAndTexturesAsAKernelDriverPresents` runs
+  with and without shared images; a Windows guest's Direct3D 9 window and `DISCARD` swap chain show their pixels on
+  the screen at 60 frames a second.

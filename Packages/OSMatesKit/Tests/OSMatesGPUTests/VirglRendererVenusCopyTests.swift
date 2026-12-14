@@ -5,18 +5,19 @@ import Testing
 
 @testable import OSMatesGPU
 
-// A Windows kernel driver presents by copying between Venus memory and vrend's textures in a virgl context of its own,
-// once PIPE_RESOURCE_SET_TYPE gives the memory a format and a layout. Venus memory here is shared memory, which vrend
-// types only for a renderer with shared images (ADR-0193 point 11).
+// A Windows kernel driver presents by copying between shared memory and vrend's textures in a virgl context of its
+// own, once PIPE_RESOURCE_SET_TYPE gives the memory a format and a layout: Venus memory, and the Direct3D renderer's
+// shared textures, which windowed Direct3D 9 and blt-model DXGI swap chains present from. vrend types a plane Metal takes
+// in place as a view of the memory with or without shared images, and one it does not only with them (ADR-0193 point
+// 11).
 extension VirglRendererTests {
-    @Test(.enabled(if: VenusBundle.server != nil)) func copiesBetweenVenusMemoryAndTexturesAsAKernelDriverPresents()
-        throws
-    {
+    @Test(.enabled(if: VenusBundle.server != nil), arguments: [false, true])
+    func copiesBetweenVenusMemoryAndTexturesAsAKernelDriverPresents(sharesImages: Bool) async throws {
         typealias V = VenusCommands
         let folder = try #require(ANGLELibraries.folder)
         let server = try #require(VenusBundle.server)
         let gpu = VirglGPU(width: 1280, height: 800, edid: nil, hostVisible: true)
-        try gpu.start { try VirglRenderer(libraries: folder, renderServer: server, sharesImages: true) }
+        try gpu.start { try VirglRenderer(libraries: folder, renderServer: server, sharesImages: sharesImages) }
         defer { gpu.stop() }
         gpu.driverReady(features: .offered)
         let region = FakeGPUSharedMemory(size: 1 << 22)
@@ -105,10 +106,28 @@ extension VirglRendererTests {
         let wrong = (0..<width * height).filter { texel($0) != pixel($0 % width, $0 / width, 0x11) }
         #expect(wrong.isEmpty, "\(wrong.count) pixels differ, the first at \(wrong.first ?? 0)")
 
+        // The driver shows the resource it copied into, and the display has the blob's pixels.
+        for request in [
+            R.request(R.header(0x0103) + R.words(0, 0, UInt32(width), UInt32(height), 0, 8)),
+            R.request(R.header(0x0104) + R.words(0, 0, UInt32(width), UInt32(height), 8, 0)),
+        ] {
+            #expect(try answer(request) == 0x1100)
+        }
+        let shown = [UInt8](try #require(await gpu.read(width: width, height: height)).bytes)
+        let unshown = (0..<width * height).filter { index in
+            Array(shown[index * 4..<index * 4 + 3]) != [0x11, UInt8(index % width), UInt8(index / width)]
+        }
+        #expect(unshown.isEmpty, "\(unshown.count) pixels not shown, the first at \(unshown.first ?? 0)")
+
         // The other way: the texture's pixels land in the blob's rows, and nothing else of its memory changes.
         fill(0x22)
         #expect(try answer(R.transfer3D(8, box: box, stride: UInt32(width * 4))) == 0x1100)
-        #expect(try answer(R.submit(2, copy(to: 200, at: (0, 0), from: 8, box: all))) == 0x1100)
+        // A kernel driver's present waits for its fence, after which the GPU wrote the memory.
+        func fenced(_ commands: [UInt32]) -> GPURequest {
+            fence += 1
+            return R.submit(2, commands, fence: fence)
+        }
+        #expect(try answer(fenced(copy(to: 200, at: (0, 0), from: 8, box: all))) == 0x1100)
         let rows = (0..<height).allSatisfy { y in (0..<width).allSatisfy { surfacePixel($0, y) == pixel($0, y, 0x22) } }
         #expect(rows)
         let around = (0..<size).filter { byte in
@@ -120,7 +139,7 @@ extension VirglRendererTests {
         // A part of it, as a present of a window's rectangle: 16 by 8 from (8, 4) of the texture to (40, 20).
         fill(0x33)
         #expect(try answer(R.transfer3D(8, box: box, stride: UInt32(width * 4))) == 0x1100)
-        #expect(try answer(R.submit(2, copy(to: 200, at: (40, 20), from: 8, box: (8, 4, 16, 8)))) == 0x1100)
+        #expect(try answer(fenced(copy(to: 200, at: (40, 20), from: 8, box: (8, 4, 16, 8)))) == 0x1100)
         let moved = (0..<height).allSatisfy { y in
             (0..<width).allSatisfy { x in
                 let inside = (40..<56).contains(x) && (20..<28).contains(y)
@@ -147,6 +166,15 @@ extension VirglRendererTests {
         }
         #expect(gpu.counters.lostContexts == refused.count, "\(gpu.counters)")
         #expect(try answer(R.submit(2, copy(to: 8, at: (0, 0), from: 200, box: all))) == 0x1100, "context 2 goes on")
+
+        // Rows 260 bytes apart, which no Metal texture takes: typed as a copy with shared images, refused without.
+        let (narrow, context): (UInt32, UInt32) = (202, 7)
+        #expect(try venus(V.allocate(22, device: 3, size: UInt64(size), type: 0, exporting: V.noHandleType)))
+        #expect(try answer(R.createBlob(narrow, flags: 3, blob: 22, size: UInt64(size), context: 1)) == 0x1100)
+        #expect(try answer(R.contextCreate(context, name: "narrow", contextInit: 2)) == 0x1100)
+        #expect(try answer(R.request(R.header(0x0202, context: context) + R.words(narrow, 0))) == 0x1100)
+        let typed = try answer(R.submit(context, setType(narrow, stride: width * 4 + 4, offset: 0)))
+        #expect(typed == (sharesImages ? 0x1100 : 0x1205))
         #expect(region.current.violations.isEmpty)
     }
 }
