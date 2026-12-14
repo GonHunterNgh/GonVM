@@ -540,4 +540,48 @@ import Testing
         #expect(type(device, R.create2D(1)) == 0x1100, "the guest starts again with the same ids")
         #expect(type(device, R.contextCreate(1)) == 0x1100)
     }
+
+    // A reset closes the renderer's descriptor and may open another under the same number: nothing watches the old
+    // one once the renderer resets, and the new one wakes the thread.
+    @Test func watchesTheRenderersDescriptorAgainAfterAReset() throws {
+        var old: [Int32] = [0, 0]
+        var new: [Int32] = [0, 0]
+        try #require(pipe(&old) == 0 && pipe(&new) == 0)
+        defer {
+            for descriptor in old + new {
+                close(descriptor)
+            }
+        }
+        // As the renderer's are: the watch reads each empty.
+        for descriptor in [old[0], new[0]] {
+            try #require(fcntl(descriptor, F_SETFL, O_NONBLOCK) == 0)
+        }
+        renderer.update { $0.descriptor = old[0] }
+        let woken = DispatchSemaphore(value: 0)
+        let queue = DispatchQueue(label: "test.fence-watch")
+        var watched: [Int32] = []
+        weak var first: FenceWatch?
+        let device = makeDevice()
+        device.watch = { descriptor in
+            let watch = FenceWatch(descriptor: descriptor, queue: queue) { woken.signal() }
+            if watched.isEmpty {
+                first = watch
+            }
+            watched.append(descriptor)
+            return watch
+        }
+        #expect(first != nil, "a watch on the renderer's descriptor")
+        var watchedAtReset = true
+        renderer.resetting = {
+            watchedAtReset = first != nil
+            renderer.update { $0.descriptor = new[0] }
+        }
+        device.reset()
+        renderer.resetting = nil
+        #expect(!watchedAtReset, "the old watch ended before the renderer reset")
+        #expect(watched == [old[0], new[0]])
+        var byte: UInt8 = 1
+        #expect(write(new[1], &byte, 1) == 1)
+        #expect(woken.wait(timeout: .now() + 5) == .success, "the new descriptor wakes the thread")
+    }
 }

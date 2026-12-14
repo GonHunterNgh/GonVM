@@ -246,7 +246,7 @@ final class VirglDevice {
     var watch: ((Int32) -> FenceWatch)? {
         didSet {
             rendererWatch?.cancel()
-            rendererWatch = renderer.fenceDescriptor(ofContext: nil).flatMap { watch?($0) }
+            watchRenderer()
         }
     }
     private var rendererWatch: FenceWatch?
@@ -681,9 +681,17 @@ final class VirglDevice {
         }
         mapped?.removeAll()
         counters.mappedBytes = 0
+        // The reset closes the renderer's descriptor and may open another, which can take the same number.
+        rendererWatch?.cancel()
+        rendererWatch = nil
         renderer.reset()
+        watchRenderer()
         isResetting = false
         runHeld()
+    }
+
+    private func watchRenderer() {
+        rendererWatch = renderer.fenceDescriptor(ofContext: nil).flatMap { watch?($0) }
     }
 
     private func touchesVrend(_ request: GPURequest) -> Bool {
