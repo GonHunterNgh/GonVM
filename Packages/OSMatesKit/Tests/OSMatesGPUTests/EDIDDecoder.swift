@@ -1,7 +1,7 @@
 import Foundation
 
-// Reads an E-EDID back by VESA E-EDID 1.4 (sections 3.1 to 3.11) and CTA-861-G (7.5), sharing no code with `EDID`, and
-// throws on what either standard does not allow.
+// Reads an E-EDID back by VESA E-EDID 1.4 (sections 3.1 to 3.11), CTA-861-G (7.5) and DisplayID 1.3 and 2.0 as E-EDID
+// extensions, sharing no code with `EDID`, and throws on what the standards do not allow.
 struct DecodedEDID {
     struct Failure: Error, CustomStringConvertible {
         var description: String
@@ -141,6 +141,44 @@ struct DecodedEDID {
         }
     }
 
+    // A Type I (DisplayID 1.3, 4.4) or Type VII (DisplayID 2.0, 4.1) detailed timing; each field is stored less one.
+    struct DisplayIDTiming: Equatable {
+        var pixelClockInKilohertz: Int
+        var isPreferred: Bool
+        var aspectRatio: Int
+        var isInterlaced: Bool
+        var width: Int
+        var horizontalBlanking: Int
+        var horizontalFrontPorch: Int
+        var horizontalSyncIsPositive: Bool
+        var horizontalSync: Int
+        var height: Int
+        var verticalBlanking: Int
+        var verticalFrontPorch: Int
+        var verticalSyncIsPositive: Bool
+        var verticalSync: Int
+
+        var refreshRate: Double {
+            Double(pixelClockInKilohertz) * 1000 / Double((width + horizontalBlanking) * (height + verticalBlanking))
+        }
+
+        var verticalBlankingTime: Double {
+            Double(verticalBlanking * (width + horizontalBlanking)) * 1000 / Double(pixelClockInKilohertz)
+        }
+
+        var verticalBackPorch: Int { verticalBlanking - verticalFrontPorch - verticalSync }
+    }
+
+    // A DisplayID section in an E-EDID extension of tag 70h: its version, product type (1.x) or primary use case (2.0),
+    // extension count, and its data blocks by tag.
+    struct DisplayIDSection {
+        var version: Int
+        var productType: Int
+        var extensionCount: Int
+        var dataBlocks: [(tag: Int, revision: Int, payload: [UInt8])]
+        var timings: [DisplayIDTiming]
+    }
+
     var manufacturer: String
     var product: Int
     var version: Int
@@ -154,7 +192,10 @@ struct DecodedEDID {
     var established: Set<String>
     var standard: [StandardTiming]
     var descriptors: [Descriptor]
+    // The CTA-861 extensions and the DisplayID ones, and every extension's tag in block order.
     var extensions: [CTAExtension]
+    var displayIDs: [DisplayIDSection]
+    var extensionTags: [UInt8]
 
     var preferred: Timing? {
         guard case .timing(let timing) = descriptors.first else { return nil }
@@ -199,14 +240,93 @@ struct DecodedEDID {
         established = Self.established(bytes[35], bytes[36], bytes[37])
         standard = try (0..<8).compactMap { try Self.standard(bytes[38 + 2 * $0], bytes[39 + 2 * $0]) }
         descriptors = try (0..<4).map { try Self.descriptor(Array(bytes[(54 + 18 * $0)..<(72 + 18 * $0)])) }
-        extensions = try (0..<extensionCount).map {
-            try Self.extensionBlock(Array(bytes[(128 * $0 + 128)..<(128 * $0 + 256)]))
+        let blocks = (0..<extensionCount).map { Array(bytes[(128 * $0 + 128)..<(128 * $0 + 256)]) }
+        extensionTags = blocks.map { $0[0] }
+        extensions = try blocks.filter { $0[0] == 0x02 }.map(Self.extensionBlock)
+        displayIDs = try blocks.filter { $0[0] == 0x70 }.map(Self.displayIDBlock)
+        guard blocks.allSatisfy({ $0[0] == 0x02 || $0[0] == 0x70 }) else {
+            throw Failure(description: "extension tags \(extensionTags)")
         }
-        guard preferred != nil else { throw Failure(description: "E-EDID 1.4 puts the preferred timing first") }
-        let nativeTotal = extensions.map(\.nativeTimings).max() ?? 0
-        guard nativeTotal <= timings.count else {
-            throw Failure(description: "\(nativeTotal) native timings of \(timings.count)")
+        guard displayIDs.count <= 1, displayIDs.first?.extensionCount ?? 0 == 0 else {
+            throw Failure(description: "DisplayID extension sections")
         }
+        // E-EDID 1.4 puts the preferred timing first. A base block without one, as QEMU's of a large display has, is
+        // read here only with a preferred DisplayID timing, and then CTA-861's native count is a driver's to make true.
+        let timingless = descriptors.allSatisfy { if case .display = $0 { true } else { false } }
+        if timingless {
+            guard displayIDs.contains(where: { $0.timings.contains(where: \.isPreferred) }) else {
+                throw Failure(description: "no preferred timing in the base block or a DisplayID extension")
+            }
+        } else {
+            guard preferred != nil else { throw Failure(description: "E-EDID 1.4 puts the preferred timing first") }
+            let nativeTotal = extensions.map(\.nativeTimings).max() ?? 0
+            guard nativeTotal <= timings.count else {
+                throw Failure(description: "\(nativeTotal) native timings of \(timings.count)")
+            }
+        }
+    }
+
+    // DisplayID's section in an extension block (DisplayID 2.0 Appendix B, 1.3 Appendix B): tag 70h, then the
+    // version, the bytes of the data blocks up to 121, the product type or use case, the extension count, the data
+    // blocks, a checksum over the section from the version on, and zeros up to the block's checksum.
+    private static func displayIDBlock(_ bytes: [UInt8]) throws -> DisplayIDSection {
+        let version = Int(bytes[1])
+        guard (0x10...0x13).contains(version) || (0x20...0x22).contains(version) else {
+            throw Failure(description: "DisplayID version \(String(version, radix: 16))")
+        }
+        let length = Int(bytes[2])
+        guard length <= 121 else { throw Failure(description: "a DisplayID section of \(length) bytes") }
+        guard bytes[1...(5 + length)].reduce(0, &+) == 0 else {
+            throw Failure(description: "the DisplayID section has a wrong checksum")
+        }
+        guard bytes[(6 + length)..<127].allSatisfy({ $0 == 0 }) else {
+            throw Failure(description: "DisplayID padding is not zeros")
+        }
+        let isVersion2 = version >= 0x20
+        var blocks: [(tag: Int, revision: Int, payload: [UInt8])] = []
+        var timings: [DisplayIDTiming] = []
+        var offset = 5
+        while offset < 5 + length {
+            guard offset + 3 <= 5 + length else { throw Failure(description: "a DisplayID block header past the end") }
+            let tag = Int(bytes[offset])
+            let count = Int(bytes[offset + 2])
+            guard offset + 3 + count <= 5 + length else { throw Failure(description: "a DisplayID block past the end") }
+            let payload = Array(bytes[(offset + 3)..<(offset + 3 + count)])
+            blocks.append((tag, Int(bytes[offset + 1]), payload))
+            switch (tag, isVersion2) {
+            case (0x03, false), (0x22, true):
+                guard bytes[offset + 1] & 0x70 == 0, count % 20 == 0 else {
+                    throw Failure(description: "a detailed timing block of \(count) bytes")
+                }
+                timings += try stride(from: 0, to: count, by: 20).map {
+                    try displayIDTiming(Array(payload[$0..<($0 + 20)]), kilohertz: isVersion2 ? 1 : 10)
+                }
+            case (0x03, true), (0x22, false):
+                throw Failure(description: "timing block \(tag) in DisplayID \(String(version, radix: 16))")
+            default:
+                break
+            }
+            offset += 3 + count
+        }
+        return DisplayIDSection(
+            version: version, productType: Int(bytes[3]), extensionCount: Int(bytes[4]), dataBlocks: blocks,
+            timings: timings)
+    }
+
+    private static func displayIDTiming(_ bytes: [UInt8], kilohertz: Int) throws -> DisplayIDTiming {
+        func field(_ index: Int, flag: Bool = false) -> Int {
+            (Int(bytes[index]) | Int(bytes[index + 1] & (flag ? 0x7F : 0xFF)) << 8) + 1
+        }
+        let options = bytes[3]
+        guard options & 0x0F <= 8 else { throw Failure(description: "aspect ratio code \(options & 0x0F)") }
+        guard options >> 5 & 0x03 != 3 else { throw Failure(description: "reserved stereo") }
+        return DisplayIDTiming(
+            pixelClockInKilohertz: ((Int(bytes[0]) | Int(bytes[1]) << 8 | Int(bytes[2]) << 16) + 1) * kilohertz,
+            isPreferred: options & 0x80 != 0, aspectRatio: Int(options & 0x0F), isInterlaced: options & 0x10 != 0,
+            width: field(4), horizontalBlanking: field(6), horizontalFrontPorch: field(8, flag: true),
+            horizontalSyncIsPositive: bytes[9] & 0x80 != 0, horizontalSync: field(10), height: field(12),
+            verticalBlanking: field(14), verticalFrontPorch: field(16, flag: true),
+            verticalSyncIsPositive: bytes[17] & 0x80 != 0, verticalSync: field(18))
     }
 
     // Established timings I and II (3.8, Table 3.18), as "width x height at refresh".

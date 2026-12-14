@@ -1,11 +1,18 @@
 import Foundation
 import OSMatesDomain
 
-// A VESA E-EDID 1.4 base block preferring `width` by `height` at CVT 1.2 reduced blanking, 60 Hz or else 30 Hz, and,
-// when offered and a detailed timing holds it, a CTA-861 extension with the size at 120 Hz (ADR-0189). A size larger
-// than a detailed timing holds, as a 5K display's, prefers its half; HDR adds CTA-861.3's HDR static metadata and the
-// colorimetry data block to the extension (ADR-0206).
+// An E-EDID 1.4 base block preferring the size at CVT reduced blanking, 60 Hz or else 30 Hz, or its half past a
+// detailed timing, with the extensions each guest driver reads its other rates and HDR from (ADR-0189, ADR-0206,
+// ADR-0252).
 public struct EDID: Equatable, Sendable {
+    public enum Rates: Equatable, Sendable {
+        case preferred
+        // 120 Hz in the CTA-861 extension where a detailed timing holds it, else in a DisplayID 1.3 one if `displayID`.
+        case offeringHighRefresh(displayID: Bool)
+        // The size at this rate alone in a DisplayID 2.0 extension, for a driver that runs every mode at one rate.
+        case single(Int)
+    }
+
     // The image's size in millimetres (3.6.2, 3.10.2).
     public struct ImageSize: Equatable, Sendable {
         public var width: Int
@@ -51,8 +58,11 @@ public struct EDID: Equatable, Sendable {
     public let timingWidth: Int
     public let timingHeight: Int
     public let refreshRate: Int
-    // The extension's rate, nil without one.
+    // The CTA-861 extension's rate, nil without one.
     public let highRefreshRate: Int?
+    public let rates: Rates
+    // The rate of the size's timing in the DisplayID extension, nil without one.
+    public let displayIDRefreshRate: Int?
     // Nil leaves the size unknown, and with it the density a guest could pick its scale from.
     public let imageSize: ImageSize?
     public let highDynamicRange: HighDynamicRange?
@@ -68,6 +78,8 @@ public struct EDID: Equatable, Sendable {
     public static let largestSide = 4095
     // A detailed timing's pixel clock is two bytes of 10 kHz.
     static let fastestClock = 655.35
+    // A DisplayID timing's is three bytes of steps, less one: 10 kHz in Type I, 1 kHz in Type VII.
+    static let displayIDClockSteps = 1 << 24
     // The base block gives each side a byte of whole centimetres, which is 0 only for an unknown size.
     static let imageSides = 5...2554
     static let refreshRates = [60, 30]
@@ -82,11 +94,11 @@ public struct EDID: Equatable, Sendable {
         (640, 480, 0, 0x20), (800, 600, 0, 0x01), (1024, 768, 1, 0x08),
     ]
 
-    // Nil for a size outside the display rule, `limits`, one neither it nor its half fits a detailed timing, or an
-    // image size the base block cannot hold. `offersHighRefresh` adds the 120 Hz timing where its clock fits.
+    // Nil for a size outside the display rule, `limits`, one neither it nor its half fits a detailed timing, an image
+    // size the base block cannot hold, or a single rate no Type VII timing holds.
     public init?(
-        width: Int, height: Int, limits: DisplaySpec.Limits, imageSize: ImageSize? = nil,
-        offersHighRefresh: Bool = false, highDynamicRange: HighDynamicRange? = nil, serial: UInt32? = nil
+        width: Int, height: Int, limits: DisplaySpec.Limits, imageSize: ImageSize? = nil, rates: Rates = .preferred,
+        highDynamicRange: HighDynamicRange? = nil, serial: UInt32? = nil
     ) {
         guard limits.contains(width: width, height: height) else { return nil }
         let timed = Self.preferredRate(width: width, height: height).map { (width, height, $0) }
@@ -105,10 +117,26 @@ public struct EDID: Equatable, Sendable {
         self.timingHeight = timingHeight
         self.refreshRate = refreshRate
         let high = Self.offeredHighRefreshRate
-        highRefreshRate =
-            offersHighRefresh && timed != nil
-                && Self.timing(width: width, height: height, refreshRate: high).clock <= Self.fastestClock
-            ? high : nil
+        let fitsDetailedTiming =
+            Self.timing(width: width, height: height, refreshRate: high).clock <= Self.fastestClock
+        let fitsDisplayID = { (rate: Int, step: Int) in
+            Self.reducedBlankingV2(width: width, height: height, refreshRate: rate).clock / step
+                <= Self.displayIDClockSteps
+        }
+        switch rates {
+        case .preferred:
+            highRefreshRate = nil
+            displayIDRefreshRate = nil
+        case .offeringHighRefresh(let displayID):
+            highRefreshRate = timed != nil && fitsDetailedTiming ? high : nil
+            displayIDRefreshRate =
+                displayID && timed != nil && !fitsDetailedTiming && fitsDisplayID(high, 10) ? high : nil
+        case .single(let rate):
+            guard rate > 0, fitsDisplayID(rate, 1) else { return nil }
+            highRefreshRate = timed != nil && fitsDetailedTiming ? high : nil
+            displayIDRefreshRate = rate
+        }
+        self.rates = rates
         self.imageSize = imageSize
         self.highDynamicRange = highDynamicRange
         self.serial = serial
@@ -149,14 +177,27 @@ public struct EDID: Equatable, Sendable {
             let mode = standard[index]
             block += [UInt8(mode.width / 8 - 31), Self.aspect(mode) << 6]
         }
-        block += detailedTiming(width: timingWidth, height: timingHeight, at: refreshRate)
+        // The driver of the single rate reads a DisplayID timing only when the base block has no detailed timing.
+        if !isSingleRate {
+            block += detailedTiming(width: timingWidth, height: timingHeight, at: refreshRate)
+        }
         block += Self.descriptor(0xFC, Array(Self.name.utf8) + [0x0A])
         block += serial.map { Self.descriptor(0xFF, Array(String($0).utf8) + [0x0A]) } ?? Self.descriptor(0x10, [])
         block += Self.descriptor(0x10, [])
-        let hasExtension = highRefreshRate != nil || highDynamicRange != nil
-        block.append(hasExtension ? 1 : 0)
+        if isSingleRate {
+            block += Self.descriptor(0x10, [])
+        }
+        // That driver also reads any block 1 of tag 2 or more as CTA-861, so a CTA-861 extension comes first.
+        let extensions =
+            (isSingleRate || highRefreshRate != nil || highDynamicRange != nil ? [ctaExtension()] : [])
+            + (displayIDRefreshRate.map { [displayIDExtension(at: $0)] } ?? [])
+        block.append(UInt8(extensions.count))
         block.append(Self.checksum(block))
-        return hasExtension ? block + ctaExtension() : block
+        return block + extensions.flatMap(\.self)
+    }
+
+    private var isSingleRate: Bool {
+        if case .single = rates { true } else { false }
     }
 
     // A CTA-861 extension of version 3 (7.5): the data blocks HDR needs, then the size at 120 Hz where it fits; its
@@ -173,6 +214,46 @@ public struct EDID: Equatable, Sendable {
         block += [UInt8](repeating: 0, count: 127 - block.count)
         block.append(Self.checksum(block))
         return block
+    }
+
+    // A DisplayID section in an E-EDID extension with one timing block. The single rate's driver gets DisplayID 2.0, a
+    // generic display's section with a Type VII timing at 1 kHz, preferred. Linux gets DisplayID 1.3, a standalone
+    // display's with a Type I timing at 10 kHz, not preferred so that 60 Hz stays first: libdisplay-info before 0.2
+    // drops an EDID with a 2.0 section, and Linux before 5.18 reads no Type VII. Without a product identification
+    // block first, Windows 11 ignores either.
+    private func displayIDExtension(at refreshRate: Int) -> [UInt8] {
+        let (version, productType, tag, step): (UInt8, UInt8, UInt8, Int) =
+            isSingleRate ? (0x20, 0x02, 0x22, 1) : (0x13, 0x03, 0x03, 10)
+        let timing = displayIDTiming(at: refreshRate, step: step, preferred: isSingleRate)
+        let blocks: [UInt8] = [tag, 0x00, UInt8(timing.count)] + timing
+        var section: [UInt8] = [version, UInt8(blocks.count), productType, 0x00] + blocks
+        section.append(Self.checksum(section))
+        var block: [UInt8] = [0x70] + section
+        block += [UInt8](repeating: 0, count: 127 - block.count)
+        block.append(Self.checksum(block))
+        return block
+    }
+
+    // CVT reduced blanking v2, its clock floored to the timing's steps of `step` kHz.
+    private func displayIDTiming(at refreshRate: Int, step: Int, preferred: Bool) -> [UInt8] {
+        let (clock, blankingLines) = Self.reducedBlankingV2(width: width, height: height, refreshRate: refreshRate)
+        let aspects = [(1, 1), (5, 4), (4, 3), (15, 9), (16, 9), (16, 10), (64, 27), (256, 135)]
+        let aspect = aspects.firstIndex { width * $0.1 == height * $0.0 }.map(UInt8.init) ?? 8
+        func field(_ value: Int, positive: Bool = false) -> [UInt8] {
+            Self.littleEndian(UInt16(value - 1) | (positive ? 0x8000 : 0))
+        }
+        let stored = clock / step - 1
+        let options = (preferred ? 0x80 : 0) | aspect
+        return [UInt8(stored & 0xFF), UInt8(stored >> 8 & 0xFF), UInt8(stored >> 16 & 0xFF), options]
+            + field(width) + field(80) + field(8, positive: true) + field(32)
+            + field(height) + field(blankingLines) + field(blankingLines - 14) + field(8)
+    }
+
+    // In kHz: 80 pixels of horizontal blanking, an 8-line vertical sync and a 6-line back porch, as CVT 1.2 gives v2.
+    static func reducedBlankingV2(width: Int, height: Int, refreshRate: Int) -> (clock: Int, blankingLines: Int) {
+        let linePeriod = (1_000_000.0 / Double(refreshRate) - 460) / Double(height)
+        let blankingLines = max(Int((460 / linePeriod).rounded(.down)) + 1, 1 + 8 + 6)
+        return (refreshRate * (height + blankingLines) * (width + 80) / 1000, blankingLines)
     }
 
     // CTA-861.3's HDR static metadata data block, an extended block of tag 7 and code 06h (7.5.13): the EOTFs of SDR's

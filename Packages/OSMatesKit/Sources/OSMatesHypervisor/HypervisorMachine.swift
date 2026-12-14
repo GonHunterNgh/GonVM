@@ -121,6 +121,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     private let nestedVirtualization: (any NestedVirtualizationSupport)?
     // How this Mac's GPU aligns a Windows guest's surfaces; nil keeps a Windows machine on the 2D GPU (ADR-0193).
     private let linearTextures: (any LinearTextureSupport)?
+    private let fastestScreenRate: HypervisorEngine.ScreenRate?
 
     private struct DesktopState {
         var connected: Set<Int>
@@ -146,11 +147,13 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         engineRevision: String?, discs: [OpenedDisc?] = [], openUSB: MachineUSBPassthrough.Opener? = nil,
         camera: HypervisorEngine.CameraHost? = nil, makeSecurityKey: HypervisorEngine.SecurityKeyMaker? = nil,
         nestedVirtualization: (any NestedVirtualizationSupport)? = nil,
-        linearTextures: (any LinearTextureSupport)? = nil, macOS: HostMacOS = .everyFeature
+        linearTextures: (any LinearTextureSupport)? = nil, fastestScreenRate: HypervisorEngine.ScreenRate? = nil,
+        macOS: HostMacOS = .everyFeature
     ) throws {
         self.spec = spec
         self.macOS = macOS
         self.linearTextures = linearTextures
+        self.fastestScreenRate = fastestScreenRate
         self.makeSecurityKey = makeSecurityKey
         self.nestedVirtualization = nestedVirtualization
         self.makeGPURenderer = makeGPURenderer
@@ -275,9 +278,11 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         Self.logger.notice(
             "Hypervisor.framework on this Mac: \(limits.maximumCPUCount) vCPUs, guest addresses of \(limits.defaultAddressBits) to \(limits.maximumAddressBits) bits, a \(limits.redistributorRegionSize >> 20) MiB redistributor region"
         )
+        // Read at each start and restore, as the 3D driver reads its rate when it starts (ADR-0252).
+        let screenRate = accelerated && spec.guestSystem == .windows ? await fastestScreenRate?() : nil
         let graphics = Self.acceleratedGraphics(
             for: spec, accelerated: accelerated, displays: displays.count, connected: connectedDisplays.count,
-            limits: limits, linearTextures: linearTextures, makeRenderer: makeGPURenderer)
+            screenRate: screenRate, limits: limits, linearTextures: linearTextures, makeRenderer: makeGPURenderer)
         if restoring, accelerated, graphics == nil {
             throw MachineRestoreFailure.notRestored(
                 "its memory holds the GPU with 3D acceleration, which this run could not start; the log says why")
@@ -415,6 +420,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             let gpu = AcceleratedVirtioGPU(
                 memory: ram, ram: guestRAM, gpu: graphics.gpu, display: size, system: spec.guestSystem,
                 connected: connectedDisplays.count, highDynamicRange: spec.highDynamicRange == true,
+                screenRate: screenRate,
                 hostVisible: graphics.highWindow.map { HostVisibleRegion(window: $0, page: page) },
                 framebuffer: spec.guestSystem == .windows
                     ? graphics.highWindow.map { AcceleratedVirtioGPU.framebuffer(window: $0, page: page) } : nil,

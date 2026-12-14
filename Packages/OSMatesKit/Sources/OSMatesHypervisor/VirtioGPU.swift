@@ -252,14 +252,15 @@ final class VirtioGPU: VirtioPCIFunction, StatefulDevice, @unchecked Sendable {
     }
 
     // The monitor of a scanout's preferred size: a Windows display's physical size, HDR where the machine has it, and a
-    // port's serial number.
+    // port's serial number. viogpudo hands Windows 256 bytes and reads block 1 as CTA-861, so only Linux gets DisplayID.
     func edid(of display: DisplaySpec, scanout index: Int) -> EDID? {
         let size = display.windowsPhysicalSize
         return EDID(
             width: display.width, height: display.height,
             limits: DisplaySpec.limits(engine: .hypervisor, system: system, scale: display.scale),
             imageSize: system == .windows ? EDID.ImageSize(width: size.width, height: size.height) : nil,
-            offersHighRefresh: true, highDynamicRange: highDynamicRange ? .standard : nil,
+            rates: .offeringHighRefresh(displayID: system == .linux),
+            highDynamicRange: highDynamicRange ? .standard : nil,
             serial: hasPorts ? UInt32(index + 1) : nil)
     }
 

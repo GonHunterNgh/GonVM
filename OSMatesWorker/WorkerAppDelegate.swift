@@ -151,10 +151,18 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             // Direct3D 12 for the machines it names, until DXMT releases it (ADR-0193's Windows amendment).
             let direct3D12 =
                 (UserDefaults.standard.stringArray(forKey: "DeveloperDirect3D12") ?? []).contains(id.description)
+            // A guest test gives the machines it names a 120 Hz screen on a Mac without one (ADR-0252).
+            let fastScreen =
+                (UserDefaults.standard.stringArray(forKey: "TestHighRefreshScreens") ?? []).contains(id.description)
         #else
             let rendererFails = false
             let direct3D12 = false
+            let fastScreen = false
         #endif
+        let fastestScreenRate: HypervisorEngine.ScreenRate = {
+            guard !fastScreen else { return 120 }
+            return await MainActor.run { NSScreen.screens.map(\.maximumFramesPerSecond).max() }
+        }
         let makeGPURenderer: HypervisorEngine.GPURendererMaker = { sharesImages in
             if rendererFails {
                 throw VirglRendererError.failed("TestFailingGPURenderers names this machine")
@@ -266,7 +274,8 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                 openUSB: openUSB, makeGPURenderer: makeGPURenderer,
                 camera: CameraHosts.make(machine: id, logger: logger),
                 makeSecurityKey: SecurityKeys.maker(questions: securityKeyQuestions),
-                nestedVirtualization: HypervisorNestedVirtualization(), linearTextures: MetalLinearTextures()),
+                nestedVirtualization: HypervisorNestedVirtualization(), linearTextures: MetalLinearTextures(),
+                fastestScreenRate: fastestScreenRate),
         ])
         let guestAgents = Result { try GuestAgentPackages.load(from: resources) }.mapError { error in
             ServiceError.guestAgentUnavailable("The app's guest agents cannot be read: \(error)")

@@ -261,6 +261,10 @@ public struct HypervisorEngine: VirtualMachineEngine {
     // when they cannot be opened (ADR-0199).
     public typealias SecurityKeyMaker = @Sendable (VirtualMachineSpec, URL) throws -> any SecurityKeyLink
 
+    // `NSScreen.maximumFramesPerSecond` of the Mac's fastest screen, nil without a screen; the Windows 3D driver runs
+    // every mode at the rate it picks from it (ADR-0252).
+    public typealias ScreenRate = @Sendable () async -> Int?
+
     // The composition root passes it in: the network comes from vmnet, or from the daemon.
     public typealias NetworkBinder = @Sendable (NetworkAttachment, NetworkLease?) async throws -> NetworkBinding
     // Over the guest's serial port or socket; `frozenTime` is how long the guest's clock stood still.
@@ -306,6 +310,7 @@ public struct HypervisorEngine: VirtualMachineEngine {
     private let engineRevision: String?
     private let nestedVirtualization: (any NestedVirtualizationSupport)?
     private let linearTextures: (any LinearTextureSupport)?
+    private let fastestScreenRate: ScreenRate?
 
     // A device the person gave OSMates, opened for this worker by its registry ID, which another adapter does; it
     // throws `USBAttachFailure` (ADR-0192).
@@ -316,7 +321,8 @@ public struct HypervisorEngine: VirtualMachineEngine {
     // without `openUSB`, they take no USB device of the Mac's; without `makeGPURenderer`, every display is the 2D
     // GPU's; without `camera`, a camera that is on gives black frames where it can and says the Mac's is unavailable;
     // without `makeSecurityKey`, a machine whose key is on does not start; without `nestedVirtualization`, no machine
-    // runs its own hypervisor; without `linearTextures`, a Windows machine's 3D runs on the 2D GPU.
+    // runs its own hypervisor; without `linearTextures`, a Windows machine's 3D runs on the 2D GPU; without
+    // `fastestScreenRate`, the Mac's screens count as 60 Hz.
     public init(
         presentDisplay: @escaping DisplayPresenter, bindNetwork: @escaping NetworkBinder,
         guestAgent: GuestAgentEndpoint, makeFileServer: @escaping @Sendable () -> FileServer,
@@ -327,10 +333,11 @@ public struct HypervisorEngine: VirtualMachineEngine {
         presentFurtherDisplays: FurtherDisplayPresenter? = nil, openUSB: USBOpener? = nil,
         makeGPURenderer: GPURendererMaker? = nil, camera: CameraHost? = nil,
         makeSecurityKey: SecurityKeyMaker? = nil, nestedVirtualization: (any NestedVirtualizationSupport)? = nil,
-        linearTextures: (any LinearTextureSupport)? = nil
+        linearTextures: (any LinearTextureSupport)? = nil, fastestScreenRate: ScreenRate? = nil
     ) {
         self.camera = camera
         self.linearTextures = linearTextures
+        self.fastestScreenRate = fastestScreenRate
         self.makeSecurityKey = makeSecurityKey
         self.nestedVirtualization = nestedVirtualization
         self.presentFurtherDisplays = presentFurtherDisplays
@@ -375,7 +382,7 @@ public struct HypervisorEngine: VirtualMachineEngine {
             engineRevision: engineRevision, discs: discs.discs,
             openUSB: macOS.has(.usbPassthrough) ? openUSB : nil, camera: camera,
             makeSecurityKey: makeSecurityKey, nestedVirtualization: nestedVirtualization,
-            linearTextures: linearTextures, macOS: macOS)
+            linearTextures: linearTextures, fastestScreenRate: fastestScreenRate, macOS: macOS)
         if let display = machine.display, spec.display != nil {
             let isWindows = spec.guestSystem == .windows
             let (dropFiles, dragOut) = (isWindows ? dropFiles : nil, isWindows ? dragOut : nil)

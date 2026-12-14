@@ -58,7 +58,7 @@ final class AcceleratedGPUHarness {
     // can have Venus contexts says whether it took blob alignment to `venusDrivers`.
     init(
         displays: Int = 1, hostVisible: Bool = true, system: GuestOperatingSystem = .linux, page: UInt64? = nil,
-        framebuffer: Bool = false
+        framebuffer: Bool = false, screenRate: Int? = nil
     ) throws {
         let page = page ?? (system == .windows ? 4096 : 16384)
         space = RecordedAddressSpace(page: page)
@@ -71,7 +71,7 @@ final class AcceleratedGPUHarness {
         try gpu.start { renderer }
         let sender = driver.interruptSender
         device = AcceleratedVirtioGPU(
-            memory: driver.memory, ram: driver, gpu: gpu, display: Self.display, system: system,
+            memory: driver.memory, ram: driver, gpu: gpu, display: Self.display, system: system, screenRate: screenRate,
             hostVisible: hostVisible ? HostVisibleRegion(window: window, page: page, space: space.space) : nil,
             framebuffer: framebuffer
                 ? AcceleratedVirtioGPU.framebuffer(window: window, page: page, space: space.space) : nil,
@@ -114,6 +114,30 @@ final class AcceleratedGPUHarness {
 
     func type(_ request: [UInt8], on queue: Int = 0) -> UInt32? {
         VirglRequests.type(of: send(request, on: queue))
+    }
+
+    // GET_EDID's bytes for scanout 0.
+    func edid() -> [UInt8]? {
+        Self.edid(in: send(V.header(0x010A) + V.words(0, 0)))
+    }
+
+    // The same, from the renderer past the queues, which a restored device's driver set up in other memory.
+    func renderedEDID() throws -> [UInt8]? {
+        let request = try GPURequest(Data(V.header(0x010A) + V.words(0, 0)))
+        let reply = Locked<Data?>(nil)
+        let done = DispatchSemaphore(value: 0)
+        device.gpu.execute(request, on: .control) { data in
+            reply.withLock { $0 = data }
+            done.signal()
+        }
+        done.wait()
+        return Self.edid(in: reply.withLock { $0 })
+    }
+
+    // A reply's header, the EDID's size and padding, then the EDID.
+    private static func edid(in reply: Data?) -> [UInt8]? {
+        guard let reply, reply.count >= 32 else { return nil }
+        return Array(reply.dropFirst(32).prefix(Int(reply.le(UInt32.self, at: 24))))
     }
 
     // BAR 2's two registers, as firmware or Linux writes them.
@@ -676,6 +700,61 @@ typealias V = VirglRequests
                 == EDID.ImageSize(width: windows.width, height: windows.height))
         #expect(try #require(AcceleratedVirtioGPU.edid(of: retina, system: nil)).imageSize == nil)
         #expect(AcceleratedVirtioGPU.edid(of: DisplaySpec(width: 641, height: 480), system: .linux) == nil)
+    }
+
+    // The Windows 3D driver, which takes VIRGL, runs every mode at the rate of the one DisplayID timing it gets, 120 Hz
+    // where a screen of the Mac has it, and keeps that rate through a resize. viogpudo, which runs the GPU before that
+    // driver is installed and takes no VIRGL, gets the 2D GPU's EDID (ADR-0193, ADR-0252).
+    @Test func windowsGetsTheScreensRate() throws {
+        let viogpudo = VirtioPCIFunction.version1
+        let display = AcceleratedGPUHarness.display
+        let size = DisplaySpec(width: 1920, height: 1200)
+        for (screen, rate) in [(nil, 60), (60, 60), (90, 60), (120, 120), (144, 120)] as [(Int?, Int)] {
+            let harness = try AcceleratedGPUHarness(system: .windows, screenRate: screen)
+            defer { harness.device.stop() }
+            let twoD = try #require(AcceleratedVirtioGPU.edid(of: display, system: .windows, screenRate: screen))
+            #expect(twoD.rates == .offeringHighRefresh(displayID: false) && twoD.bytes.count == 256)
+            harness.start(features: viogpudo)
+            #expect(harness.edid() == twoD.bytes)
+            harness.start()
+            let edid = try #require(
+                AcceleratedVirtioGPU.edid(of: display, system: .windows, screenRate: screen, takesVirgl: true))
+            #expect(edid.rates == .single(rate) && edid.bytes.count == 384)
+            #expect(harness.edid() == edid.bytes)
+            _ = harness.device.setPreferredSize(size, scanout: 0)
+            let resized = try #require(
+                AcceleratedVirtioGPU.edid(of: size, system: .windows, screenRate: screen, takesVirgl: true))
+            #expect(harness.edid() == resized.bytes && resized.rates == .single(rate))
+            harness.start(features: viogpudo)
+            #expect(harness.edid() == AcceleratedVirtioGPU.edid(of: size, system: .windows, screenRate: screen)?.bytes)
+        }
+        let retina = DisplaySpec(width: 2880, height: 1800, scale: 2)
+        let linux = try #require(
+            AcceleratedVirtioGPU.edid(of: retina, system: .linux, screenRate: 120, takesVirgl: true))
+        #expect(linux.rates == .offeringHighRefresh(displayID: true) && linux.displayIDRefreshRate == 120)
+        #expect(linux == AcceleratedVirtioGPU.edid(of: retina, system: .linux), "with or without VIRGL")
+        let other = try #require(AcceleratedVirtioGPU.edid(of: retina, system: nil, screenRate: 120, takesVirgl: true))
+        #expect(other.rates == .offeringHighRefresh(displayID: false) && other.displayIDRefreshRate == nil)
+    }
+
+    // A restored Windows device serves the EDID of the driver that had it, the 3D driver's where that took VIRGL, the 2D
+    // GPU's where no driver had started.
+    @Test func restoresTheEDIDOfTheDriverThatHadIt() throws {
+        let harness = try AcceleratedGPUHarness(system: .windows, screenRate: 120)
+        defer { harness.device.stop() }
+        harness.start()
+        let started = try harness.device.capture()
+        harness.driver.setCommon(0x14, 0, width: 1)
+        let reset = try harness.device.capture()
+        let display = AcceleratedGPUHarness.display
+        for (state, takesVirgl) in [(started, true), (reset, false)] {
+            let restored = try AcceleratedGPUHarness(system: .windows, screenRate: 120)
+            defer { restored.device.stop() }
+            try restored.device.restore(state)
+            let edid = AcceleratedVirtioGPU.edid(
+                of: display, system: .windows, screenRate: 120, takesVirgl: takesVirgl)
+            #expect(try restored.renderedEDID() == edid?.bytes)
+        }
     }
 }
 

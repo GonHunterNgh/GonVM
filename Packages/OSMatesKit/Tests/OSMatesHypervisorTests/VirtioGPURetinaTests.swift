@@ -7,7 +7,7 @@ import Testing
 @testable import OSMatesHypervisor
 
 // The engine's 2D GPU gives a Windows display its physical size and a 5K screen's whole size, and HDR's blocks where
-// the machine has it; a Linux display's EDID stays as it was (ADR-0206).
+// the machine has it (ADR-0206); a Linux display gets no size, and 120 Hz in DisplayID past a detailed timing (ADR-0252).
 @Suite(.timeLimit(.minutes(1))) struct VirtioGPURetinaTests {
     let driver = VirtioDriver()
 
@@ -39,7 +39,8 @@ import Testing
             EDID(
                 width: 5120, height: 2880,
                 limits: DisplaySpec.limits(engine: .hypervisor, system: .windows, scale: 2),
-                imageSize: EDID.ImageSize(width: size.width, height: size.height), offersHighRefresh: true))
+                imageSize: EDID.ImageSize(width: size.width, height: size.height),
+                rates: .offeringHighRefresh(displayID: false)))
         #expect(bytes == expected.bytes && bytes.count == 128)
         #expect(bytes[21] == 60 && bytes[22] == 34, "a 27-inch display")
     }
@@ -52,14 +53,25 @@ import Testing
             Array(bytes[132..<136]) == [0xE6, 0x06, 0x05, 0x01] && Array(bytes[139..<143]) == [0xE3, 0x05, 0x80, 0])
     }
 
-    // A Linux display on the 2D GPU gives no size, as before (ADR-0157).
+    // A Linux display on the 2D GPU gives no size (ADR-0157).
     @Test func aLinuxDisplayKeepsItsEDID() throws {
         let gpu = gpu(DisplaySpec(width: 1920, height: 1200), system: .linux)
         let expected = try #require(
             EDID(
                 width: 1920, height: 1200, limits: DisplaySpec.limits(engine: .hypervisor, system: nil),
-                offersHighRefresh: true))
+                rates: .offeringHighRefresh(displayID: true)))
         #expect(edid(of: gpu) == expected.bytes)
+    }
+
+    @Test func aLinuxDisplayFinds120HzPastADetailedTiming() {
+        let bytes = edid(of: gpu(DisplaySpec(width: 2880, height: 1800), system: .linux))
+        #expect(bytes.count == 256 && bytes[126] == 1 && bytes[128] == 0x70 && bytes[129] == 0x13)
+    }
+
+    // viogpudo hands Windows 256 bytes and reads block 1 as CTA-861.
+    @Test func aWindowsDisplayGetsNoDisplayID() {
+        let bytes = edid(of: gpu(DisplaySpec(width: 2880, height: 1800, scale: 2), system: .windows))
+        #expect(bytes.count == 128 && bytes[126] == 0)
     }
 
     // A new preferred size carries its scale into the EDID's size, and saved state keeps it.

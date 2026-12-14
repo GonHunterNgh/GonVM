@@ -16,7 +16,8 @@ import Testing
         let size = display.windowsPhysicalSize
         return EDID(
             width: display.width, height: display.height, limits: windows(display.scale),
-            imageSize: EDID.ImageSize(width: size.width, height: size.height), offersHighRefresh: true,
+            imageSize: EDID.ImageSize(width: size.width, height: size.height),
+            rates: .offeringHighRefresh(displayID: false),
             highDynamicRange: hdr ? .standard : nil)
     }
 
