@@ -230,7 +230,8 @@ rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle
     ANGLE runs under no context lock; without the sync thread, fences stay GL's.
     `VirglRendererTests.letsGLCallsThroughWhileTheFenceThreadWaits` (the same file) times `glGetIntegerv` on the
     renderer's thread while the sync thread waits on a fence behind a Metal event nothing signals: each call is under
-    100 ms, where one took 4.3 s before, until the test's watchdog let the GPU go.
+    100 ms, where one took 4.3 s before, until the test's watchdog let the GPU go. On a Debian 13 guest,
+    glmark2-es2-drm scored 2400 and 2565 before and 5084 to 5867 after.
 - Merge requests not carried: !1688 (fences through a pipe where there is no eventfd) is superseded by upstream's
   eventfd emulation (!1727), pipes that a renderer started with `VIRGL_RENDERER_THREAD_SYNC` uses. The worker starts it
   so: vrend's sync thread and the render server make a pipe readable on a fence, and the renderer's thread polls when

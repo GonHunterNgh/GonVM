@@ -673,4 +673,6 @@ date: 2026-11-12
   of its pipe and can make it readable as often as it likes, which costs the worker a poll for each wake, merged while
   the thread is busy, and retires no fence the shared memory doesn't already mark ([threat model](../threat-model.md)).
   On a Windows guest's Direct3D 12, a list and a fence went from 1.45 ms to 0.16 ms a round trip, and the kernel
-  driver's presents, which wait for a vrend copy each, about three times as many a second.
+  driver's presents, which wait for a vrend copy each, about three times as many a second. On a Debian 13 guest,
+  glmark2's score went from about 1040 with the poll alone to 5084 to 5867; with the sync thread waiting in
+  `glClientWaitSync` it was 2400 and 2565, and scenes heavy on the GPU fell below the poll's, terrain 1002 to 319.
