@@ -853,7 +853,9 @@ Virtualization.framework machines run on the main actor. The Hypervisor.framewor
 separate device queues or threads, with locks around shared device state. Blocking disk work and real-time audio
 callbacks have their own constraints. Engine work uses user-initiated quality of service so background windows still
 receive timely device service ([ADR-0046](adr/0046-hypervisor-disk-io.md),
-[ADR-0070](adr/0070-engine-threads-use-user-initiated-qos.md), [ADR-0099](adr/0099-engine-uses-usb-audio.md)). The
+[ADR-0070](adr/0070-engine-threads-use-user-initiated-qos.md), [ADR-0099](adr/0099-engine-uses-usb-audio.md)). One
+real-time thread a machine kicks the virtual CPUs out of the guest when their timers are due, as Hypervisor.framework's
+own wait at WFI ends late ([ADR-0253](adr/0253-timer-wake-for-vcpus.md)). The
 [threat model](threat-model.md#trust-boundaries) identifies which thread parses each class of guest input.
 
 Cancellation and elapsed time are part of the service contract. Long operations use jobs, and calls into frameworks or
