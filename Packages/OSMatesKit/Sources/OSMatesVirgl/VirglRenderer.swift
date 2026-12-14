@@ -248,6 +248,15 @@ public final class VirglRenderer: GPURenderer {
         virgl_renderer_fill_caps(id, version, base)
     }
 
+    // The Direct3D set's capability word, after its wire format; 0 when the renderer fills no such set.
+    private var direct3DCapabilities: UInt32 {
+        let size = capset(GPUProtocol.Capset.direct3D).size
+        guard size >= 8 else { return 0 }
+        var bytes = [UInt8](repeating: 0, count: size)
+        bytes.withUnsafeMutableBytes { fillCapset(GPUProtocol.Capset.direct3D, version: 0, into: $0) }
+        return bytes.withUnsafeBytes { UInt32(littleEndian: $0.loadUnaligned(fromByteOffset: 4, as: UInt32.self)) }
+    }
+
     public func createResource(_ resource: GPUResourceDescription) -> Bool {
         var arguments = virgl_renderer_resource_create_args(
             handle: resource.resource, target: resource.target, format: resource.format, bind: resource.bind,
