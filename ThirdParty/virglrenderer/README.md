@@ -23,9 +23,9 @@ rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle
   carried for it until 2026-12-06). It builds on macOS as it is.
 - Fork: `main` mirrors upstream's `main`. `osmates` is upstream's `main` at `7b0f9d6ad3a8` plus OSMates' commits, one
   or a series for each merge request, in this order, each signed. The seven vrend commits sent upstream, `122b36e1`,
-  `29366e70` and `7d50b565` each carry their test in virglrenderer's `tests/`. `7ee7299f`, the three vkr commits, the
-  shared image series, `77429ed0` and `be766c1c` have none there; OSMates' tests cover them, as their entries say. The
-  Direct3D series is not for upstream:
+  `29366e70`, `7d50b565` and `ba116d05` each carry their test in virglrenderer's `tests/`. `7ee7299f`, the three vkr
+  commits, the shared image series, `77429ed0`, `be766c1c` and `5e14bf3e` have none there; OSMates' tests cover them,
+  as their entries say. The Direct3D series is not for upstream:
   - `70c107cb` vrend/blitter: build GLSL ES 3.00 shaders on ES 3.0 hosts,
     [!1713](https://gitlab.freedesktop.org/virgl/virglrenderer/-/merge_requests/1713). The blitter's shaders asked
     for GLSL ES 3.10, which an OpenGL ES 3.0 host such as ANGLE on Metal does not compile, so blits that need a shader
@@ -206,6 +206,21 @@ rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle
     context with more than one now run USER_INITIATED, level with the vCPU threads; a lone ring stays
     USER_INTERACTIVE. `70d46e8c` corrects the timings in the note. The test, `tests/test_neptune_ring_qos.c`, checks
     both classes and that a thread gets each.
+  - `5e14bf3e` vrend: stop waiting on a fence once the sync thread is told to stop, not yet sent. The sync thread
+    waited on its fence a second at a time until it signalled, and a reset and the renderer's end join the thread, so
+    a fence the GPU never reached held them up: on the Mac until Metal gave up on the command buffer, 4.7 s in the
+    test below, and for good where nothing gives up. The wait now ends at the next second once the thread is told to
+    stop, and the fence goes back on the list the reset or the end frees. `tests/` starts no renderer on macOS, so
+    `VirglRendererTests.letsGoOfAFenceThatNeverSignals`
+    (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererFenceTests.swift`) has vrend's own context wait on a Metal
+    event that nothing signals, makes a fence behind the wait and ends the renderer: the sync thread is gone within 2
+    s, where it took 4.7 s before, and that fence never signals.
+  - `ba116d05` neptune: read the capset overrides only in a build with `-Dcapset-overrides=true`, for the Direct3D
+    series and not for upstream. `NPT_CAPSET_D3D12` and `NPT_CAPSET_CAPS` state the capability set's answers where
+    the process filling it can't see the render server's backend, and with `VIRGL_RENDERER_D3D12` set they could add
+    Direct3D 12 and DXIL for a library without `D3D12CreateDevice`. A build without the option, as `make virgl`'s is,
+    reads neither and logs that it ignored one that is set. `tests/test_neptune_d3d12.c` and
+    `tests/test_neptune_init.c` check both builds.
 - Merge requests not carried: !1688 (fences through a pipe where there is no eventfd) is superseded by upstream's
   eventfd emulation (!1727), pipes that a renderer started with `VIRGL_RENDERER_THREAD_SYNC` uses. The worker starts it
   so: vrend's sync thread and the render server make a pipe readable on a fence, and the renderer's thread polls when

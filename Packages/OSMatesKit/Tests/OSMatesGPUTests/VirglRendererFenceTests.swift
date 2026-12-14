@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import Metal
 import OSMatesTesting
 import OSMatesVirgl
 import Synchronization
@@ -64,6 +65,180 @@ extension VirglRendererTests {
         #expect(fences.readableAfterReset, "vrend's sync thread after a reset")
         #expect(fences.venus.descriptor, "the Venus context's")
         #expect(fences.venus.readable && fences.venus.signalled == [1])
+    }
+}
+
+// A fence the GPU never reaches: vrend's own context waits on a Metal event that nothing signals until the reset is
+// over. The reset gives that fence up instead of waiting for it, and vrend's next fence signals.
+// A fence the GPU can't reach: vrend's own context waits on a Metal event that nothing signals until the test is over,
+// and vrend's fence thread waits on a fence behind it. The renderer's end, as a stop or a reset of the device, stops
+// that thread, which gives the fence up within a second; it waited until Metal gave up on the command buffer, seconds
+// later, or for good. ANGLE's own calls at the end still wait for its queue, which the event holds, so the test times
+// the thread, not the end.
+extension VirglRendererTests {
+    final class Stuck: @unchecked Sendable {
+        // Written on the renderer's thread before `ended` is signalled, read after; `released` by the watchdog too.
+        var waits = false
+        var signalled: [UInt32] = []
+        var threadEnded: Duration?
+        var failure: (any Error)?
+        let released = Mutex(false)
+        let ended = DispatchSemaphore(value: 0)
+    }
+
+    @Test func letsGoOfAFenceThatNeverSignals() throws {
+        let folder = try #require(ANGLELibraries.folder)
+        let stuck = Stuck()
+        let thread = Thread {
+            defer { stuck.ended.signal() }
+            do {
+                try Self.endStuck(folder: folder, stuck)
+            } catch {
+                stuck.failure = error
+            }
+        }
+        thread.start()
+        stuck.ended.wait()
+        if let failure = stuck.failure {
+            throw failure
+        }
+        #expect(stuck.waits, "fence 2 waits on the event")
+        #expect(!stuck.released.withLock { $0 }, "the watchdog let the GPU go")
+        // The fence thread waits a second at a time.
+        let ended = try #require(stuck.threadEnded, "vrend's fence thread ended")
+        #expect(ended < .seconds(2), "vrend's fence thread ended \(ended) into the renderer's end")
+        #expect(stuck.signalled == [1], "fence 2 went with the renderer")
+    }
+
+    static func endStuck(folder: URL, _ stuck: Stuck) throws {
+        var renderer: VirglRenderer? = try VirglRenderer(libraries: folder)
+        guard let event = renderer.flatMap({ stall($0, folder: folder, stuck) }) else { return }
+        let watchdog = DispatchWorkItem {
+            stuck.released.withLock { $0 = true }
+            event.signaledValue = 1
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 8, execute: watchdog)
+        let clock = ContinuousClock()
+        let start = clock.now
+        let watcher = DispatchWorkItem {
+            while clock.now - start < .seconds(8) {
+                if threads(named: "vrend-sync") == 0 {
+                    stuck.threadEnded = clock.now - start
+                    return
+                }
+                Thread.sleep(forTimeInterval: 0.02)
+            }
+        }
+        DispatchQueue.global().async(execute: watcher)
+        renderer = nil
+        watcher.wait()
+        watchdog.cancel()
+        event.signaledValue = 1
+    }
+
+    // The event fence 2 waits behind, or nil where the renderer could not get there.
+    static func stall(_ renderer: VirglRenderer, folder: URL, _ stuck: Stuck) -> (any MTLSharedEvent)? {
+        renderer.fenceSignaled = { stuck.signalled.append($0) }
+        guard let egl = ANGLESync(folder: folder), let event = renderer.metalDevice?.makeSharedEvent(),
+            let own = renderer.fenceDescriptor(ofContext: nil), renderer.createFence(1), readable(own)
+        else { return nil }
+        renderer.poll()
+        guard let sync = egl.waitOnCurrentContext(for: event, value: 1) else { return nil }
+        defer { egl.destroy(sync) }
+        guard renderer.createFence(2) else {
+            event.signaledValue = 1
+            return nil
+        }
+        // Long enough for vrend's fence thread to take fence 2 and wait on it.
+        Thread.sleep(forTimeInterval: 0.3)
+        renderer.poll()
+        stuck.waits = stuck.signalled == [1] && threads(named: "vrend-sync") == 1
+        return event
+    }
+
+    // This process's threads of that name, read through their Mach ports, which stay valid as a thread ends.
+    static func threads(named name: String) -> Int {
+        var list: thread_act_array_t?
+        var count: mach_msg_type_number_t = 0
+        guard task_threads(mach_task_self_, &list, &count) == KERN_SUCCESS, let list else { return 0 }
+        defer {
+            for index in 0..<Int(count) {
+                mach_port_deallocate(mach_task_self_, list[index])
+            }
+            let size = vm_size_t(Int(count) * MemoryLayout<thread_act_t>.stride)
+            vm_deallocate(mach_task_self_, vm_address_t(UInt(bitPattern: list)), size)
+        }
+        var named = 0
+        for index in 0..<Int(count) {
+            var info = thread_extended_info()
+            var size = mach_msg_type_number_t(
+                MemoryLayout<thread_extended_info>.size / MemoryLayout<natural_t>.size)
+            let read = withUnsafeMutablePointer(to: &info) {
+                $0.withMemoryRebound(to: integer_t.self, capacity: Int(size)) {
+                    thread_info(list[index], thread_flavor_t(THREAD_EXTENDED_INFO), $0, &size)
+                }
+            }
+            let threadName = withUnsafeBytes(of: info.pth_name) {
+                String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self)
+            }
+            if read == KERN_SUCCESS, threadName == name {
+                named += 1
+            }
+        }
+        return named
+    }
+}
+
+// ANGLE's EGL, from the libEGL the renderer opened: a wait on a Metal shared event in the current context's GPU work
+// (EGL_ANGLE_metal_shared_event_sync).
+struct ANGLESync {
+    typealias Display = UnsafeMutableRawPointer
+    typealias Sync = UnsafeMutableRawPointer
+    private let currentDisplay: @convention(c) () -> Display?
+    private let createSync: @convention(c) (Display?, UInt32, UnsafePointer<Int>?) -> Sync?
+    private let waitSync: @convention(c) (Display?, Sync?, Int32) -> UInt32
+    private let destroySync: @convention(c) (Display?, Sync?) -> UInt32
+
+    private enum Token {
+        static let metalSharedEvent: UInt32 = 0x34D8
+        static let eventObject = 0x34D9
+        static let signalValueLow = 0x34DA
+        static let signalValueHigh = 0x34DB
+        // As a condition: the event reaches the value from elsewhere, where without it the sync signals the event.
+        static let condition = 0x30F8
+        static let signalledElsewhere = 0x34DC
+        static let none = 0x3038
+    }
+
+    init?(folder: URL) {
+        guard let library = dlopen(folder.appending(path: "libEGL.dylib").path, RTLD_NOW | RTLD_LOCAL),
+            let current = dlsym(library, "eglGetCurrentDisplay"), let create = dlsym(library, "eglCreateSync"),
+            let wait = dlsym(library, "eglWaitSync"), let destroy = dlsym(library, "eglDestroySync")
+        else { return nil }
+        currentDisplay = unsafeBitCast(current, to: (@convention(c) () -> Display?).self)
+        createSync = unsafeBitCast(create, to: (@convention(c) (Display?, UInt32, UnsafePointer<Int>?) -> Sync?).self)
+        waitSync = unsafeBitCast(wait, to: (@convention(c) (Display?, Sync?, Int32) -> UInt32).self)
+        destroySync = unsafeBitCast(destroy, to: (@convention(c) (Display?, Sync?) -> UInt32).self)
+    }
+
+    func waitOnCurrentContext(for event: any MTLSharedEvent, value: UInt64) -> Sync? {
+        let object = Int(bitPattern: Unmanaged.passUnretained(event as AnyObject).toOpaque())
+        let attributes = [
+            Token.eventObject, object, Token.signalValueLow, Int(value & 0xFFFF_FFFF), Token.signalValueHigh,
+            Int(value >> 32), Token.condition, Token.signalledElsewhere, Token.none,
+        ]
+        guard let sync = createSync(currentDisplay(), Token.metalSharedEvent, attributes) else { return nil }
+        guard waitSync(currentDisplay(), sync, 0) == 1 else {
+            destroy(sync)
+            return nil
+        }
+        return sync
+    }
+
+    func destroy(_ sync: Sync?) {
+        if let sync {
+            _ = destroySync(currentDisplay(), sync)
+        }
     }
 }
 
