@@ -74,12 +74,17 @@ OSMates doesn't do ([ADR-0251](../../docs/adr/0251-windows-compatibility-pack-le
   - `befea98` builds a vertex shader's input layout without its input signature when no element reads one. Windows'
     runtime hands a guest's driver bare DXIL, which the driver wraps in a container with the DXIL part alone, so
     every such pipeline failed: the runtime's own at device creation, D3D9On12's and Vulkan's Dozen's.
+  - `3cf9ffa` sends a process's first 200 log lines to the system log, and one more that says so; later lines go to
+    stderr or `DXMT_LOG_PATH` alone. A guest can make DXMT log without end, as one that retries a pipeline DXMT
+    refuses does through `e2f5a1f` and `e4bd0eb`, and the worker keeps 200 of virglrenderer's lines the same way.
+    `RenderServerTests.dxmtSendsAProcesssFirstLinesToTheSystemLog` asks the library's Direct3D 12 for an unknown
+    feature 250 times and reads the test process's own log.
 
   The series' own tests are in `tests/native`, offscreen suites that run on the Mac. The Direct3D 11 suite's 216
-  checks pass on `befea98`, from device creation and feature levels to draws, compute, queries, fences with the
+  checks pass on `3cf9ffa`, from device creation and feature levels to draws, compute, queries, fences with the
   embedder's events, BC uploads, the embedder's shared memory behind dynamic buffers, and `staging_recycle`, which
   reads each GPU copy whole over reused staging buffers, a freed texture's contents in the next of its size (its one
-  check that fails on `c93d9b7`), and initial data over them. The Direct3D 12 suite's 47 checks pass on `befea98`:
+  check that fails on `c93d9b7`), and initial data over them. The Direct3D 12 suite's 47 checks pass on `3cf9ffa`:
   the wave lane counts against the runtime's rules, no feature claimed below its shader model, a list with the
   translation layers' resets, a shared committed texture opened by both APIs, and a pipeline from a container with
   the DXIL part alone. The lane counts fail on `eec93ca` and that pipeline on `e4bd0eb`.
