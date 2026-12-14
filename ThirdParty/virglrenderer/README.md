@@ -22,10 +22,10 @@ rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle
   contexts as shm imported as host memory (!1696, Venus' maintainer's, which replaced the four vkr commits OSMates
   carried for it until 2026-12-06). It builds on macOS as it is.
 - Fork: `main` mirrors upstream's `main`. `osmates` is upstream's `main` at `7b0f9d6ad3a8` plus OSMates' commits, one
-  or a series for each merge request, in this order, each signed. The seven vrend commits sent upstream and `122b36e1`
-  each carry their test in virglrenderer's `tests/`. `7ee7299f`, the three vkr commits, the shared image series and
-  `77429ed0` have none there; OSMates' tests cover them, as their entries say. The Direct3D series is not for
-  upstream:
+  or a series for each merge request, in this order, each signed. The seven vrend commits sent upstream, `122b36e1`,
+  `29366e70`, `7d50b565` and `ba116d05` each carry their test in virglrenderer's `tests/`. `7ee7299f`, the three vkr
+  commits, the shared image series, `77429ed0`, `be766c1c`, `5e14bf3e`, `b66d2e90` and `9744cadf` have none there;
+  OSMates' tests cover them, as their entries say. The Direct3D series is not for upstream:
   - `70c107cb` vrend/blitter: build GLSL ES 3.00 shaders on ES 3.0 hosts,
     [!1713](https://gitlab.freedesktop.org/virgl/virglrenderer/-/merge_requests/1713). The blitter's shaders asked
     for GLSL ES 3.10, which an OpenGL ES 3.0 host such as ANGLE on Metal does not compile, so blits that need a shader
@@ -165,20 +165,19 @@ rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle
     (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererTests.swift`) does the same through the worker's renderer
     on the Mac.
   - `29366e70` neptune: offer Direct3D 12 only with VIRGL_RENDERER_D3D12, from the backend's exports, for the
-    Direct3D series and not for upstream. `VIRGL_RENDERER_D3D12`, a flag of the fork's, which the worker sets only for
-    a machine a Debug build's switch names (ADR-0193's Windows amendment), has a Direct3D context's process bind the
+    Direct3D series and not for upstream. `VIRGL_RENDERER_D3D12`, a flag of the fork's, which the worker sets whenever
+    the render server runs Direct3D contexts (ADR-0193's Windows amendment), has a Direct3D context's process bind the
     backend's Direct3D 12 entry points, `D3D12CreateDevice`, the root signature serializers, `D3D11On12CreateDevice`
     and the heap import, and the capability set report D3D12, and DXIL with DXMT, where the library
     `virgl_renderer_set_d3d12_library` names exports `D3D12CreateDevice`. On macOS that is read from the library's
     export trie, so the worker does not load DXMT to fill the set. Without the flag the set has neither bit,
-    whatever the library, `NPT_CAPSET_D3D12` or `NPT_CAPSET_CAPS` say, and the context's process binds none of them.
-    Its test, `tests/test_neptune_d3d12.c`, runs on the Mac against stand-in libraries with and without
-    `D3D12CreateDevice`, a universal one among them: the set with and without the flag and with the overrides, the
-    library slot, and the export lookup. On the real renderer and render server,
-    `VirglRendererTests.offersDirect3D12WhereTheSwitchAndTheBackendHaveIt` reads the set a Windows guest's device
-    offers for a library with and without `D3D12CreateDevice`, the switch on and off, and
-    `offersDXMTsDirect3D12OnlyWithTheSwitch` the set for `make dxmt`'s library, 0xF7 with the switch and 0xB6 without
-    (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererDirect3DTests.swift`).
+    whatever the library, `NPT_CAPSET_D3D12` or `NPT_CAPSET_CAPS` say, and the context's process binds none of them,
+    so an embedder that runs only upstream's Direct3D 11 keeps it. Its test, `tests/test_neptune_d3d12.c`, runs on the
+    Mac against stand-in libraries with and without `D3D12CreateDevice`, a universal one among them: the set with and
+    without the flag and with the overrides, the library slot, and the export lookup. On the real renderer and render
+    server, `VirglRendererTests.offersDirect3D12WhereTheBackendHasIt` reads the set a Windows guest's device offers
+    for a library with and without `D3D12CreateDevice`, and `offersDXMTsDirect3D12` the set for `make dxmt`'s library,
+    0xF7 (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererDirect3DTests.swift`).
   - `77429ed0` neptune: give a destroyed blob's memory, zeroed, to the context's next blob of its size, for the
     Direct3D series and not for upstream. The Windows 3D driver maps each new staging texture through a new pool blob
     and frees the last, twice in each of Notepad's paints, so every map copied into fresh memory, which the render
@@ -192,10 +191,54 @@ rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle
     (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererDirect3DTests.swift`) has a Direct3D context make, map,
     fill and free a 1 MiB blob, then make and map another at the same offset: the device keeps the mapping, the memory
     is the same and reads zero, and a shareable blob after it gets memory of its own.
+  - `be766c1c` vrend: restart the sync thread after a reset under thread sync, not yet sent. The worker starts the
+    renderer with `VIRGL_RENDERER_THREAD_SYNC`, and a reset stopped vrend's sync thread for good where only
+    `VIRGL_RENDERER_ASYNC_FENCE_CB` brought it back. A guest's driver resets the GPU as it starts, so vrend's fences
+    went back to the worker's millisecond polling, which a Windows guest's presents wait on: its kernel driver copies
+    each frame in a vrend context. vrend now starts the thread again whenever thread sync is on.
+    `VirglRendererTests.makesFencesReadableOnDescriptors`
+    (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererFenceTests.swift`) has a vrend fence make vrend's
+    descriptor readable before and after a reset, and a Venus context's fence its own.
+  - `7d50b565`, `70d46e8c` neptune: run a multi-ring context's rings at USER_INITIATED, not UTILITY, for the Direct3D
+    series and not for upstream. Every Direct3D 12 context has two rings, its own and the one the guest's driver makes
+    for gate waits, so all its ring threads ran UTILITY. On a loaded Mac a UTILITY thread's 1 ms sleep woke up to 9 ms
+    late, against 0.6 ms at USER_INITIATED, and the gates and fences of a frame waited on those sleeps. The rings of a
+    context with more than one now run USER_INITIATED, level with the vCPU threads; a lone ring stays
+    USER_INTERACTIVE. `70d46e8c` corrects the timings in the note. The test, `tests/test_neptune_ring_qos.c`, checks
+    both classes and that a thread gets each.
+  - `5e14bf3e` vrend: stop waiting on a fence once the sync thread is told to stop, not yet sent. The sync thread
+    waited on its fence a second at a time until it signalled, and a reset and the renderer's end join the thread, so
+    a fence the GPU never reached held them up: on the Mac until Metal gave up on the command buffer, 4.7 s in the
+    test below, and for good where nothing gives up. The wait now ends at the next second once the thread is told to
+    stop, and the fence goes back on the list the reset or the end frees. `tests/` starts no renderer on macOS, so
+    `VirglRendererTests.letsGoOfAFenceThatNeverSignals`
+    (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererFenceTests.swift`) has vrend's own context wait on a Metal
+    event that nothing signals, makes a fence behind the wait and ends the renderer: the sync thread is gone within 2
+    s, where it took 4.7 s before, and that fence never signals.
+  - `ba116d05` neptune: read the capset overrides only in a build with `-Dcapset-overrides=true`, for the Direct3D
+    series and not for upstream. `NPT_CAPSET_D3D12` and `NPT_CAPSET_CAPS` state the capability set's answers where
+    the process filling it can't see the render server's backend, and with `VIRGL_RENDERER_D3D12` set they could add
+    Direct3D 12 and DXIL for a library without `D3D12CreateDevice`. A build without the option, as `make virgl`'s is,
+    reads neither and logs that it ignored one that is set. `tests/test_neptune_d3d12.c` and
+    `tests/test_neptune_init.c` check both builds.
+  - `b66d2e90`, `9744cadf` vrend: let the sync thread wait on EGL_KHR_fence_sync fences where EGL has no native
+    fences, not yet sent. ANGLE holds its share group's lock across a whole `glClientWaitSync`, and every GL call takes
+    that lock, so while the sync thread waited on a fence a second at a time, each GL call of the renderer's thread
+    waited for the GPU's last work: decoding stopped overlapping the GPU's work, and a fence that never signalled held
+    the renderer's calls for good. Where EGL offers `EGL_KHR_fence_sync` and not `EGL_ANDROID_native_fence_sync`, a
+    renderer started with thread sync now makes its fences with `eglCreateSyncKHR`, and the sync thread waits in
+    `eglClientWaitSyncKHR` without the flush bit, which ANGLE runs under no context lock; without thread sync, fences
+    stay GL's. `9744cadf` picks them from thread sync, not from a running sync thread, so a thread that fails to start
+    at init and starts after a reset still waits on EGL fences; until then the renderer's thread polls them with no
+    timeout, which takes no lock either. `VirglRendererTests.letsGLCallsThroughWhileTheFenceThreadWaits` (the same
+    file) times `glGetIntegerv` on the renderer's thread while the sync thread waits on a fence behind a Metal event
+    nothing signals: each call is under 100 ms, where one took 4.3 s before, until the test's watchdog let the GPU go.
+    No test covers `9744cadf`: nothing makes the sync thread fail to start without a hook in the library. On a Debian
+    13 guest, glmark2-es2-drm scored 2400 and 2565 before and 5084 to 5867 after.
 - Merge requests not carried: !1688 (fences through a pipe where there is no eventfd) is superseded by upstream's
-  eventfd emulation (!1727), which only a renderer started with `VIRGL_RENDERER_THREAD_SYNC` uses; the worker starts
-  none, so virglrenderer keeps no fence thread on macOS and the worker's polling retires Venus' fences from the shared
-  memory the render server writes them to.
+  eventfd emulation (!1727), pipes that a renderer started with `VIRGL_RENDERER_THREAD_SYNC` uses. The worker starts it
+  so: vrend's sync thread and the render server make a pipe readable on a fence, and the renderer's thread polls when
+  one does (ADR-0193's amendment of 2026-12-14).
 - License: `COPYING`, the commit's own, unchanged: MIT, for virglrenderer and the Mesa code in it. The Direct3D
   renderer is MIT too, as its files' SPDX lines say, with its authors' copyright line, which `component.json` adds;
   its protocol headers, generated, are Apache-2.0, and `LICENSE-apache-2.0` is that license's text, the same as the

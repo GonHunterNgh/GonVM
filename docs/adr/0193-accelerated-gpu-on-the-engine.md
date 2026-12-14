@@ -334,7 +334,7 @@ date: 2026-11-12
   points, and DXVK refuses the device until then. A Linux guest sees the new features through Venus.
 - Windows on the accelerated GPU (2026-11-14 for a Debug build's clones; from 2026-12-07 every Windows machine, in
   every build). The driver is a Microsoft-signed Windows 3D driver package, which installs with Secure Boot on and
-  test signing off, takes no `BLOB_ALIGNMENT`, and runs Vulkan through Venus and Direct3D 11 through capability set 7.
+  test signing off, takes no `BLOB_ALIGNMENT`, and runs Vulkan through Venus and Direct3D through capability set 7.
   OSMates carries it as its release's zip, unchanged, and installs it on the accelerated GPU at each boot that needs it.
   The test-signed driver of OSMates' fork of kvm-guest-drivers-windows
   ([ADR-0183](0183-third-party-changes-in-forks.md)) stays a Debug clone's, with point 11's Secure Boot switch.
@@ -347,11 +347,10 @@ date: 2026-11-12
     `acceleratedGraphics` as true or false. A machine without a display has none. A running machine refuses the change
     as every hardware change, and a suspended one as its memory holds the GPU it ran with. The off switch is for
     troubleshooting: the Display pane's footer says to turn it off if Windows shows a black or frozen screen.
-  - `vm set`, `vm info` and `vm_info` say "3D acceleration: on, Direct3D 11 and Vulkan on the Mac's GPU; a suspend or
-    a snapshot with memory restarts the GPU, and most open apps quit, as Windows' own apps draw with it too."
-    (ADR-0248).
-    `DeveloperAcceleratedGraphics` and its Debug-only switch are gone, and `release.sh` checks a Release app for
-    `DeveloperSecureBoot` alone.
+  - `vm set`, `vm info` and `vm_info` say "3D acceleration: on, Direct3D 9 to 12 and Vulkan on the Mac's GPU; a
+    suspend or a snapshot with memory restarts the GPU, and most open apps quit, as Windows' own apps draw with it
+    too." (ADR-0248).
+    `DeveloperAcceleratedGraphics`, its Debug-only switch and its check in `release.sh` are gone.
   - The device is point 1's, with the PCI revision of [ADR-0057](0057-device-ids.md)'s amendment of 2026-11-14, so
     Windows binds viogpu3d to it and keeps viogpudo on the 2D GPU. Its BARs: Windows assigns them within the root
     bridge's `_CRS`, which names the high window with a QWord memory descriptor as QEMU's virt machine does, and only
@@ -401,30 +400,33 @@ date: 2026-11-12
     signed package's user-mode driver talks to: it fills the set with wire format 2, which that driver checks exactly
     and refuses any other, and with DXMT's capabilities. A context of it needs what a Venus context needs (point 2)
     and counts with them against the render server's 64; its process decodes the guest's Direct3D calls and replays
-    them on DXMT, a Direct3D 11 implementation on Metal, which it opens by name from the server's rpath. Fences of a
+    them on DXMT, Direct3D on Metal, which it opens by name from the server's rpath. Fences of a
     context's rings 0 to 31 retire as its commands reach them; those of rings 32 to 63 wait for the Windows event the
     guest's commands arm on that ring and reach the context's process on a socket of their own, so they never queue
     behind the commands that arm them. The worker's polling retires both, as it retires Venus' (point 2). `make dxmt`
     builds DXMT from OSMates' fork with the LLVM 15 libraries it links, and every build embeds it in the worker's
     `Contents/Frameworks`, signed as the libraries beside it are, since the render server's library validation refuses
     any other.
-  - Direct3D 12 (2026-12-09, 2026-12-10): the package's user-mode driver has Direct3D 12, asks the set for it and
-    runs Direct3D 9 on it. OSMates' fork of DXMT builds upstream's Direct3D 12, which upstream hasn't
-    released, into every build's `libdxmt-native.dylib`, with directx-native's heap import, which maps a window of a
-    guest's shared memory as a heap for its upload and readback buffers. It reports feature level 11_1, shader model
-    6.0 and resource binding tier 2, and takes DXIL as well as DXBC. Every machine gets it once DXMT releases Direct3D
-    12. Until then a Debug build's worker has a switch, its `DeveloperDirect3D12` default, a list of machine
-    identifiers that only code inside `#if DEBUG` reads. For a machine it names, the renderer starts virglrenderer
-    with `VIRGL_RENDERER_D3D12`, a flag of OSMates' fork, and names the bundled DXMT for the set. The set then has the
-    Direct3D 12 and DXIL bits, 0xF7 where it is otherwise 0xB6, as the bundled DXMT exports `D3D12CreateDevice`, which
-    the worker reads from the library's export trie without loading DXMT, and the context's process binds DXMT's
-    Direct3D 12 entry points, its heap import and `D3D11On12CreateDevice`, which DXMT answers with `E_NOTIMPL`. Every
-    other run, every run of a Release build among them, starts virglrenderer without the flag: the set has neither
-    bit, whatever DXMT exports or the environment's `NPT_CAPSET_*` overrides say, and the context's process binds
-    none of them, so a guest that calls one anyway gets a failure. Programs that need Direct3D 12 or Direct3D 9 then
-    fail to start or fall back as on a PC without them. `release.sh` refuses a Release app that carries the default's
-    name, and `DebugOnlySwitchTests` reads where it is. The worker's log says whether the switch's machine has
-    Direct3D 12, or names the library that lacks it.
+  - Direct3D 12 (2026-12-09; every build from 2026-12-13): the package's user-mode driver has Direct3D 12 and asks
+    the set for it, and Windows' D3D9On12 runs Direct3D 9, 8 and 7 and DirectDraw on it, so programs of every
+    Direct3D version draw on the Mac's GPU. OSMates' fork of DXMT builds Direct3D 12, which upstream hasn't released,
+    into every build's `libdxmt-native.dylib`, with directx-native's heap import, which maps a window of a guest's
+    shared memory as a heap for its upload and readback buffers. It reports feature level 11_1, shader model 6.0,
+    resource binding tier 2 and the wave lane counts Windows' runtime requires of a device, and takes DXIL as well as
+    DXBC. Whenever the render server runs Direct3D contexts, the renderer starts virglrenderer with
+    `VIRGL_RENDERER_D3D12`, a flag of OSMates' fork, and names the bundled DXMT for the set. The worker reads
+    `D3D12CreateDevice` from the library's export trie without loading DXMT: where it is, the set has the Direct3D 12
+    and DXIL bits, 0xF7 where DXMT's Direct3D 11 alone gives 0xB6, and the context's process binds DXMT's Direct3D 12
+    entry points, its heap import and `D3D11On12CreateDevice`, which DXMT answers with `E_NOTIMPL`. A library without
+    it leaves both bits out and the context's process binds none of them, so a guest that calls one anyway gets a
+    failure, and programs that need Direct3D 12 or 9 fail to start or fall back as on a PC without them. The fork's
+    `NPT_CAPSET_D3D12` and `NPT_CAPSET_CAPS`, which state the set's answers outright, are read only by a build with
+    `-Dcapset-overrides=true`, which `make virgl` never makes, so the worker's environment can't add the bits. The
+    worker's log says the run's Direct3D contexts may use Direct3D 12, or names the library that lacks it. The
+    package has no OpenGL driver, and OSMates leaves Microsoft's Compatibility Pack, whose GLOn12 would run OpenGL on
+    Direct3D 12, to the person ([ADR-0251](0251-windows-compatibility-pack-left-to-the-person.md)). A Debug build's
+    `DeveloperDirect3D12` default, which named the machines that got Direct3D 12 before every build had it, is gone
+    with its checks in `release.sh` and `DebugOnlySwitchTests`.
   - The package: `ThirdParty/viogpu3d` pins its release's zip by SHA-256, and `scripts/build/build-guest-agent.sh`
     downloads it into the app's `WindowsDrivers/viogpu3d`; `WindowsGraphicsDriver.current` names the zip, where it
     keeps the INF and the INF's DriverVer version, by which Windows shows the package on a device. Windows checks each
@@ -654,3 +656,24 @@ date: 2026-11-12
 - Point 4 is amended by [ADR-0252](0252-120-hz-for-each-guest-display-driver.md) (2026-12-14): a Linux display
   gets 120 Hz in a DisplayID 1.3 extension past a detailed timing, and a Windows display whose driver took VIRGL one
   rate for every mode in a DisplayID 2.0 extension, 120 Hz where a Mac screen has it; viogpudo gets the 2D GPU's EDID.
+- Point 3 is amended on 2026-12-14 for the engine and for Linux machines on Virtualization.framework, which share the
+  renderer and its thread: fences wake the thread. The worker starts virglrenderer with `VIRGL_RENDERER_THREAD_SYNC`,
+  so the eventfd emulation's pipes tell of fences: vrend's sync thread makes vrend's readable as each of its fences
+  signals, and the render server makes a server context's readable as it writes the context's rings. The thread
+  watches vrend's pipe and each server context's and polls when one turns readable; the millisecond poll stays for
+  fences no pipe tells of. It stops watching a context's pipe before the renderer closes it, and vrend's before a
+  reset, which keeps that pipe unless the sync thread the fork's `be766c1c` starts again fails to start, when it closes
+  it and opens none; after the reset the thread watches whatever pipe vrend has. Under thread sync vrend's fences are
+  `EGL_KHR_fence_sync` ones, even while the sync thread is down, and the thread waits on them in
+  `eglClientWaitSyncKHR`, which ANGLE runs under no context lock (the fork's `b66d2e90` and `9744cadf`): ANGLE holds
+  its share group's lock across a whole `glClientWaitSync`, and every GL call takes it, so a wait there held each GL
+  call of the renderer's thread until the GPU finished its last work. With the fork's
+  `5e14bf3e`, the sync thread gives up the fence it waits on within a second of being told to stop, and the reset or
+  the renderer's end frees it. A fence the GPU never reaches then holds up a reset or stop only as long as ANGLE's own
+  calls wait for its Metal queue, until Metal gives up on the command buffer. A context's process holds the write end
+  of its pipe and can make it readable as often as it likes, which costs the worker a poll for each wake, merged while
+  the thread is busy, and retires no fence the shared memory doesn't already mark ([threat model](../threat-model.md)).
+  On a Windows guest's Direct3D 12, a list and a fence went from 1.45 ms to 0.16 ms a round trip, and the kernel
+  driver's presents, which wait for a vrend copy each, about three times as many a second. On a Debian 13 guest,
+  glmark2's score went from about 1040 with the poll alone to 5084 to 5867; with the sync thread waiting in
+  `glClientWaitSync` it was 2400 and 2565, and scenes heavy on the GPU fell below the poll's, terrain 1002 to 319.

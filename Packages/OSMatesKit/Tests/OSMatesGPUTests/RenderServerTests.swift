@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import Metal
+import OSLog
 import OSMatesTesting
 import OSMatesVirgl
 import Testing
@@ -75,8 +76,9 @@ struct RenderServerTests {
         }
     }
 
-    // DXMT's Direct3D 12 as a Direct3D context's process binds it behind the Debug switch: a device, the root
-    // signature serializer's own ABI, and the heap import, whose placed buffer maps the pages it was given.
+    // DXMT's Direct3D 12 as a Direct3D context's process binds it: a device whose wave lane counts Windows' runtime
+    // accepts, the root signature serializer's own ABI, and the heap import, whose placed buffer maps the pages it was
+    // given.
     @Test(.enabled(if: DXMTLibrary.direct3D12Path != nil)) func dxmtMakesADirect3D12DeviceForTheRenderer() throws {
         setenv("DXMT_LOG_PATH", "none", 1)
         let handle = try #require(
@@ -90,7 +92,7 @@ struct RenderServerTests {
         func method<T>(_ object: Object, _ slot: Int, as type: T.Type) -> T {
             unsafeBitCast(object.load(as: UnsafePointer<UnsafeRawPointer>.self)[slot], to: type)
         }
-        let device = DXMTLibrary.iid(0x1898_19F1, 0x1DB6, 0x4B57, [0xBE, 0x54, 0x18, 0x21, 0x33, 0x9B, 0x85, 0xF7])
+        let device = DXMTLibrary.direct3D12Device
         let heap = DXMTLibrary.iid(0x6B3B_2502, 0x6E51, 0x45B3, [0x90, 0xEE, 0x98, 0x84, 0x26, 0x5E, 0x8D, 0xF3])
         let resource = DXMTLibrary.iid(0x6964_42BE, 0xA72E, 0x4059, [0xBC, 0x79, 0x5B, 0x5C, 0x98, 0x04, 0x0F, 0xAD])
 
@@ -100,6 +102,15 @@ struct RenderServerTests {
         #expect(create(nil, 0xB000, device, &d3d12) == 0, "D3D_FEATURE_LEVEL_11_0")
         let made = try #require(d3d12)
         defer { DXMTLibrary.release(made) }
+
+        // D3D12_FEATURE_D3D12_OPTIONS1: WaveOps, WaveLaneCountMin, WaveLaneCountMax, TotalLaneCount and two more BOOLs.
+        let check = method(
+            made, 13, as: (@convention(c) (Object, UInt32, UnsafeMutableRawPointer, UInt32) -> Int32).self)
+        var options1 = [UInt32](repeating: 0, count: 6)
+        #expect(options1.withUnsafeMutableBytes { check(made, 8, $0.baseAddress!, 24) } == 0)
+        #expect(options1[1] >= 4, "WaveLaneCountMin, which the runtime refuses below 4 with wave operations or not")
+        #expect(options1[1] <= options1[2], "WaveLaneCountMax")
+        #expect(options1[3] >= options1[2], "TotalLaneCount")
 
         // D3D12_ROOT_SIGNATURE_DESC with no parameters and ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT, at offset 32.
         let serialize = try function(
@@ -159,6 +170,39 @@ struct RenderServerTests {
         #expect(contents.load(fromByteOffset: 4095, as: UInt8.self) == 0x5A, "a write to the memory, seen through Map")
         memset(contents, 0xA5, 4096)
         #expect(alias.load(as: UInt8.self) == 0xA5, "a write through Map, seen in the memory")
+    }
+
+    // A guest can make DXMT log without end, here with a Direct3D 12 feature it doesn't know: the system log takes a
+    // process's first 200 lines and one that says so.
+    @Test(.enabled(if: DXMTLibrary.direct3D12Path != nil)) func dxmtSendsAProcesssFirstLinesToTheSystemLog() throws {
+        setenv("DXMT_LOG_PATH", "none", 1)
+        let handle = try #require(dlopen(try #require(DXMTLibrary.direct3D12Path), RTLD_NOW | RTLD_LOCAL))
+        typealias Object = UnsafeMutableRawPointer
+        typealias Create = @convention(c) (Object?, UInt32, UnsafeRawPointer, UnsafeMutablePointer<Object?>) -> Int32
+        typealias Check = @convention(c) (Object, UInt32, UnsafeMutableRawPointer, UInt32) -> Int32
+        let create = unsafeBitCast(try #require(dlsym(handle, "D3D12CreateDevice")), to: Create.self)
+        var d3d12: Object?
+        #expect(create(nil, 0xB000, DXMTLibrary.direct3D12Device, &d3d12) == 0)
+        let made = try #require(d3d12)
+        defer { DXMTLibrary.release(made) }
+        let check = unsafeBitCast(made.load(as: UnsafePointer<UnsafeRawPointer>.self)[13], to: Check.self)
+        var data = [UInt8](repeating: 0, count: 64)
+        for _ in 0..<250 {
+            #expect(data.withUnsafeMutableBytes { check(made, 0xFFFF, $0.baseAddress!, 64) } != 0)
+        }
+
+        let store = try OSLogStore(scope: .currentProcessIdentifier)
+        var lines: [String] = []
+        let deadline = ContinuousClock.now + .seconds(10)
+        repeat {
+            lines = try store.getEntries().compactMap { $0 as? OSLogEntryLog }
+                .filter { $0.sender == RenderServer.direct3DLibrary }.map(\.composedMessage)
+            if lines.contains(where: { $0.contains("200 lines logged") }) { break }
+            Thread.sleep(forTimeInterval: 0.2)
+        } while ContinuousClock.now < deadline
+        #expect(lines.count <= 201, "\(lines.count) lines")
+        #expect(lines.last?.contains("200 lines logged") == true, "\(lines.suffix(2))")
+        #expect(lines.filter { $0.contains("unhandled feature 65535") }.count < 250)
     }
 
     @Test func namesWhatKeepsVenusOff() throws {
@@ -304,6 +348,9 @@ enum DXMTLibrary {
         else { return nil }
         return path
     }()
+
+    static let direct3D12Device = iid(
+        0x1898_19F1, 0x1DB6, 0x4B57, [0xBE, 0x54, 0x18, 0x21, 0x33, 0x9B, 0x85, 0xF7])
 
     // A GUID's 16 bytes as the API takes them.
     static func iid(_ data1: UInt32, _ data2: UInt16, _ data3: UInt16, _ data4: [UInt8]) -> [UInt8] {

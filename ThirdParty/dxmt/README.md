@@ -11,9 +11,10 @@ names where Meson expects them, builds [LLVM](../llvm/README.md)'s libraries the
 the worker's bundle embeds it in `Contents/Frameworks`, signed as its other libraries are, where the render server's
 rpath finds it by name. It links nothing but macOS.
 
-Every build carries DXMT's Direct3D 12, but a guest reaches it only on a machine a Debug build's switch names, until
-DXMT releases Direct3D 12 itself ([ADR-0193](../../docs/adr/0193-accelerated-gpu-on-the-engine.md)'s Windows
-amendment).
+Every build carries DXMT's Direct3D 12, and every Windows machine with 3D reaches it, Direct3D 9, 8 and 7 and
+DirectDraw included through Windows' D3D9On12 ([ADR-0193](../../docs/adr/0193-accelerated-gpu-on-the-engine.md)'s
+Windows amendment). OpenGL reaches it only where someone installed Microsoft's Compatibility Pack in the guest, which
+OSMates doesn't do ([ADR-0251](../../docs/adr/0251-windows-compatibility-pack-left-to-the-person.md)).
 
 - Upstream: <https://github.com/3Shain/dxmt>, `main` at `ca4f7fb1865e`, the v0.81 release (2026-12-08). Upstream builds
   DXMT for Wine; its native build has no single library, no interface for an embedder such as the render server, and
@@ -54,19 +55,47 @@ amendment).
     a fresh Metal buffer each time faulted its pages in on the GPU's copy into it and again on the CPU's read, which
     the render server's map makes. A reused buffer keeps its contents, as D3D11 leaves a staging resource's undefined
     without initial data, and never leaves the process, which runs one guest context.
+  - `aa10401` reports the SIMD-group width Metal gives a compute pipeline, `threadExecutionWidth`, 32 on Apple GPUs,
+    as `D3D12_FEATURE_D3D12_OPTIONS1`'s `WaveLaneCountMin` and `WaveLaneCountMax`, and 32 such waves as
+    `TotalLaneCount`, vkd3d-proton's count when the GPU's core count is unknown; Metal makes none public. Windows'
+    D3D12 runtime refuses a driver's device whose lane counts are below 4 or out of order, wave operations or not,
+    so the zeros DXMT reported failed every Direct3D 12 device of a guest. `WaveOps` stays off.
+  - `bd25a1a` claims 16-bit shader operations only from shader model 6.2, which the runtime also checks: at 6.0 the
+    claim failed the device too.
+  - `5b1102a` takes empty stream output targets and predication turned off as the no-ops they are instead of
+    aborting. The translation layers under D3D9On12 and D3D11On12 bind both after every list reset.
+  - `d9fa19c` shares a texture committed on a shared heap through directx-native's descriptor, as a guest's
+    swapchain buffer is: `CreateSharedHandle` describes its linear memory in Direct3D 11 terms, `OpenSharedHandle`
+    opens it, and so does a Direct3D 11 device's `OpenSharedResource`, as the guest's compositor does.
+  - `56a7c0c` sends the native log to the system log as well as to stderr or `DXMT_LOG_PATH`. The render server runs
+    with stderr on `/dev/null`, so DXMT's errors show only in `log stream`, sender `libdxmt-native.dylib`.
+  - `e2f5a1f` logs each pipeline state it refuses with its shader sizes, render targets, depth format and result,
+    and `e4bd0eb` the header and parts of a shader container it refuses.
+  - `befea98` builds a vertex shader's input layout without its input signature when no element reads one. Windows'
+    runtime hands a guest's driver bare DXIL, which the driver wraps in a container with the DXIL part alone, so
+    every such pipeline failed: the runtime's own at device creation, D3D9On12's and Vulkan's Dozen's.
+  - `3cf9ffa` sends a process's first 200 log lines to the system log, and one more that says so; later lines go to
+    stderr or `DXMT_LOG_PATH` alone. A guest can make DXMT log without end, as one that retries a pipeline DXMT
+    refuses does through `e2f5a1f` and `e4bd0eb`, and the worker keeps 200 of virglrenderer's lines the same way.
+    `RenderServerTests.dxmtSendsAProcesssFirstLinesToTheSystemLog` asks the library's Direct3D 12 for an unknown
+    feature 250 times and reads the test process's own log.
 
-  The series' own test is `tests/native`, an offscreen Direct3D 11 suite that runs on the Mac: 216 checks pass on
-  `eec93ca`, from device creation and feature levels to draws, compute, queries, fences with the embedder's events, BC
-  uploads, the embedder's shared memory behind dynamic buffers, and `staging_recycle`, which reads each GPU copy whole
-  over reused staging buffers, a freed texture's contents in the next of its size (its one check that fails on
-  `c93d9b7`), and initial data over them. It has no Direct3D 12 checks.
+  The series' own tests are in `tests/native`, offscreen suites that run on the Mac. The Direct3D 11 suite's 216
+  checks pass on `3cf9ffa`, from device creation and feature levels to draws, compute, queries, fences with the
+  embedder's events, BC uploads, the embedder's shared memory behind dynamic buffers, and `staging_recycle`, which
+  reads each GPU copy whole over reused staging buffers, a freed texture's contents in the next of its size (its one
+  check that fails on `c93d9b7`), and initial data over them. The Direct3D 12 suite's 47 checks pass on `3cf9ffa`:
+  the wave lane counts against the runtime's rules, no feature claimed below its shader model, a list with the
+  translation layers' resets, a shared committed texture opened by both APIs, and a pipeline from a container with
+  the DXIL part alone. The lane counts fail on `eec93ca` and that pipeline on `e4bd0eb`.
 - What the library does without a guest: `RenderServerTests` checks that the built library answers the interface
   version virglrenderer's Direct3D renderer checks and makes a Direct3D 11 device on the Mac's GPU, and that its
-  Direct3D 12 makes a device, serializes a root signature through its own calling convention and imports a heap whose
-  placed buffer reads and writes the same pages as the memory it came from.
-  `VirglRendererTests.offersDXMTsDirect3D12OnlyWithTheSwitch` checks that the capability set offers Direct3D 12 and
-  DXIL, 0xF7, with the Debug switch and this library, and 0xB6 without the switch. `D3D11On12CreateDevice` answers
-  `E_NOTIMPL`, as upstream's does.
+  Direct3D 12 makes a device whose wave lane counts Windows' runtime accepts, serializes a root signature through its
+  own calling convention and imports a heap whose placed buffer reads and writes the same pages as the memory it came
+  from.
+  `VirglRendererTests.offersDXMTsDirect3D12` checks that the capability set offers Direct3D 12 and DXIL with this
+  library, 0xF7, where a library without `D3D12CreateDevice` gives 0xB6. `D3D11On12CreateDevice` answers `E_NOTIMPL`,
+  as upstream's does.
 - License: `LICENSE` and `COPYING.LIB`, the commit's own, unchanged: LGPL-2.1-or-later. `LICENSE.OLD`, unchanged, is
   the MIT license of DXMT's releases before it. `LICENSE-dxvk` is `src/util/dxvk.LICENSE`, unchanged, Zlib, for the
   files based on DXVK. Two parts came from other projects under MIT with only a line naming the license in their

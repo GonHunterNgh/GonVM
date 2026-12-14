@@ -66,6 +66,9 @@ public protocol GPURenderer: AnyObject {
     ) -> Bool
     func dropCopy(ofScanout index: Int)
     func poll()
+    // Turns readable once a fence of the renderer's own, or of the context `id`, may have signalled, for `poll` to
+    // deliver; nil where only polling finds them. The renderer closes it with the context, or at a reset.
+    func fenceDescriptor(ofContext id: UInt32?) -> Int32?
     // Destroys every context and resource, and drops the scanouts' copies.
     func reset()
 
@@ -76,6 +79,10 @@ public protocol GPURenderer: AnyObject {
         -> Bool
     // The frame of a scanout scaled to `width` by `height`, into `buffer` as `GPUPixels` has it.
     func read(_ frame: GPUFrame, width: Int, height: Int, into buffer: UnsafeMutableRawBufferPointer) -> Bool
+}
+
+extension GPURenderer {
+    public func fenceDescriptor(ofContext id: UInt32?) -> Int32? { nil }
 }
 
 // A blob's host memory as the renderer maps it in the worker.

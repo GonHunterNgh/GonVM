@@ -95,6 +95,8 @@ public final class FakeGPURenderer: GPURenderer, @unchecked Sendable {
         // Each scanout's blob shown in place, and how many times one was set up.
         public var shown: [Int: Shown] = [:]
         public var showsMade = 0
+        // What `fenceDescriptor(ofContext: nil)` gives.
+        public var descriptor: Int32?
     }
 
     // `state` is guarded by itself; `vectors` and `fenceSignaled` are used on the device's thread alone.
@@ -108,6 +110,8 @@ public final class FakeGPURenderer: GPURenderer, @unchecked Sendable {
     // The region whose mappings the fake checks: no blob's memory goes while the guest still sees it.
     public weak var region: FakeGPUSharedMemory?
     public var lastError: String? { "the fake renderer refused" }
+    // Runs as a reset starts, before the fake forgets anything; used on the device's thread alone.
+    public var resetting: (() -> Void)?
 
     public let metalDevice: (any MTLDevice)? = MTLCreateSystemDefaultDevice()
 
@@ -490,7 +494,12 @@ public final class FakeGPURenderer: GPURenderer, @unchecked Sendable {
         return true
     }
 
+    public func fenceDescriptor(ofContext id: UInt32?) -> Int32? {
+        id == nil ? current.descriptor : nil
+    }
+
     public func reset() {
+        resetting?()
         if !vectors.isEmpty {
             violation("a reset with backing attached to \(vectors.keys.sorted())")
         }

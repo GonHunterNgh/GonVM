@@ -30,9 +30,13 @@ date: 2026-11-10
   dma-buf memory only when the Mac's driver has `VK_EXT_external_memory_dma_buf`, which KosmicKrisp has not, so the
   guest presents a Vulkan window through Mesa's software path: each frame goes through host-visible memory into a
   shared memory buffer the compositor draws.
-- Without eventfd, virglrenderer keeps no fence thread while vrend runs. The device polls every millisecond while
-  fences wait (ADR-0157), and polling retires a Venus context's fences from the shared memory its process writes them
-  to. Open merge request !1688 gives the server a pipe instead, for a renderer without vrend.
+- macOS has no eventfd. Upstream's eventfd emulation (!1727) gives pipes instead, which a renderer started with
+  `VIRGL_RENDERER_THREAD_SYNC` uses, and the worker starts it so on Virtualization.framework's Linux machines and on
+  the engine alike: vrend's sync thread makes vrend's pipe readable as its fences signal, and a Venus context's
+  process makes the context's readable as it writes the context's fences to the shared memory polling retires them
+  from. The GPU's thread polls when a pipe turns readable, and every millisecond while fences wait (ADR-0157) for
+  those no pipe tells of ([ADR-0193](0193-accelerated-gpu-on-the-engine.md), amendment of 2026-12-14). Open merge
+  request !1688, an earlier pipe of the server's for a renderer without vrend, is not carried.
 - App Sandbox allows POSIX shared memory only under an application group's prefix, and virglrenderer names its objects
   after the process. A sandboxed process starts another program only if that program has the inherit entitlement,
   which a program the unsandboxed worker starts must not have, and the server starts its contexts' processes from its

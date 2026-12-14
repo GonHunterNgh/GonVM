@@ -139,7 +139,7 @@ fi
 
 rm -rf "$work/build/dxmt"
 step "building DXMT $DXMT_REVISION"
-# Direct3D 12 is in every build; only a Debug build's switch lets a guest reach it (ADR-0193's Windows amendment).
+# Direct3D 12 is in every build, and every Windows guest with 3D reaches it (ADR-0193's Windows amendment).
 logged dxmt-setup meson setup "$work/build/dxmt" "$work/source/dxmt" --buildtype release --wrap-mode nodownload \
     -Dnative_llvm_path="$llvm" -Denable_d3d12=true
 logged dxmt-compile meson compile -C "$work/build/dxmt" dxmt-native

@@ -49,7 +49,7 @@ extension VirglRendererTests {
             )
         }
         #expect(wire == 2, "the wire format the signed package's user-mode driver takes")
-        #expect(capabilities == Self.dxmtCapabilities)
+        #expect(capabilities == Self.dxmtCapabilities, "the bundle's path has no library to export Direct3D 12")
 
         #expect(R.type(of: try send(gpu, R.contextCreate(1, name: "dwm.exe", contextInit: 7), ram: ram)) == 0x1100)
         #expect(R.type(of: try send(gpu, R.contextCreate(2, contextInit: 2), ram: ram)) == 0x1100)
@@ -76,21 +76,23 @@ extension VirglRendererTests {
     }
 
     // The capability word of the Direct3D set a Windows guest's device reads, from a renderer on `server`.
-    func direct3DCapabilities(_ server: RenderServer, direct3D12: Bool) throws -> UInt32 {
+    func direct3DCapabilities(_ server: RenderServer) throws -> UInt32 {
         let folder = try #require(ANGLELibraries.folder)
         let gpu = VirglGPU(width: 1280, height: 800, edid: nil, limits: .windows, hostVisible: true, direct3D: true)
-        try gpu.start { try VirglRenderer(libraries: folder, renderServer: server, direct3D12: direct3D12) }
+        try gpu.start { try VirglRenderer(libraries: folder, renderServer: server) }
         defer { gpu.stop() }
         gpu.driverReady(features: [.virgl, .edid, .resourceBlob, .contextInit])
         gpu.attach(sharedMemory: FakeGPUSharedMemory(size: 1 << 20, page: 4096))
         let capset = try send(gpu, R.request(R.header(0x0109) + R.words(7, 0)), ram: TestRAM())
         try #require(R.type(of: capset) == 0x1103 && capset.count == 24 + 60)
-        return capset.withUnsafeBytes { UInt32(littleEndian: $0.loadUnaligned(fromByteOffset: 28, as: UInt32.self)) }
+        return capset.withUnsafeBytes {
+            UInt32(littleEndian: $0.loadUnaligned(fromByteOffset: 28, as: UInt32.self))
+        }
     }
 
-    // Direct3D 12 and DXIL only with the worker's switch and a backend that exports D3D12CreateDevice, which the
-    // renderer reads from the library's exports without loading it.
-    @Test(.enabled(if: VenusBundle.server != nil)) func offersDirect3D12WhereTheSwitchAndTheBackendHaveIt() throws {
+    // Direct3D 12 and DXIL where the backend exports D3D12CreateDevice, which the renderer reads from the library's
+    // exports without loading it.
+    @Test(.enabled(if: VenusBundle.server != nil)) func offersDirect3D12WhereTheBackendHasIt() throws {
         let venus = try #require(VenusBundle.server)
         let folder = FileManager.default.temporaryDirectory.appending(path: "osmates-d3d12-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -100,24 +102,21 @@ extension VirglRendererTests {
             try ExportingLibrary.write(exporting: symbol, to: library)
             return RenderServer(executable: venus.executable, driverManifest: venus.driverManifest, direct3D: library)
         }
-        let direct3D12 = try backend(exporting: "_D3D12CreateDevice")
-        let direct3D11 = try backend(exporting: "_D3D11CreateDevice")
         let both = Self.dxmtCapabilities | GPUProtocol.Capset.direct3D12 | GPUProtocol.Capset.dxil
 
-        #expect(try direct3DCapabilities(direct3D12, direct3D12: true) == both)
-        #expect(try direct3DCapabilities(direct3D12, direct3D12: false) == Self.dxmtCapabilities, "the switch off")
-        #expect(try direct3DCapabilities(direct3D11, direct3D12: true) == Self.dxmtCapabilities, "no Direct3D 12")
+        #expect(try direct3DCapabilities(try backend(exporting: "_D3D12CreateDevice")) == both)
+        #expect(
+            try direct3DCapabilities(try backend(exporting: "_D3D11CreateDevice")) == Self.dxmtCapabilities,
+            "no Direct3D 12")
     }
 
-    // `make dxmt`'s library has Direct3D 12, which the set offers only with the switch.
-    @Test(.enabled(if: VenusBundle.server != nil && DXMTLibrary.path != nil))
-    func offersDXMTsDirect3D12OnlyWithTheSwitch() throws {
+    // `make dxmt`'s library has Direct3D 12, which every build's set offers.
+    @Test(.enabled(if: VenusBundle.server != nil && DXMTLibrary.path != nil)) func offersDXMTsDirect3D12() throws {
         let venus = try #require(VenusBundle.server)
         let server = RenderServer(
             executable: venus.executable, driverManifest: venus.driverManifest,
             direct3D: URL(filePath: try #require(DXMTLibrary.path)))
-        #expect(try direct3DCapabilities(server, direct3D12: true) == 0xF7)
-        #expect(try direct3DCapabilities(server, direct3D12: false) == Self.dxmtCapabilities)
+        #expect(try direct3DCapabilities(server) == 0xF7)
     }
 
     // A bundle without DXMT offers no Direct3D, and a Windows guest's driver gets Venus alone.

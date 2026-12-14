@@ -403,8 +403,8 @@ extension VirtualMachineCommand {
         @Flag(
             name: .customLong("3d"), inversion: .prefixedNo,
             help: ArgumentHelp(
-                "Draw the machine's display with the Mac's GPU: OpenGL ES 3.0 and Vulkan on Linux, Direct3D 11 and "
-                    + "Vulkan on Windows.",
+                "Draw the machine's display with the Mac's GPU: OpenGL ES 3.0 and Vulkan on Linux, Direct3D 9 to 12 "
+                    + "and Vulkan on Windows.",
                 discussion: """
                     It changes only while the machine is shut down. --no-3d goes back to the engine's 2D display. A \
                     Linux machine with 3D can't be suspended or keep its memory in a snapshot. On Windows, a suspend \

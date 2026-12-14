@@ -1,11 +1,14 @@
 import Foundation
 
-// One OS thread, as EGL binds a context to its thread; macOS has no eventfd, so it polls while fences wait.
+// One OS thread, as EGL binds a context to its thread. While fences wait it polls when a watched descriptor turns
+// readable, and every `pollInterval` for fences no descriptor tells of.
 final class RendererThread: Thread, @unchecked Sendable {
-    // `condition` guards `jobs` and `isStopping`; `isWaiting` and `poll` are set before `start`.
+    // `condition` guards `jobs`, `isStopping` and `isWoken`; `isWaiting` and `poll` are set before `start`.
     private let condition = NSCondition()
     private var jobs: [@Sendable () -> Void] = []
     private var isStopping = false
+    private var isWoken = false
+    private let watching = DispatchQueue(label: "com.osmates.gpu.fences", qos: .userInitiated)
     private let pollInterval: TimeInterval
     var isWaiting: () -> Bool = { false }
     var poll: () -> Void = {}
@@ -39,6 +42,18 @@ final class RendererThread: Thread, @unchecked Sendable {
         return value
     }
 
+    // Polls once more, from any thread.
+    func wake() {
+        condition.withLock {
+            isWoken = true
+            condition.signal()
+        }
+    }
+
+    func watch(_ descriptor: Int32) -> FenceWatch {
+        FenceWatch(descriptor: descriptor, queue: watching) { [weak self] in self?.wake() }
+    }
+
     // Ends the thread after the jobs already sent.
     func finish() {
         condition.withLock {
@@ -50,7 +65,7 @@ final class RendererThread: Thread, @unchecked Sendable {
     override func main() {
         while true {
             condition.lock()
-            if jobs.isEmpty, !isStopping {
+            if jobs.isEmpty, !isStopping, !isWoken {
                 if isWaiting() {
                     _ = condition.wait(until: Date(timeIntervalSinceNow: pollInterval))
                 } else {
@@ -59,6 +74,7 @@ final class RendererThread: Thread, @unchecked Sendable {
             }
             let batch = jobs
             jobs.removeAll(keepingCapacity: true)
+            isWoken = false
             let ends = isStopping && batch.isEmpty
             condition.unlock()
             if ends { return }
@@ -71,6 +87,36 @@ final class RendererThread: Thread, @unchecked Sendable {
                 }
             }
         }
+    }
+}
+
+// Reads a descriptor empty each time it turns readable, then wakes the thread, which finds what signalled by polling.
+final class FenceWatch: @unchecked Sendable {
+    private let source: DispatchSourceRead
+    private let cancelled = DispatchSemaphore(value: 0)
+    private var isCancelled = false
+
+    init(descriptor: Int32, queue: DispatchQueue, wake: @escaping @Sendable () -> Void) {
+        source = DispatchSource.makeReadSource(fileDescriptor: descriptor, queue: queue)
+        source.setEventHandler {
+            var bytes = (UInt64(0), UInt64(0), UInt64(0), UInt64(0))
+            while withUnsafeMutableBytes(of: &bytes, { read(descriptor, $0.baseAddress, $0.count) }) > 0 {}
+            wake()
+        }
+        source.setCancelHandler { [cancelled] in cancelled.signal() }
+        source.resume()
+    }
+
+    // Returns once nothing reads the descriptor, which its owner may close then.
+    func cancel() {
+        guard !isCancelled else { return }
+        isCancelled = true
+        source.cancel()
+        cancelled.wait()
+    }
+
+    deinit {
+        cancel()
     }
 }
 
