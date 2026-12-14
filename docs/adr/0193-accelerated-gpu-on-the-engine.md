@@ -662,13 +662,15 @@ date: 2026-11-12
   signals, and the render server makes a server context's readable as it writes the context's rings. The thread
   watches vrend's pipe and each server context's and polls when one turns readable; the millisecond poll stays for
   fences no pipe tells of. It stops watching a context's pipe before the renderer closes it, and vrend's before a
-  reset, which closes it and may open another under the same number, then watches the pipe of the sync thread the
-  fork's `be766c1c` starts again. With the fork's `5e14bf3e`, the sync thread gives up the fence it waits on within a
-  second of being told to stop, and the reset or the renderer's end frees it. The worker ends virglrenderer before it
-  lets go of its EGL context, since the sync thread holds ANGLE's lock of the shared contexts while it waits. A fence
-  the GPU never reaches then holds up a reset or stop only as long as ANGLE's own calls wait for its Metal queue,
-  until Metal gives up on the command buffer. A context's process holds the write end of its pipe and can make it
-  readable as often as it likes, which costs the worker a poll for each wake, merged while the thread is busy, and
-  retires no fence the shared memory doesn't already mark ([threat model](../threat-model.md)). On a Windows guest's
-  Direct3D 12, a list and a fence went from 1.45 ms to 0.16 ms a round trip, and the kernel driver's presents, which
-  wait for a vrend copy each, about three times as many a second.
+  reset, which keeps that pipe unless the sync thread the fork's `be766c1c` starts again fails to start, when it closes
+  it and opens none; after the reset the thread watches whatever pipe vrend has. The sync thread waits on
+  `EGL_KHR_fence_sync` fences in `eglClientWaitSyncKHR`, which ANGLE runs under no context lock (the fork's
+  `b66d2e90`): ANGLE holds its share group's lock across a whole `glClientWaitSync`, and every GL call takes it, so a
+  wait there held each GL call of the renderer's thread until the GPU finished its last work. With the fork's
+  `5e14bf3e`, the sync thread gives up the fence it waits on within a second of being told to stop, and the reset or
+  the renderer's end frees it. A fence the GPU never reaches then holds up a reset or stop only as long as ANGLE's own
+  calls wait for its Metal queue, until Metal gives up on the command buffer. A context's process holds the write end
+  of its pipe and can make it readable as often as it likes, which costs the worker a poll for each wake, merged while
+  the thread is busy, and retires no fence the shared memory doesn't already mark ([threat model](../threat-model.md)).
+  On a Windows guest's Direct3D 12, a list and a fence went from 1.45 ms to 0.16 ms a round trip, and the kernel
+  driver's presents, which wait for a vrend copy each, about three times as many a second.

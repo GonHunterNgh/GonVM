@@ -81,6 +81,7 @@ extension VirglRendererTests {
         var waits = false
         var signalled: [UInt32] = []
         var threadEnded: Duration?
+        var longest: Duration?
         var failure: (any Error)?
         let released = Mutex(false)
         let ended = DispatchSemaphore(value: 0)
@@ -134,6 +135,53 @@ extension VirglRendererTests {
         watcher.wait()
         watchdog.cancel()
         event.signaledValue = 1
+    }
+
+    @Test func letsGLCallsThroughWhileTheFenceThreadWaits() throws {
+        let folder = try #require(ANGLELibraries.folder)
+        let stuck = Stuck()
+        let thread = Thread {
+            defer { stuck.ended.signal() }
+            do {
+                try Self.callBesideStuck(folder: folder, stuck)
+            } catch {
+                stuck.failure = error
+            }
+        }
+        thread.start()
+        stuck.ended.wait()
+        if let failure = stuck.failure {
+            throw failure
+        }
+        #expect(stuck.waits, "fence 2 waits on the event")
+        #expect(!stuck.released.withLock { $0 }, "the watchdog let the GPU go")
+        // A wait in glClientWaitSync holds ANGLE's share group lock, which every GL call takes.
+        let longest = try #require(stuck.longest, "the GL calls ran")
+        #expect(longest < .milliseconds(100), "a GL call took \(longest) while the fence thread waited")
+    }
+
+    // Ten GL calls on the renderer's thread, 0.1 s apart, while vrend's fence thread waits on fence 2.
+    static func callBesideStuck(folder: URL, _ stuck: Stuck) throws {
+        var renderer: VirglRenderer? = try VirglRenderer(libraries: folder)
+        guard let query = ANGLEQuery(folder: folder), let event = renderer.flatMap({ stall($0, folder: folder, stuck) })
+        else { return }
+        let watchdog = DispatchWorkItem {
+            stuck.released.withLock { $0 = true }
+            event.signaledValue = 1
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 4, execute: watchdog)
+        let clock = ContinuousClock()
+        var longest = Duration.zero
+        for _ in 0..<10 {
+            let start = clock.now
+            _ = query.maxTextureSize
+            longest = max(longest, clock.now - start)
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        stuck.longest = longest
+        watchdog.cancel()
+        event.signaledValue = 1
+        renderer = nil
     }
 
     // The event fence 2 waits behind, or nil where the renderer could not get there.
@@ -239,6 +287,25 @@ struct ANGLESync {
         if let sync {
             _ = destroySync(currentDisplay(), sync)
         }
+    }
+}
+
+// ANGLE's glGetIntegerv, from the libGLESv2 the renderer opened: a GL call that takes the share group's lock and reaches
+// no GPU work.
+struct ANGLEQuery {
+    private let getInteger: @convention(c) (UInt32, UnsafeMutablePointer<Int32>) -> Void
+
+    init?(folder: URL) {
+        guard let library = dlopen(folder.appending(path: "libGLESv2.dylib").path, RTLD_NOW | RTLD_LOCAL),
+            let get = dlsym(library, "glGetIntegerv")
+        else { return nil }
+        getInteger = unsafeBitCast(get, to: (@convention(c) (UInt32, UnsafeMutablePointer<Int32>) -> Void).self)
+    }
+
+    var maxTextureSize: Int32 {
+        var value: Int32 = 0
+        getInteger(0x0D33, &value)
+        return value
     }
 }
 

@@ -358,7 +358,7 @@ void osm_virgl_stop(void)
 {
     if (!started)
         return;
-    // First: vrend's fence thread holds ANGLE's share group lock while it waits, and only the cleanup stops it.
+    // First, so vrend's fence thread ends before eglMakeCurrent waits for a GPU queue that may be stuck.
     virgl_renderer_cleanup(bridge_cookie);
     eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     end_view();
