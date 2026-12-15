@@ -524,8 +524,8 @@ pub fn parse_proc_stat_cpu(text: &str) -> Option<(u64, u64)> {
         .split_whitespace()
         .skip(1)
         .take(8)
-        .filter_map(|token| token.parse().ok())
-        .collect();
+        .map(|token| token.parse::<u64>().ok())
+        .collect::<Option<Vec<u64>>>()?;
     if fields.len() < 4 {
         return None;
     }
@@ -947,6 +947,116 @@ cpu0 500 25 150 4000 100 5 20 0 50 44
         // busy = 1000 + 50 + 300 + 10 + 40 + 0 = 1400; total = 1400 + 8000 + 200 = 9600
         assert_eq!(parse_proc_stat_cpu(stat), Some((1400, 9600)));
         assert_eq!(parse_proc_stat_cpu("intr 1 2 3\n"), None);
+        assert_eq!(parse_proc_stat_cpu("cpu 1 2\n"), None);
+        assert_eq!(parse_proc_stat_cpu("cpu 10 bad 30 40\n"), None);
+    }
+
+    #[test]
+    fn percent_handles_boundaries_and_rounding() {
+        assert_eq!(percent(0, 0), None);
+        assert_eq!(percent(50, 0), None);
+        assert_eq!(percent(0, 100), Some(0.0));
+        assert_eq!(percent(1, 3), Some(33.33));
+        assert_eq!(percent(2, 3), Some(66.67));
+        assert_eq!(percent(250, 100), Some(100.0));
+    }
+
+    #[test]
+    fn build_from_samples_handles_first_regression_reuse_and_wall_ns() {
+        let t0 = Instant::now();
+        let t1 = t0 + Duration::from_secs(1);
+
+        let base = RawSample {
+            cpu_busy: 100,
+            cpu_total: 200,
+            basis: ProcCpuBasis::SystemTicks,
+            memory_total_bytes: 1024,
+            memory_available_bytes: 512,
+            disk_total_bytes: 2048,
+            disk_free_bytes: 1024,
+            processes: vec![
+                (10, "alpha".into(), 500, Some(50)),
+                (20, "reused".into(), 400, Some(80)),
+            ],
+            sampled_at: t0,
+        };
+
+        // 1. First call (`prev == None`) produces None percentages.
+        let (first_cpu, first_procs) = build_from_samples(None, &base);
+        assert_eq!(first_cpu, None);
+        assert!(first_procs.iter().all(|p| p.cpu_percent.is_none()));
+
+        let prev_state = SampleState {
+            cpu_busy: 100,
+            cpu_total: 200,
+            sampled_at: t0,
+            percent: Some(42.5),
+            processes: HashMap::from([(10, 50), (20, 80)]),
+            process_percents: HashMap::from([(10, 12.0)]),
+        };
+
+        // 2. Regression (`curr.cpu_total <= prev.cpu_total`) returns previous cached percentages.
+        let (reg_cpu, reg_procs) = build_from_samples(Some(&prev_state), &base);
+        assert_eq!(reg_cpu, Some(42.5));
+        assert_eq!(
+            reg_procs.iter().find(|p| p.pid == 10).unwrap().cpu_percent,
+            Some(12.0)
+        );
+
+        // 3. Normal SystemTicks delta + PID reuse guard (`curr_val < prev_val` -> None).
+        let curr_ticks = RawSample {
+            cpu_busy: 150,
+            cpu_total: 300,
+            basis: ProcCpuBasis::SystemTicks,
+            memory_total_bytes: 1024,
+            memory_available_bytes: 512,
+            disk_total_bytes: 2048,
+            disk_free_bytes: 1024,
+            processes: vec![
+                (10, "alpha".into(), 500, Some(75)),  // +25 / 100 = 25.0%
+                (20, "reused".into(), 400, Some(10)), // 10 < 80 -> None (PID reuse)
+            ],
+            sampled_at: t1,
+        };
+        let (sys_cpu, sys_procs) = build_from_samples(Some(&prev_state), &curr_ticks);
+        assert_eq!(sys_cpu, Some(50.0));
+        assert_eq!(
+            sys_procs.iter().find(|p| p.pid == 10).unwrap().cpu_percent,
+            Some(25.0)
+        );
+        assert_eq!(
+            sys_procs.iter().find(|p| p.pid == 20).unwrap().cpu_percent,
+            None
+        );
+
+        // 4. WallNs denominator on multi-core (1s * 2 CPUs = 2e9 ns; 5e8 ns -> 25.0%).
+        let curr_wall = RawSample {
+            cpu_busy: 150,
+            cpu_total: 300,
+            basis: ProcCpuBasis::WallNs(2),
+            memory_total_bytes: 1024,
+            memory_available_bytes: 512,
+            disk_total_bytes: 2048,
+            disk_free_bytes: 1024,
+            processes: vec![(10, "alpha".into(), 500, Some(50 + 500_000_000))],
+            sampled_at: t1,
+        };
+        let (_, wall_procs) = build_from_samples(Some(&prev_state), &curr_wall);
+        assert_eq!(
+            wall_procs.iter().find(|p| p.pid == 10).unwrap().cpu_percent,
+            Some(25.0)
+        );
+
+        // 5. Zero wall-time delta (`proc_denom == 0`) yields None for process CPU.
+        let curr_zero_wall = RawSample {
+            sampled_at: t0,
+            ..curr_wall
+        };
+        let (_, zero_procs) = build_from_samples(Some(&prev_state), &curr_zero_wall);
+        assert_eq!(
+            zero_procs.iter().find(|p| p.pid == 10).unwrap().cpu_percent,
+            None
+        );
     }
 
     #[test]

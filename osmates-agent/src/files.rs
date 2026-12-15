@@ -147,7 +147,7 @@ pub fn read(params: ReadParams) -> Result<(Chunk, Vec<u8>), RpcError> {
         }
     }
     data.truncate(filled);
-    let eof = filled < params.length;
+    let eof = filled < params.length || params.length == 0;
     Ok((Chunk { eof }, data))
 }
 
@@ -192,7 +192,13 @@ pub fn commit(params: CommitParams) -> Result<(), RpcError> {
         return Err(RpcError::invalid_params("mode must be at most 0o7777"));
     }
     #[cfg(unix)]
-    if let Some(mode) = params.mode
+    let effective_mode = params.mode.or_else(|| {
+        std::fs::metadata(&params.path)
+            .ok()
+            .map(|metadata| metadata.permissions().mode() & 0o7777)
+    });
+    #[cfg(unix)]
+    if let Some(mode) = effective_mode
         && let Err(error) = std::fs::set_permissions(&staging, Permissions::from_mode(mode))
     {
         let _ = std::fs::remove_file(&staging);
@@ -936,5 +942,60 @@ mod staging_tests {
         })
         .unwrap_err();
         assert_eq!(error.code, RpcError::INVALID_PARAMS);
+    }
+
+    #[test]
+    fn read_zero_length_reports_eof() {
+        let target = temp_path("zero-read.bin");
+        let _ = std::fs::remove_file(&target);
+        std::fs::write(&target, b"hello").unwrap();
+
+        let (chunk, data) = read(ReadParams {
+            path: target.clone(),
+            offset: 0,
+            length: 0,
+        })
+        .unwrap();
+        assert!(chunk.eof);
+        assert!(data.is_empty());
+        let _ = std::fs::remove_file(&target);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn commit_without_mode_preserves_existing_target_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let target = temp_path("secret.conf");
+        let staging = staging_path_for(&target);
+        let _ = std::fs::remove_file(&target);
+        let _ = std::fs::remove_file(&staging);
+
+        std::fs::write(&target, b"old").unwrap();
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o600)).unwrap();
+
+        write(
+            WriteParams {
+                path: target.clone(),
+                offset: 0,
+                truncate: true,
+                mode: None,
+                owner: None,
+                staged: Some(true),
+            },
+            b"new-secret",
+        )
+        .unwrap();
+        commit(CommitParams {
+            path: target.clone(),
+            staging_path: None,
+            mode: None,
+        })
+        .unwrap();
+
+        let mode = std::fs::metadata(&target).unwrap().permissions().mode() & 0o7777;
+        assert_eq!(mode, 0o600);
+        assert_eq!(std::fs::read(&target).unwrap(), b"new-secret");
+        let _ = std::fs::remove_file(&target);
     }
 }
