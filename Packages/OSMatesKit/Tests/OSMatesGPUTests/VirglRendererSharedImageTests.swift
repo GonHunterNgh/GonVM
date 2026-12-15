@@ -167,10 +167,11 @@ extension VirglRendererTests {
         #expect(region.current.violations.isEmpty)
     }
 
-    // Without shared images Venus offers the guest neither extension, though KosmicKrisp has the modifier, and vrend
-    // refuses to type Venus memory, which ends the context that asked: the signed driver and Linux guests see Venus and
-    // vrend as before (ADR-0193 point 11).
-    @Test(.enabled(if: VenusBundle.server != nil)) func keepsVenusAndVrendAsTheyWereWithoutSharedImages() throws {
+    // Without shared images Venus offers the guest neither extension, though KosmicKrisp has the modifier, so the
+    // signed driver and Linux guests see Venus as before; vrend types Venus memory whose plane Metal takes in place as a
+    // view of that memory, as it types the Direct3D renderer's shared textures for the signed driver's presents
+    // (ADR-0193 point 11).
+    @Test(.enabled(if: VenusBundle.server != nil)) func keepsVenusAsItWasAndViewsItsMemoryWithoutSharedImages() throws {
         typealias V = VenusCommands
         let folder = try #require(ANGLELibraries.folder)
         let server = try #require(VenusBundle.server)
@@ -209,14 +210,14 @@ extension VirglRendererTests {
             "\(offered.sorted())")
         #expect(try venus(V.device(3, physicalDevice: 2)))
 
-        // A kernel driver's VIRGL context gives Venus memory a format and a layout, as its presents would.
+        // A kernel driver's VIRGL context gives Venus memory a format and a layout, as its presents do.
         #expect(try venus(V.allocate(20, device: 3, size: 65536, type: 0, exporting: V.noHandleType)))
         #expect(try answer(R.createBlob(200, flags: 3, blob: 20, size: 65536, context: 1)) == 0x1100)
         #expect(try answer(R.contextCreate(2, name: "present", contextInit: 2)) == 0x1100)
         #expect(try answer(R.request(R.header(0x0202, context: 2) + R.words(200, 0))) == 0x1100)
         let bind: UInt32 = 1 << 1 | 1 << 3 | 1 << 18 | 1 << 20
-        #expect(try answer(R.submit(2, [49 | 10 << 16, 200, 1, bind, 64, 32, 0, 0, 0, 512, 4096])) == 0x1205)
-        #expect(gpu.counters.lostContexts == 1, "\(gpu.counters)")
+        #expect(try answer(R.submit(2, [49 | 10 << 16, 200, 1, bind, 64, 32, 0, 0, 0, 512, 4096])) == 0x1100)
+        #expect(gpu.counters.lostContexts == 0, "\(gpu.counters)")
         #expect(region.current.violations.isEmpty)
     }
 

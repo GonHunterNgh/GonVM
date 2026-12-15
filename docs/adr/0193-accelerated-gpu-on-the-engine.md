@@ -212,8 +212,9 @@ date: 2026-11-12
     shared memory, as a 3D driver whose Direct3D driver renders through Venus needs on a host without dma-buf:
     `HypervisorEngine`'s renderer closure takes `sharesImages`, true for such a run alone, and the renderer then
     starts virglrenderer with `VIRGL_RENDERER_SHM_IMAGES`, a flag of OSMates' fork. Every other run, the signed
-    package's, a Linux guest's and any Release build's, starts it without the flag and sees vrend and Venus as
-    before, which a test on the real renderer and render server checks.
+    package's, a Linux guest's and any Release build's, starts it without the flag: Venus and vrend's own textures
+    stay as before, and vrend types a blob of shared memory only as a view of it, the third item below, which tests on
+    the real renderer and render server check.
     - vrend puts a texture with the shared bind, 2D, of one level, layer and sample, in a format that a linear Metal
       texture takes (B8G8R8A8, B8G8R8X8, R8G8B8A8, R8G8B8X8, their sRGB forms, R10G10B10A2, R16G16B16A16 unorm or
       float), in shared memory of its own, rows 256 bytes apart, and draws it through an EGL image of a linear Metal
@@ -223,8 +224,16 @@ date: 2026-11-12
       resource to a Venus context, and `GET_PIPE_RESOURCE_LAYOUT` answers its one plane: the linear modifier, offset
       0, its rows' stride and their size. Any other texture's answer has no plane. Without the flag the command is
       refused, as it always was on macOS.
-    - `PIPE_RESOURCE_SET_TYPE` gives a Venus blob a texture over its memory, as the Windows amendment's Venus memory
-      in vrend describes. Without the flag a blob of shared memory is refused, as it always was on macOS.
+    - `PIPE_RESOURCE_SET_TYPE` gives a blob of shared memory, a Venus blob or a Direct3D context's shared texture, a
+      texture over its memory, in every run. Where the plane's offset and stride are multiples of Metal's linear
+      alignment for its format, the texture is an EGL image of a linear Metal texture over a mapping of the blob's own
+      memory, so copies, blits, sampling and draws all reach the memory and nothing is copied; the blob's export and
+      layout stay the blob's, and the query answers no plane for it. The signed package presents a windowed Direct3D
+      9 device and a blt-model DXGI swap chain by copying from the Direct3D renderer's shared texture in its kernel
+      driver's VIRGL context, which types the texture first, so this is what shows such windows. A plane Metal cannot
+      take gets, with the flag alone, the texture the Windows amendment's Venus memory in vrend describes, which
+      follows the memory around copies and blits; without the flag it is refused, which ends the context, as it always
+      was on macOS.
     - Venus offers the guest `VK_EXT_external_memory_dma_buf`, whose handle type means memory shared through a
       virtio-gpu resource, here shared memory the Mac's Vulkan driver imports as host memory: vkr gives that driver
       host allocations where the guest names dma-buf, in its queries and in image, buffer and memory creation, and
@@ -280,9 +289,10 @@ date: 2026-11-12
   Microsoft-signed Windows 3D driver package on a Windows machine's accelerated GPU (the amendment of 2026-12-07),
   but on a Debug build's clone with Secure Boot off, which keeps its developer's driver.
 - Only that clone's renderer shares images in shared memory (point 11): the signed package, Linux guests and every
-  Release build see the renderer and Venus as before. Its guest's Vulkan and Direct3D share a surface with no copy;
-  a texture that the shared bind puts in shared memory is linear, so it renders and samples without the GPU's own
-  tiling, and its memory is whole 16 KiB pages of the Mac's.
+  Release build see Venus as before, and vrend's shareable textures keep its own storage. Its guest's Vulkan and
+  Direct3D share a surface with no copy; a texture that the shared bind puts in shared memory is linear, so it renders
+  and samples without the GPU's own tiling, and its memory is whole 16 KiB pages of the Mac's. Every run types a blob
+  of shared memory whose plane Metal takes in place as a view of it (point 11).
 - The machine's windows show the scanouts through the presenter both engines share.
 
 ## Alternatives
@@ -500,8 +510,9 @@ date: 2026-11-12
     and after one writes it the box goes back, each through a buffer of vrend's own, so the guest's writes meanwhile
     change nothing vrend already read. The blob keeps its own map and scanout, which never go through the texture.
     Each copy moves the rectangle through the Mac's processor too, where a host with dma-buf shares the memory with
-    the texture. A shader that samples the texture reads what the last copy left, not the blob, so any other run
-    refuses the command as before: a Linux guest's OpenGL driver types the Venus memory it imports with it too.
+    the texture. A shader that samples the texture reads what the last copy left, not the blob, so only a run with the
+    shared images copies: a Linux guest's OpenGL driver types the Venus memory it imports with the command too. A
+    plane Metal takes in place needs no copy in any run (point 11).
 - Point 2's renderer is amended again on 2026-11-14: the fork draws polygon modes too, so KosmicKrisp has
   `fillModeNonSolid` and meets every device requirement of DXVK for Direct3D 11 and 9. Lines are Metal's lines fill
   mode; points are drawn by a geometry shader, the application's or a passthrough one, as the vertices of each triangle
@@ -677,3 +688,11 @@ date: 2026-11-12
   driver's presents, which wait for a vrend copy each, about three times as many a second. On a Debian 13 guest,
   glmark2's score went from about 1040 with the poll alone to 5084 to 5867; with the sync thread waiting in
   `glClientWaitSync` it was 2400 and 2565, and scenes heavy on the GPU fell below the poll's, terrain 1002 to 319.
+- Point 11 is amended on 2026-12-15: a blob of shared memory whose plane Metal takes in place is typed as a view of
+  its memory in every run, not only with shared images (the fork's `29a5c333` and `07caed3a`). Without it the signed
+  package's kernel driver lost its VIRGL context, `virgl-shadow-win32`, at the first present of each windowed
+  Direct3D 9 device and `DISCARD` or `SEQUENTIAL` swap chain, whose windows stayed black while their programs ran at
+  full rate; flip-model swap chains and exclusive full screen, which DWM draws, showed. Point 11 now says so.
+  `VirglRendererTests.copiesBetweenVenusMemoryAndTexturesAsAKernelDriverPresents` runs with and without shared images:
+  the copies both ways and on the display, a draw that samples the blob after the processor rewrote it, the copy of a
+  plane Metal cannot take, and no plane in the layout query's answer for the typed blob.
