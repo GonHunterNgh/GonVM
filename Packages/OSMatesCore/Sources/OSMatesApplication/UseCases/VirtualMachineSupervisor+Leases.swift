@@ -183,7 +183,7 @@ extension VirtualMachineSupervisor {
     private func sessionSnapshot(of machine: MachineConfiguration?, for lease: MachineLease, taking: Bool) async throws
         -> Bool
     {
-        guard let machine else { return false }
+        guard let machine, machine.takesAgentSessionSnapshots else { return false }
         let holder = lease.holder
         let snapshots = taking ? try await library.snapshots(of: machine) : (try? await library.snapshots(of: machine))
         let latest = snapshots?.last { $0.session != nil }?.session

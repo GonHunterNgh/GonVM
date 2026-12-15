@@ -69,4 +69,17 @@ import Testing
         #expect(
             try await world.supervisor.snapshotRecords(of: "dev").map(\.name) == ["mine 1", "mine 2", "mine 3"])
     }
+
+    @Test func fastDevOptOutSkipsAutomaticAgentSessionSnapshot() async throws {
+        var config = try await world.machine()
+        config.autoSnapshotForAgents = false
+        try await world.store.save(config)
+        try await world.grant([.snapshots], on: .machine("dev"))
+        let gate = world.gate(try await world.session())
+
+        _ = try await gate.createSnapshot(of: config.name, named: "explicit", includingMemory: false)
+        let records = try await world.supervisor.snapshotRecords(of: "dev")
+        #expect(records.filter { $0.session != nil }.isEmpty, "autoSnapshotForAgents=false skips per-session freeze")
+        #expect(records.contains { $0.name == "explicit" && $0.origin == .agent(client: "claude-code") })
+    }
 }
