@@ -94,34 +94,49 @@ OSMates doesn't do ([ADR-0251](../../docs/adr/0251-windows-compatibility-pack-le
     32-bit word index checked against the view's length, loads past the end give 0, stores and atomics past it change
     nothing, and elements of other widths are refused. Root descriptors have no length and stay unchecked, as Direct3D
     12 leaves them. It also runs a program that asks to keep 32-bit denormals as any other, logging it once: 6.2 has
-    no capability bit for the mode, and Metal may flush denormals, with no control for it. `46b68fa` records raw
-    buffer use among a program's resources and names SV_Barycentrics' refusal.
+    no capability bit for the mode, and Metal may flush denormals, with no control for it. `46b68fa` checks operand
+    counts in the resource scan too, records raw buffer loads and stores among a program's resource reads and writes,
+    and names SV_Barycentrics' refusal.
   - `427fe00` checks every `dx.op` call against DXC's declaration of its operation before the converter reads an
     operand: the operand count and each operand's type, the overload among those DXC allows, in the resource scan,
     the handle resolver and the emitter alike, with an operation DXC's table lacks or the converter does not take
     refused. The table, `src/airconv/nt/dxil_signatures.hpp`, is generated from DXC v1.10.2611's
     `DxilOperations.cpp` by `gen_dxil_signatures.py`. Every compile path then runs LLVM's verifier on the AIR before
     the optimizer and refuses a program it fails. A guest's own declarations could have the converter read past a
-    call's operands, or build invalid IR that reached the optimizer and Metal: a float index made a pipeline before.
-    It also makes buffer views within their buffer when they are created, in 64 bits: a view running past the end
-    stops there, and one starting past it, or past what a 32-bit offset holds, is a null descriptor; before, a first
-    element past 32 bits of bytes wrapped to the buffer's start, and a view longer than its buffer reached the memory
-    placed after it. A counter outside its buffer is left out.
+    call's operands, or build invalid IR that reached the optimizer and Metal: a float index and a byte-wide constant
+    buffer load made pipelines before. It also makes buffer views within their buffer when they are created, in 64
+    bits: a view running past the end stops there, unless what is left from its start is over 4 GiB, more than a
+    32-bit length holds, and a view like that, or one starting past the end or past what a 32-bit offset holds, is a
+    null descriptor. Before, a first element past 32 bits of bytes wrapped to the buffer's start, and a view longer
+    than its buffer reached the memory placed after it.
+  - `0042151` takes a UAV's counter only from a buffer, at an offset on `D3D12_UAV_COUNTER_PLACEMENT_ALIGNMENT` with 4
+    bytes of the buffer after it, kept in 64 bits to the descriptor; any other counter is left out, as a view without
+    one. Before, a texture passed as the counter was read as a buffer, an offset off the alignment counted there, and
+    one within 4 bytes of 2^64 wrapped past the bounds check and, cut to 32 bits, put the counter nearly 4 GiB past its
+    buffer's start. It bounds a table CBV's reads by its `SizeInBytes`, as Direct3D gives 0 past it, through both DXIL
+    loads and the DXBC path; a root CBV has no size and stays unbounded, and neither kind's address is checked against a
+    buffer, as it is the guest's own GPU virtual address. Each compile path now runs the verifier on the converted
+    program before DXMT links its own msad, sample position and tessellation code into it, and `AIRCONV_VERSION` is 33,
+    so the shader cache, whose version it is, drops what earlier converters made.
 
-  The series' own tests are in `tests/native`, offscreen suites that run on the Mac. The Direct3D 11 suite's 216
-  checks pass on `3cf9ffa`, from device creation and feature levels to draws, compute, queries, fences with the
-  embedder's events, BC uploads, the embedder's shared memory behind dynamic buffers, and `staging_recycle`, which
-  reads each GPU copy whole over reused staging buffers, a freed texture's contents in the next of its size (its one
-  check that fails on `c93d9b7`), and initial data over them. The Direct3D 12 suite's 130 checks pass on `427fe00`:
-  the wave lane counts against the runtime's rules, shader model 6.2 and no feature claimed below its shader model, a
-  list with the translation layers' resets, a shared committed texture opened by both APIs, a pipeline from a
-  container with the DXIL part alone, a 6.2 compute program's raw buffer operations, raw, structured, atomic and
-  four-word access through table views shorter than their buffers, views with a first element, starting past their
-  buffer and longer than it, programs written by hand whose declarations are not DXIL's against the unchanged one,
-  6.1's SV_ViewID drawn as 0 and its barycentrics refused against a drawing control, the three denormal modes on the
-  GPU's own handling, and a pixel shader with an unread input with no interpolation mode drawing its colour. The lane
-  counts fail on `eec93ca`, that pipeline on `e4bd0eb`, the shader model on `3cf9ffa`, the unread input on `6d998c9`,
-  the view bounds on `03c55f6`, and the views past and longer than their buffer and the float index on `46b68fa`.
+  The series' own tests are in `tests/native`, offscreen suites that run on the Mac, here on an empty shader cache. The
+  Direct3D 11 suite's 240 checks pass on `0042151`, from device creation and feature levels to draws, compute, queries,
+  fences with the embedder's events, BC uploads, the embedder's shared memory behind dynamic buffers, `staging_recycle`,
+  which reads each GPU copy whole over reused staging buffers, a freed texture's contents in the next of its size (its
+  one check that fails on `c93d9b7`), and initial data over them, and the code DXMT links in: a geometry shader, a hull
+  and domain shader pair, msad4 against its definition and a 4x texture's sample positions. The Direct3D 12 suite's 213
+  checks pass on `0042151`: the wave lane counts against the runtime's rules, shader model 6.2 and no feature claimed
+  below its shader model, a list with the translation layers' resets, a shared committed texture opened by both APIs, a
+  pipeline from a container with the DXIL part alone, a 6.2 compute program's raw buffer operations, raw, structured,
+  atomic and four-word access through table views shorter than their buffers, raw and typed views with a first element,
+  views starting past their buffer, raw, typed and structured views longer than it, a UAV counter in and out of its
+  buffer, a table CBV's rows past its size through both loads, programs written by hand whose declarations are not
+  DXIL's, each refused for its logged reason, against the unchanged one, 6.1's SV_ViewID drawn as 0 and its barycentrics
+  refused against a drawing control, the three denormal modes on the GPU's own handling, and a pixel shader with an
+  unread input with no interpolation mode drawing its colour. The lane counts fail on `eec93ca`, that pipeline on
+  `e4bd0eb`, the shader model on `3cf9ffa`, the unread input on `6d998c9`, the view bounds on `03c55f6`, the views past
+  and longer than their buffer, the counters past it, the float index and the byte-wide constant buffer load on
+  `46b68fa`, and the counter off the alignment and the CBV rows on `427fe00`.
 - What the library does without a guest: `RenderServerTests` checks that the built library answers the interface
   version virglrenderer's Direct3D renderer checks and makes a Direct3D 11 device on the Mac's GPU, and that its
   Direct3D 12 makes a device whose wave lane counts Windows' runtime accepts, serializes a root signature through its
