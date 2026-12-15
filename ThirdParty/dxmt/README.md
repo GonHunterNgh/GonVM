@@ -79,27 +79,36 @@ OSMates doesn't do ([ADR-0251](../../docs/adr/0251-windows-compatibility-pack-le
     refuses does through `e2f5a1f` and `e4bd0eb`, and the worker keeps 200 of virglrenderer's lines the same way.
     `RenderServerTests.dxmtSendsAProcesssFirstLinesToTheSystemLog` asks the library's Direct3D 12 for an unknown
     feature 250 times and reads the test process's own log.
-  - `6d998c9` reports shader model 6.2, not 6.0, and no 16-bit shader operations. Windows' runtime refuses a
-    pipeline whose program's shader model is above the device's, and programs built for 6.2 are common: every one of
-    Godot 4.8's, so its Direct3D 12 renderer got no pipeline and drew nothing. The converter takes 6.2's raw buffer
-    operations and 6.1's SV_ViewID, as 0, as no pipeline has view instancing; 16-bit types, SV_Barycentrics and
-    GetAttributeAtVertex it refuses with a logged reason, and none of them is claimed.
-  - `03c55f6` refuses a program that asks to keep 32-bit denormals, as programs run here flush them, and gives a pixel
-    shader input with no interpolation mode Direct3D's default, linear with perspective or constant for integers.
-    Windows' DXBC converter leaves an input so where a program declares one it never reads, as D3D9On12's untextured
-    draws with texture coordinates do, and the converter refused those pipelines, so the draws were dropped.
+  - `6d998c9` reports shader model 6.2, not 6.0. Windows' runtime refuses a pipeline whose program's shader model
+    is above the device's, and programs built for 6.2 are common: every one of Godot 4.8's, so its Direct3D 12 renderer
+    got no pipeline and drew nothing. The converter takes 6.2's raw buffer operations and 6.1's SV_ViewID, as 0, as no
+    pipeline has view instancing. 16-bit shader operations stay unclaimed until the converter's 16-bit paths are
+    tested, so Windows' runtime refuses programs that use them; SV_Barycentrics and GetAttributeAtVertex are unclaimed
+    and the converter refuses them with a logged reason.
+  - `03c55f6` gives a pixel shader input with no interpolation mode Direct3D's default, linear with perspective or
+    constant for integers. Windows' DXBC converter leaves an input so where a program declares one it never reads, as
+    D3D9On12's untextured draws with texture coordinates do, and the converter refused those pipelines, so the draws
+    were dropped.
+  - `ae21be8` and `46b68fa` keep 6.2's raw buffer operations, which every byte address and structured buffer access of
+    a 6.2 program is, and buffer atomics inside the view, as the 32-bit buffer path does: the byte offset in 64 bits, a
+    32-bit word index checked against the view's length, loads past the end give 0, stores and atomics past it change
+    nothing, and elements of other widths are refused. Root descriptors have no length and stay unchecked, as Direct3D
+    12 leaves them. They also check each operation's operand count before reading its operands, record raw buffer use
+    among a program's resources, and run a program that asks to keep 32-bit denormals as any other, logging it once:
+    6.2 has no capability bit for the mode, and Apple GPUs flush them.
 
   The series' own tests are in `tests/native`, offscreen suites that run on the Mac. The Direct3D 11 suite's 216
   checks pass on `3cf9ffa`, from device creation and feature levels to draws, compute, queries, fences with the
   embedder's events, BC uploads, the embedder's shared memory behind dynamic buffers, and `staging_recycle`, which
   reads each GPU copy whole over reused staging buffers, a freed texture's contents in the next of its size (its one
-  check that fails on `c93d9b7`), and initial data over them. The Direct3D 12 suite's 72 checks pass on `03c55f6`:
+  check that fails on `c93d9b7`), and initial data over them. The Direct3D 12 suite's 97 checks pass on `46b68fa`:
   the wave lane counts against the runtime's rules, shader model 6.2 and no feature claimed below its shader model, a
   list with the translation layers' resets, a shared committed texture opened by both APIs, a pipeline from a
-  container with the DXIL part alone, a 6.2 compute program's raw buffer operations run, 6.1's SV_ViewID drawn as 0
-  and its barycentrics refused, the denormal modes, and a pipeline whose pixel shader has an unread input with no
-  interpolation mode. The lane counts fail on `eec93ca`, that pipeline on `e4bd0eb`, the shader model on `3cf9ffa`,
-  and the unread input and the kept denormals on `6d998c9`.
+  container with the DXIL part alone, a 6.2 compute program's raw buffer operations, raw, structured and atomic access
+  through table views shorter than their buffers, 6.1's SV_ViewID drawn as 0 and its barycentrics refused against a
+  drawing control, the three denormal modes, and a pixel shader with an unread input with no interpolation mode
+  drawing its colour. The lane counts fail on `eec93ca`, that pipeline on `e4bd0eb`, the shader model on `3cf9ffa`, the
+  unread input on `6d998c9`, and the view bounds and the kept denormals on `03c55f6`.
 - What the library does without a guest: `RenderServerTests` checks that the built library answers the interface
   version virglrenderer's Direct3D renderer checks and makes a Direct3D 11 device on the Mac's GPU, and that its
   Direct3D 12 makes a device whose wave lane counts Windows' runtime accepts, serializes a root signature through its
