@@ -1229,6 +1229,11 @@
         "output": "schemas/0/mcp/tools/vm_logs/output.json"
       },
       {
+        "input": "schemas/0/mcp/tools/vm_metrics/input.json",
+        "name": "vm_metrics",
+        "output": "schemas/0/mcp/tools/vm_metrics/output.json"
+      },
+      {
         "input": "schemas/0/mcp/tools/vm_pull/input.json",
         "name": "vm_pull",
         "output": "schemas/0/mcp/tools/vm_pull/output.json"

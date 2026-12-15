@@ -2,6 +2,14 @@
   "$id": "https://osmates.com/schemas/0/cli/agent/wait.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "properties": {
+    "changedRegion": {
+      "items": {
+        "type": "integer"
+      },
+      "maxItems": 4,
+      "minItems": 4,
+      "type": "array"
+    },
     "frameId": {
       "type": "string"
     },

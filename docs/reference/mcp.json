@@ -7035,6 +7035,14 @@
       "name": "screen_wait",
       "outputSchema": {
         "properties": {
+          "changedRegion": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
           "frameId": {
             "type": "string"
           },
@@ -23539,7 +23547,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Returns the end of a machine's log: console (what the guest wrote to its serial console), worker (what OSMates logged while running it), events, or egress (what its filter decided while its network access was limited, also by the identifier of a machine since deleted, as vm_run's), at most 32 KiB.",
+      "description": "Returns the end of a machine's log, or reads forward from offset: console (what the guest wrote to its serial console), worker (what OSMates logged while running it), events, or egress (what its filter decided while its network access was limited, also by the identifier of a machine since deleted, as vm_run's), at most 32 KiB.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -23547,6 +23555,12 @@
             "description": "Default 16384.",
             "maximum": 32768,
             "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Start reading forward from this byte offset; omit to read the end.",
+            "maximum": 9007199254740991,
+            "minimum": 0,
             "type": "integer"
           },
           "source": {
@@ -23562,6 +23576,12 @@
           "vm": {
             "description": "Name, host name or ID.",
             "type": "string"
+          },
+          "wait_seconds": {
+            "description": "Wait up to this many seconds for new bytes when reading from offset; default 0.",
+            "maximum": 30,
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
@@ -23583,6 +23603,14 @@
           }
         },
         "properties": {
+          "nextOffset": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "offset": {
+            "minimum": 0,
+            "type": "integer"
+          },
           "source": {
             "$ref": "#/$defs/MachineLogSource"
           },
@@ -23627,6 +23655,109 @@
       ],
       "taskSupport": "forbidden",
       "title": "Read a virtual machine's logs"
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Returns live CPU utilization, memory, root disk usage, and top processes from a running machine's guest agent without running a shell command.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "vm": {
+            "description": "Name, host name or ID.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vm"
+        ],
+        "type": "object"
+      },
+      "name": "vm_metrics",
+      "outputSchema": {
+        "properties": {
+          "metrics": {
+            "properties": {
+              "cpuPercent": {
+                "type": "number"
+              },
+              "diskFreeBytes": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "diskTotalBytes": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "memoryAvailableBytes": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "memoryTotalBytes": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "processes": {
+                "items": {
+                  "properties": {
+                    "cpuPercent": {
+                      "type": "number"
+                    },
+                    "memoryBytes": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "name": {
+                      "properties": {
+                        "guestData": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "guestData"
+                      ],
+                      "type": "object"
+                    },
+                    "pid": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "memoryBytes",
+                    "name",
+                    "pid"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "diskFreeBytes",
+              "diskTotalBytes",
+              "memoryAvailableBytes",
+              "memoryTotalBytes",
+              "processes"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "metrics"
+        ],
+        "type": "object"
+      },
+      "profiles": [
+        "read-only",
+        "operator",
+        "full"
+      ],
+      "taskSupport": "forbidden",
+      "title": "Read live resource metrics of a virtual machine"
     },
     {
       "annotations": {

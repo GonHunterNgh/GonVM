@@ -9,6 +9,12 @@
       "minimum": 1,
       "type": "integer"
     },
+    "offset": {
+      "description": "Start reading forward from this byte offset; omit to read the end.",
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "type": "integer"
+    },
     "source": {
       "description": "Default console.",
       "enum": [
@@ -22,6 +28,12 @@
     "vm": {
       "description": "Name, host name or ID.",
       "type": "string"
+    },
+    "wait_seconds": {
+      "description": "Wait up to this many seconds for new bytes when reading from offset; default 0.",
+      "maximum": 30,
+      "minimum": 0,
+      "type": "integer"
     }
   },
   "required": [
