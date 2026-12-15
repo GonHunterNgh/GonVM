@@ -19,9 +19,9 @@ OSMates doesn't do ([ADR-0251](../../docs/adr/0251-windows-compatibility-pack-le
 - Upstream: <https://github.com/3Shain/dxmt>, `main` at `ca4f7fb1865e`, the v0.81 release (2026-12-08). Upstream builds
   DXMT for Wine; its native build has no single library, no interface for an embedder such as the render server, and
   no Direct3D 12. Upstream's Direct3D 12 is in `main` but not released: the v0.81 notes call it a super alpha with
-  no plan to ship it soon. As built here it reports feature level 11_1 at most, shader model 6.2 without 16-bit
-  shader operations, resource binding tier 2, no tiled resources and no wave operations, and it takes DXBC and DXIL
-  shaders, DXIL through airconv's DXIL converter.
+  no plan to ship it soon. As built here it reports feature level 11_1 at most, shader model 6.2 with wave operations
+  of 32 lanes and without 16-bit shader operations, resource binding tier 2 and no tiled resources, and it takes DXBC
+  and DXIL shaders, DXIL through airconv's DXIL converter.
 - Fork: `main` mirrors upstream's `main`. `osmates` is upstream's `main` at `ca4f7fb1865e` plus, in this order, each
   commit signed. None is for upstream, whose contribution rules refuse code an agent wrote.
   - Another fork of DXMT's native build, taken under DXMT's license with their authors kept, rebased onto
@@ -59,7 +59,7 @@ OSMates doesn't do ([ADR-0251](../../docs/adr/0251-windows-compatibility-pack-le
     as `D3D12_FEATURE_D3D12_OPTIONS1`'s `WaveLaneCountMin` and `WaveLaneCountMax`, and 32 such waves as
     `TotalLaneCount`, vkd3d-proton's count when the GPU's core count is unknown; Metal makes none public. Windows'
     D3D12 runtime refuses a driver's device whose lane counts are below 4 or out of order, wave operations or not,
-    so the zeros DXMT reported failed every Direct3D 12 device of a guest. `WaveOps` stays off.
+    so the zeros DXMT reported failed every Direct3D 12 device of a guest.
   - `bd25a1a` claims 16-bit shader operations only from shader model 6.2, which the runtime also checks: at 6.0 the
     claim failed the device too.
   - `5b1102a` takes empty stream output targets and predication turned off as the no-ops they are instead of
@@ -125,14 +125,29 @@ OSMates doesn't do ([ADR-0251](../../docs/adr/0251-windows-compatibility-pack-le
     GPU virtual address. On a compute program of 256 reads at constant rows it runs within 1.5% of `427fe00` and makes
     its pipeline in 105 ms against 70, and with dynamic rows it runs 6% faster; `0042151`'s bound cost 8% and 18%, and
     150 ms. `AIRCONV_VERSION` is 34, so the shader cache, whose version it is, drops what earlier converters made.
+  - `265923e` translates every wave and quad operation of shader model 6.0 to Metal's SIMD-group and quad-group
+    functions, for integers of 16, 32 and 64 bits, floats and bools, and reports `WaveOps` where the SIMD-group is 32
+    lanes wide. Windows' runtime refused the programs that use them, 12 of the pipelines of Godot 4.8's Truck Town among
+    them. In a pixel shader the wave operations leave helper lanes out, as Direct3D does and Metal's functions do not,
+    and quad operations keep them. A Metal vertex function can't read its lane, so there the lane comes from a ballot
+    and a prefix count. Doubles, which the device does not offer, are refused. `a1579bc` wraps a lane index past the
+    wave or the quad, for which Metal reads another lane or gives 0, and keeps the load that holds a loop's break block
+    inside its loop, without which a wave operation there counted every lane and not the lanes of its pass. `7a888fb`
+    makes no pipeline of a program that needs wave operations on a SIMD-group of another width, where the device does
+    not offer them, as Windows' runtime does.
+  - `417828e` and `567494c` give 0 for each part of a gather's offset that is undef once the program is optimized.
+    Metal's compiler service crashed on such a gather and the pipeline failed. DXC writes 0 for an offset a gather
+    leaves out, but Mesa's compiler, which makes Godot's DXIL, writes undef, so Godot 4.8's ambient occlusion,
+    reflection and upscaling programs made no pipeline. Gather's channel must be an immediate from 0 to 3, which
+    `96409b7` asks of Gather alone, as GatherCmp reads none.
 
   The series' own tests are in `tests/native`, offscreen suites that run on the Mac, here on an empty shader cache. The
-  Direct3D 11 suite's 240 checks pass on `71adb00`, from device creation and feature levels to draws, compute, queries,
+  Direct3D 11 suite's 240 checks pass on `96409b7`, from device creation and feature levels to draws, compute, queries,
   fences with the embedder's events, BC uploads, the embedder's shared memory behind dynamic buffers, `staging_recycle`,
   which reads each GPU copy whole over reused staging buffers, a freed texture's contents in the next of its size (its
   one check that fails on `c93d9b7`), and initial data over them, and the code DXMT links in: a geometry shader, a hull
-  and domain shader pair, msad4 against its definition and a 4x texture's sample positions. The Direct3D 12 suite's 279
-  checks pass on `71adb00`: the wave lane counts against the runtime's rules, shader model 6.2 and no feature claimed
+  and domain shader pair, msad4 against its definition and a 4x texture's sample positions. The Direct3D 12 suite's 434
+  checks pass on `96409b7`: the wave lane counts against the runtime's rules, shader model 6.2 and no feature claimed
   below its shader model, a list with the translation layers' resets, a shared committed texture opened by both APIs, a
   pipeline from a container with the DXIL part alone, a 6.2 compute program's raw buffer operations, raw, structured,
   atomic and four-word access through table views shorter than their buffers, raw and typed views with a first element,
@@ -140,11 +155,16 @@ OSMates doesn't do ([ADR-0251](../../docs/adr/0251-windows-compatibility-pack-le
   buffer and none, from DXC's DXIL and fxc's DXBC, a table CBV's rows past its size through both DXIL loads and fxc's
   DXBC, programs written by hand whose declarations are not DXIL's, each refused for its logged reason, against the
   unchanged one, 6.1's SV_ViewID drawn as 0 and its barycentrics refused against a drawing control, the three denormal
-  modes on the GPU's own handling, and a pixel shader with an unread input with no interpolation mode drawing its
-  colour. The lane counts fail on `eec93ca`, that pipeline on `e4bd0eb`, the shader model on `3cf9ffa`, the unread input
-  on `6d998c9`, the view bounds on `03c55f6`, the views past and longer than their buffer, the counters past it, the
-  float index and the byte-wide constant buffer load on `46b68fa`, the counter off the alignment and the CBV rows on
-  `427fe00`, and the counts of a counter left out on `0042151`.
+  modes on the GPU's own handling, a pixel shader with an unread input with no interpolation mode drawing its colour,
+  gathers and GatherCmp with their offsets and GatherCmp's channel undef, against DXC's, and the wave and quad
+  operations in compute, pixel and vertex shaders against the test's own reckoning, with lanes apart in branches and
+  loops, helper lanes from an edge and from discard, and lane indices past the wave. The lane counts fail on `eec93ca`,
+  that pipeline on `e4bd0eb`, the shader model on `3cf9ffa`, the unread input on `6d998c9`, the view bounds on
+  `03c55f6`, the views past and longer than their buffer, the counters past it, the float index and the byte-wide
+  constant buffer load on `46b68fa`, the counter off the alignment and the CBV rows on `427fe00`, the counts of a
+  counter left out on `0042151`, and the wave operations and undef gathers on `71adb00`. All 159 compute and 148
+  graphics programs of Godot 4.8's Truck Town make a pipeline on `96409b7`; on `71adb00`, 13 of the compute ones crashed
+  Metal's compiler when compiled fresh.
 - What the library does without a guest: `RenderServerTests` checks that the built library answers the interface
   version virglrenderer's Direct3D renderer checks and makes a Direct3D 11 device on the Mac's GPU, and that its
   Direct3D 12 makes a device whose wave lane counts Windows' runtime accepts, serializes a root signature through its
