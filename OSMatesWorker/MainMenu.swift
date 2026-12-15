@@ -41,6 +41,11 @@ enum MainMenu {
         menu.removeAllItems()
         guard let commands else { return }
         MachineMenus.fill(menu, from: commands.actions, placement: .machineWindowMenu, target: target)
+        let active: MachineAction = commands.canResumeAgent ? .resumeAgent : .takeControl
+        if let item = menu.items.first(where: { MachineMenus.action(of: $0) == active }) {
+            item.keyEquivalent = "c"
+            item.keyEquivalentModifierMask = [.command, .shift]
+        }
     }
 
     private static func item(with submenu: NSMenu) -> NSMenuItem {
@@ -135,6 +140,9 @@ enum MainMenu {
                 String(localized: "Capture Pointer"), #selector(MachineWindowController.togglePointerCapture(_:)), "p",
                 [.control, .command], to: menu)
         }
+        add(
+            String(localized: "Explicit Take Control"), #selector(MachineWindowController.toggleTakeoverPolicy(_:)),
+            to: menu)
         menu.addItem(.separator())
         let keys = NSMenuItem(title: SendKeysWords.menu, action: nil, keyEquivalent: "")
         keys.submenu = sendKeysMenu(traits: traits)

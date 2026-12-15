@@ -1,11 +1,12 @@
+import Foundation
 import OSMatesDomain
 import OSMatesPresentation
 import Testing
 
 // The person's pointer while an agent drives the machine and while they do (ADR-0085).
 @Suite struct SharedControlTests {
-    func watching() -> SharedControl {
-        var control = SharedControl()
+    func watching(policy: TakeoverPolicy = .instant) -> SharedControl {
+        var control = SharedControl(policy: policy)
         _ = control.watchingBegan()
         return control
     }
@@ -151,5 +152,48 @@ import Testing
         #expect(control.route(.drag(.left)) == .pass(counts: false))
         #expect(control.route(.release(.left)) == .pass(counts: false))
         #expect(control.route(.other(overDisplay: true)) == .pass(counts: false))
+    }
+
+    @Test func takeoverPreferenceDefaultsToExplicitAndPersists() {
+        let suite = "com.osmates.tests.takeover.\(UUID().uuidString)"
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        let preference = TakeoverPreference(suite: suite)
+        #expect(preference.policy == .explicit)
+
+        UserDefaults(suiteName: suite)?.set("invalid", forKey: TakeoverPreference.key)
+        #expect(TakeoverPreference(suite: suite).policy == .explicit)
+
+        preference.policy = .instant
+        #expect(TakeoverPreference(suite: suite).policy == .instant)
+
+        preference.policy = .explicit
+        #expect(TakeoverPreference(suite: suite).policy == .explicit)
+    }
+
+    @Test func explicitPolicyActivatesInactiveWindowAndDropsActiveInputsWithoutTakingControl() {
+        var control = watching(policy: .explicit)
+
+        #expect(control.route(press(key: false)) == .activate)
+        #expect(control.route(.drag(.left)) == .drop)
+        #expect(control.route(.release(.left)) == .drop)
+
+        #expect(control.route(press(key: true)) == .drop)
+        #expect(control.route(.drag(.left)) == .drop)
+        #expect(control.route(.release(.left)) == .drop)
+
+        #expect(control.route(scroll(.began, at: 1)) == .drop)
+        #expect(control.route(scroll(.changed, at: 1.1)) == .drop)
+        #expect(control.route(scroll(at: 2)) == .drop)
+        #expect(control.route(.gesture(overDisplay: true, phase: .began, at: 3)) == .drop)
+        #expect(control.route(press(overDisplay: false, key: false)) == .pass(counts: false))
+    }
+
+    @Test func instantPolicyPreservesLegacyTakeControl() {
+        var control = watching(policy: .instant)
+
+        #expect(control.route(press(key: true)) == .takeControl(activates: false))
+        #expect(control.route(.release(.left)) == .drop)
+        #expect(control.route(press(key: false)) == .takeControl(activates: true))
+        #expect(control.route(scroll(.began, at: 1)) == .takeControl(activates: false))
     }
 }

@@ -22,7 +22,7 @@ final class InputCapture {
     private var container: DisplayContainerView { surfaces[0].container }
     private var input: any DisplayInput { surfaces[0].input }
     private var router: KeyRouter<NSEvent>
-    private var shared = SharedControl()
+    private var shared = SharedControl(policy: TakeoverPreference().policy)
     private(set) var state: CaptureState
     private var monitor: LocalEventMonitor?
     private var voiceOver: NSKeyValueObservation?
@@ -121,6 +121,11 @@ final class InputCapture {
     // MARK: - An agent drives (ADR-0085)
 
     var isWatching: Bool { shared.isWatching }
+
+    var takeoverPolicy: TakeoverPolicy {
+        get { shared.policy }
+        set { shared.policy = newValue }
+    }
 
     // An agent that starts to drive ends the pointer's hold first (ADR-0113).
     func watchAgent() {
@@ -314,6 +319,12 @@ final class InputCapture {
                 }
                 return nil
             }
+            if shared.isWatching, shared.policy == .explicit {
+                if event.type == .keyDown {
+                    _ = NSApp.mainMenu?.performKeyEquivalent(with: event)
+                }
+                return nil
+            }
             let key = MacKeyEvent(event)
             let outcome = router.route(Self.routed(key), event, macModifiers: key.modifierKeys)
             if outcome.isTouch {
@@ -350,7 +361,9 @@ final class InputCapture {
             case .drop:
                 return nil
             case .activate:
-                personUsed?()
+                if !shared.isWatching {
+                    personUsed?()
+                }
                 bringUp(window)
                 return nil
             case .takeControl(let activates):

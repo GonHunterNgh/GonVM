@@ -1303,6 +1303,12 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         capture.capturePointer()
     }
 
+    @objc func toggleTakeoverPolicy(_ sender: Any?) {
+        let preference = TakeoverPreference()
+        preference.policy = preference.policy == .explicit ? .instant : .explicit
+        capture?.takeoverPolicy = preference.policy
+    }
+
     // Inside the person's paste, the one read of the pasteboard macOS allows without asking (ADR-0045).
     @objc func paste(_ sender: Any?) {
         let read = pasteboard.readForPaste()
@@ -1418,6 +1424,9 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
             let state = capture?.state ?? CaptureState()
             menuItem?.title = MachineText.captureItem(state.pointerMenuItem)
             return container != nil && model.traits.capturesPointer && (state.holdsPointer || state.machineTakesInput)
+        case #selector(toggleTakeoverPolicy(_:)):
+            menuItem?.state = TakeoverPreference().policy == .explicit ? .on : .off
+            return true
         case #selector(paste(_:)):
             return model.report.clipboard.map { $0.sharing.carriesToGuest && $0.channel.isReady } ?? false
         case #selector(takeControl(_:)):
