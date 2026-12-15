@@ -421,9 +421,9 @@ date: 2026-11-12
     the set for it, and Windows' D3D9On12 runs Direct3D 9, 8 and 7 and DirectDraw on it, so programs of every
     Direct3D version draw on the Mac's GPU. OSMates' fork of DXMT builds Direct3D 12, which upstream hasn't released,
     into every build's `libdxmt-native.dylib`, with directx-native's heap import, which maps a window of a guest's
-    shared memory as a heap for its upload and readback buffers. It reports feature level 11_1, shader model 6.0,
-    resource binding tier 2 and the wave lane counts Windows' runtime requires of a device, and takes DXIL as well as
-    DXBC. Whenever the render server runs Direct3D contexts, the renderer starts virglrenderer with
+    shared memory as a heap for its upload and readback buffers. It reports feature level 11_1, shader model 6.2
+    without 16-bit shader operations (the amendment of 2026-12-15), resource binding tier 2 and the wave lane counts
+    Windows' runtime requires of a device, and takes DXIL as well as DXBC. Whenever the render server runs Direct3D contexts, the renderer starts virglrenderer with
     `VIRGL_RENDERER_D3D12`, a flag of OSMates' fork, and names the bundled DXMT for the set. The worker reads
     `D3D12CreateDevice` from the library's export trie without loading DXMT: where it is, the set has the Direct3D 12
     and DXIL bits, 0xF7 where DXMT's Direct3D 11 alone gives 0xB6, and the context's process binds DXMT's Direct3D 12
@@ -696,3 +696,15 @@ date: 2026-11-12
   `VirglRendererTests.copiesBetweenVenusMemoryAndTexturesAsAKernelDriverPresents` runs with and without shared images:
   the copies both ways and on the display, a draw that samples the blob after the processor rewrote it, the copy of a
   plane Metal cannot take, and no plane in the layout query's answer for the typed blob.
+- The Windows amendment's Direct3D 12 is amended on 2026-12-15: DXMT reports shader model 6.2, not 6.0 (the fork's
+  `6d998c9` and `03c55f6`). Windows' runtime refuses a pipeline whose program's shader model is above the device's, and
+  Godot 4.8 builds every program for 6.2, so its Direct3D 12 renderer made no pipeline, with `E_INVALIDARG`, and drew a
+  black window. The converter takes 6.2's raw buffer operations, and 6.1's SV_ViewID as 0, as no pipeline has view
+  instancing. 16-bit shader operations, barycentrics and view instancing stay unclaimed, and the converter refuses a
+  program with SV_Barycentrics or GetAttributeAtVertex, and one that asks to keep 32-bit denormals, which programs run
+  here flush; one that asks for any mode or to flush them runs. `03c55f6` also gives a pixel shader input with no
+  interpolation mode Direct3D's default: Windows' DXBC converter leaves one so where a program declares an input it
+  never reads, as D3D9On12's untextured draws with texture coordinates do, and the converter refused the pipeline, so
+  those draws were dropped. DXMT's `tests/native` cover each case, and
+  `RenderServerTests.dxmtMakesADirect3D12DeviceForTheRenderer` reads the shader model and the 16-bit claim from the
+  built library.

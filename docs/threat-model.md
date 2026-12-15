@@ -1410,9 +1410,10 @@ These input surfaces have no fuzz target. The list includes features not yet imp
   sent upstream, that take what the guest sends: `befea98` builds a vertex shader's input layout without its input
   signature when no element reads one, `5b1102a` takes empty stream output targets and predication turned off as
   no-ops instead of aborting, `e2f5a1f` and `e4bd0eb` log a refused pipeline state's description and its shader
-  container's header, and `bd25a1a` and `aa10401` change what the device reports and the guest's runtime checks,
-  16-bit shader operations from shader model 6.2 alone and the wave lane counts; `c93d9b7` is the heap import and
-  `d9fa19c` the shared committed textures. DXMT's log goes to the system log, a context's process's first 200 lines
+  container's header, `bd25a1a`, `aa10401` and `6d998c9` change what the device reports and the guest's runtime
+  checks, no 16-bit shader operations, the wave lane counts and shader model 6.2, whose programs then reach DXIL's
+  converter, and `03c55f6` has the converter take an input with no interpolation mode and refuse kept denormals;
+  `c93d9b7` is the heap import and `d9fa19c` the shared committed textures. DXMT's log goes to the system log, a context's process's first 200 lines
   with the fork's `3cf9ffa`, so a guest that makes DXMT fail in a loop gets 200 lines in for each context it opens.
   Since this reaches every Windows guest by default, a guest that drives that decoder, DXMT or its DXIL converter into
   a fault gains the render server's process: the person's account without the worker's entitlements, as with Venus

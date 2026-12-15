@@ -76,9 +76,9 @@ struct RenderServerTests {
         }
     }
 
-    // DXMT's Direct3D 12 as a Direct3D context's process binds it: a device whose wave lane counts Windows' runtime
-    // accepts, the root signature serializer's own ABI, and the heap import, whose placed buffer maps the pages it was
-    // given.
+    // DXMT's Direct3D 12 as a Direct3D context's process binds it: a device whose wave lane counts and shader model
+    // Windows' runtime accepts, the root signature serializer's own ABI, and the heap import, whose placed buffer maps
+    // the pages it was given.
     @Test(.enabled(if: DXMTLibrary.direct3D12Path != nil)) func dxmtMakesADirect3D12DeviceForTheRenderer() throws {
         setenv("DXMT_LOG_PATH", "none", 1)
         let handle = try #require(
@@ -111,6 +111,15 @@ struct RenderServerTests {
         #expect(options1[1] >= 4, "WaveLaneCountMin, which the runtime refuses below 4 with wave operations or not")
         #expect(options1[1] <= options1[2], "WaveLaneCountMax")
         #expect(options1[3] >= options1[2], "TotalLaneCount")
+
+        // D3D12_FEATURE_SHADER_MODEL asked for 6.2, which Windows' runtime holds a program's shader model to, and
+        // D3D12_FEATURE_D3D12_OPTIONS4's Native16BitShaderOpsSupported, the third of three words, unclaimed.
+        var shaderModel: UInt32 = 0x62
+        #expect(withUnsafeMutableBytes(of: &shaderModel) { check(made, 7, $0.baseAddress!, 4) } == 0)
+        #expect(shaderModel == 0x62, "HighestShaderModel")
+        var options4 = [UInt32](repeating: 1, count: 3)
+        #expect(options4.withUnsafeMutableBytes { check(made, 23, $0.baseAddress!, 12) } == 0)
+        #expect(options4[2] == 0, "Native16BitShaderOpsSupported")
 
         // D3D12_ROOT_SIGNATURE_DESC with no parameters and ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT, at offset 32.
         let serialize = try function(
@@ -191,18 +200,33 @@ struct RenderServerTests {
             #expect(data.withUnsafeMutableBytes { check(made, 0xFFFF, $0.baseAddress!, 64) } != 0)
         }
 
+        // The store's scope is a process identifier, which an earlier process may have had, a render server's with
+        // DXMT's lines among them: entries from before this process started, or from another process, are not ours.
         let store = try OSLogStore(scope: .currentProcessIdentifier)
+        let started = try #require(Self.processStart())
+        let name = ProcessInfo.processInfo.processName
         var lines: [String] = []
         let deadline = ContinuousClock.now + .seconds(10)
         repeat {
-            lines = try store.getEntries().compactMap { $0 as? OSLogEntryLog }
-                .filter { $0.sender == RenderServer.direct3DLibrary }.map(\.composedMessage)
+            lines = try store.getEntries(at: store.position(date: started)).compactMap { $0 as? OSLogEntryLog }
+                .filter { $0.sender == RenderServer.direct3DLibrary && $0.process == name && $0.date >= started }
+                .map(\.composedMessage)
             if lines.contains(where: { $0.contains("200 lines logged") }) { break }
             Thread.sleep(forTimeInterval: 0.2)
         } while ContinuousClock.now < deadline
         #expect(lines.count <= 201, "\(lines.count) lines")
         #expect(lines.last?.contains("200 lines logged") == true, "\(lines.suffix(2))")
         #expect(lines.filter { $0.contains("unhandled feature 65535") }.count < 250)
+    }
+
+    // When this process started, from the kernel's record of it.
+    static func processStart() -> Date? {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var name: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        guard sysctl(&name, 4, &info, &size, nil, 0) == 0 else { return nil }
+        let start = info.kp_proc.p_starttime
+        return Date(timeIntervalSince1970: TimeInterval(start.tv_sec) + TimeInterval(start.tv_usec) / 1_000_000)
     }
 
     @Test func namesWhatKeepsVenusOff() throws {
