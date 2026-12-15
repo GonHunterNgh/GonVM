@@ -390,6 +390,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
             }
         } else {
             let accessory = ControlAccessory(target: self)
+            accessory.showsInFullScreen = FullScreenBannerPreference().isOn
             accessory.show(control)
             controlAccessory = accessory
             keepingContentSize { machineWindow.addTitlebarAccessoryViewController(accessory) }
@@ -939,6 +940,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         // Saved, a hide outlived a worker that ended in full screen.
         machineWindow.toolbar?.autosavesConfiguration = false
         machineWindow.toolbar?.isVisible = FullScreenToolbarPreference().isOn
+        controlAccessory?.showsInFullScreen = FullScreenBannerPreference().isOn
     }
 
     @objc func toggleToolbarInFullScreen(_ sender: Any?) {
