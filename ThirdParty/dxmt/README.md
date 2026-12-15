@@ -89,26 +89,39 @@ OSMates doesn't do ([ADR-0251](../../docs/adr/0251-windows-compatibility-pack-le
     constant for integers. Windows' DXBC converter leaves an input so where a program declares one it never reads, as
     D3D9On12's untextured draws with texture coordinates do, and the converter refused those pipelines, so the draws
     were dropped.
-  - `ae21be8` and `46b68fa` keep 6.2's raw buffer operations, which every byte address and structured buffer access of
-    a 6.2 program is, and buffer atomics inside the view, as the 32-bit buffer path does: the byte offset in 64 bits, a
+  - `ae21be8` keeps 6.2's raw buffer operations, which every byte address and structured buffer access of a 6.2
+    program is, and buffer atomics inside the view, as the 32-bit buffer path does: the byte offset in 64 bits, a
     32-bit word index checked against the view's length, loads past the end give 0, stores and atomics past it change
     nothing, and elements of other widths are refused. Root descriptors have no length and stay unchecked, as Direct3D
-    12 leaves them. They also check each operation's operand count before reading its operands, record raw buffer use
-    among a program's resources, and run a program that asks to keep 32-bit denormals as any other, logging it once:
-    6.2 has no capability bit for the mode, and Apple GPUs flush them.
+    12 leaves them. It also runs a program that asks to keep 32-bit denormals as any other, logging it once: 6.2 has
+    no capability bit for the mode, and Metal may flush denormals, with no control for it. `46b68fa` records raw
+    buffer use among a program's resources and names SV_Barycentrics' refusal.
+  - `427fe00` checks every `dx.op` call against DXC's declaration of its operation before the converter reads an
+    operand: the operand count and each operand's type, the overload among those DXC allows, in the resource scan,
+    the handle resolver and the emitter alike, with an operation DXC's table lacks or the converter does not take
+    refused. The table, `src/airconv/nt/dxil_signatures.hpp`, is generated from DXC v1.10.2611's
+    `DxilOperations.cpp` by `gen_dxil_signatures.py`. Every compile path then runs LLVM's verifier on the AIR before
+    the optimizer and refuses a program it fails. A guest's own declarations could have the converter read past a
+    call's operands, or build invalid IR that reached the optimizer and Metal: a float index made a pipeline before.
+    It also makes buffer views within their buffer when they are created, in 64 bits: a view running past the end
+    stops there, and one starting past it, or past what a 32-bit offset holds, is a null descriptor; before, a first
+    element past 32 bits of bytes wrapped to the buffer's start, and a view longer than its buffer reached the memory
+    placed after it. A counter outside its buffer is left out.
 
   The series' own tests are in `tests/native`, offscreen suites that run on the Mac. The Direct3D 11 suite's 216
   checks pass on `3cf9ffa`, from device creation and feature levels to draws, compute, queries, fences with the
   embedder's events, BC uploads, the embedder's shared memory behind dynamic buffers, and `staging_recycle`, which
   reads each GPU copy whole over reused staging buffers, a freed texture's contents in the next of its size (its one
-  check that fails on `c93d9b7`), and initial data over them. The Direct3D 12 suite's 97 checks pass on `46b68fa`:
+  check that fails on `c93d9b7`), and initial data over them. The Direct3D 12 suite's 130 checks pass on `427fe00`:
   the wave lane counts against the runtime's rules, shader model 6.2 and no feature claimed below its shader model, a
   list with the translation layers' resets, a shared committed texture opened by both APIs, a pipeline from a
-  container with the DXIL part alone, a 6.2 compute program's raw buffer operations, raw, structured and atomic access
-  through table views shorter than their buffers, 6.1's SV_ViewID drawn as 0 and its barycentrics refused against a
-  drawing control, the three denormal modes, and a pixel shader with an unread input with no interpolation mode
-  drawing its colour. The lane counts fail on `eec93ca`, that pipeline on `e4bd0eb`, the shader model on `3cf9ffa`, the
-  unread input on `6d998c9`, and the view bounds and the kept denormals on `03c55f6`.
+  container with the DXIL part alone, a 6.2 compute program's raw buffer operations, raw, structured, atomic and
+  four-word access through table views shorter than their buffers, views with a first element, starting past their
+  buffer and longer than it, programs written by hand whose declarations are not DXIL's against the unchanged one,
+  6.1's SV_ViewID drawn as 0 and its barycentrics refused against a drawing control, the three denormal modes on the
+  GPU's own handling, and a pixel shader with an unread input with no interpolation mode drawing its colour. The lane
+  counts fail on `eec93ca`, that pipeline on `e4bd0eb`, the shader model on `3cf9ffa`, the unread input on `6d998c9`,
+  the view bounds on `03c55f6`, and the views past and longer than their buffer and the float index on `46b68fa`.
 - What the library does without a guest: `RenderServerTests` checks that the built library answers the interface
   version virglrenderer's Direct3D renderer checks and makes a Direct3D 11 device on the Mac's GPU, and that its
   Direct3D 12 makes a device whose wave lane counts Windows' runtime accepts, serializes a root signature through its
