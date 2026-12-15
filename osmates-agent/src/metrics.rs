@@ -73,8 +73,11 @@ pub fn read() -> Result<Metrics, RpcError> {
         .expect("the metrics lock is never poisoned")
         .is_some();
 
-    let curr = if has_previous {
-        sample().map_err(|error| RpcError::system("cannot read guest metrics", &error))?
+    let (local_first, curr) = if has_previous {
+        (
+            None,
+            sample().map_err(|error| RpcError::system("cannot read guest metrics", &error))?,
+        )
     } else {
         let first =
             sample().map_err(|error| RpcError::system("cannot read guest metrics", &error))?;
@@ -90,22 +93,17 @@ pub fn read() -> Result<Metrics, RpcError> {
             process_percents: HashMap::new(),
             sampled_at: first.sampled_at,
         };
-        {
-            let mut guard = PREVIOUS_SAMPLE
-                .lock()
-                .expect("the metrics lock is never poisoned");
-            if guard.is_none() {
-                *guard = Some(first_state);
-            }
-        }
         std::thread::sleep(INITIAL_SAMPLE_WAIT);
-        sample().map_err(|error| RpcError::system("cannot read guest metrics", &error))?
+        let second =
+            sample().map_err(|error| RpcError::system("cannot read guest metrics", &error))?;
+        (Some(first_state), second)
     };
 
     let mut guard = PREVIOUS_SAMPLE
         .lock()
         .expect("the metrics lock is never poisoned");
-    let (cpu_percent, processes) = build_from_samples(guard.as_ref(), &curr);
+    let baseline = guard.as_ref().or(local_first.as_ref());
+    let (cpu_percent, processes) = build_from_samples(baseline, &curr);
     if guard
         .as_ref()
         .is_none_or(|prev| curr.cpu_total > prev.cpu_total)
