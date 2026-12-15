@@ -421,9 +421,9 @@ date: 2026-11-12
     the set for it, and Windows' D3D9On12 runs Direct3D 9, 8 and 7 and DirectDraw on it, so programs of every
     Direct3D version draw on the Mac's GPU. OSMates' fork of DXMT builds Direct3D 12, which upstream hasn't released,
     into every build's `libdxmt-native.dylib`, with directx-native's heap import, which maps a window of a guest's
-    shared memory as a heap for its upload and readback buffers. It reports feature level 11_1, shader model 6.2
-    without 16-bit shader operations (the amendment of 2026-12-15), resource binding tier 2 and the wave lane counts
-    Windows' runtime requires of a device, and takes DXIL as well as DXBC. Whenever the render server runs Direct3D
+    shared memory as a heap for its upload and readback buffers. It reports feature level 11_1, shader model 6.2 with
+    wave operations of 32 lanes and without 16-bit ones (the amendments of 2026-12-15), and resource binding tier 2,
+    and takes DXIL as well as DXBC. Whenever the render server runs Direct3D
     contexts, the renderer starts virglrenderer with `VIRGL_RENDERER_D3D12`, a flag of OSMates' fork, and names the
     bundled DXMT for the set. The worker reads
     `D3D12CreateDevice` from the library's export trie without loading DXMT: where it is, the set has the Direct3D 12
@@ -719,3 +719,13 @@ date: 2026-11-12
   those draws were dropped. DXMT's `tests/native` cover each case, and
   `RenderServerTests.dxmtMakesADirect3D12DeviceForTheRenderer` reads the shader model and the 16-bit claim from the
   built library.
+- The Windows amendment's Direct3D 12 is amended on 2026-12-15 for wave operations and gathers (the fork's `265923e` to
+  `96409b7`). DXMT reports shader model 6.0's wave operations with 32 lanes, the width of an Apple GPU's SIMD-group, and
+  the converter translates them to Metal's SIMD-group functions; on another width it reports none and makes no pipeline
+  of a program that needs them. Windows' runtime refuses such a program on a device without them, as it did 12 pipelines
+  of Godot 4.8's Truck Town. A pixel shader's wave operations leave helper lanes out, as Direct3D does, and a lane index
+  past the wave wraps. A gather's offset that the program leaves undef is 0: Metal's compiler service crashed on it and
+  the pipeline failed, as for Godot's ambient occlusion, reflection and upscaling programs, whose compiler writes undef
+  where DXC writes 0. In a Windows 11 guest every pipeline of Truck Town now builds; the game still draws nothing on
+  Direct3D 12, from a cause not found yet. DXMT's `tests/native` cover both changes, and
+  `RenderServerTests.dxmtMakesADirect3D12DeviceForTheRenderer` reads the wave claim and lane counts.

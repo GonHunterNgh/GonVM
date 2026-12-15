@@ -76,7 +76,7 @@ struct RenderServerTests {
         }
     }
 
-    // DXMT's Direct3D 12 as a Direct3D context's process binds it: a device whose wave lane counts and shader model
+    // DXMT's Direct3D 12 as a Direct3D context's process binds it: a device whose wave operations and shader model
     // Windows' runtime accepts, the root signature serializer's own ABI, and the heap import, whose placed buffer maps
     // the pages it was given.
     @Test(.enabled(if: DXMTLibrary.direct3D12Path != nil)) func dxmtMakesADirect3D12DeviceForTheRenderer() throws {
@@ -108,6 +108,7 @@ struct RenderServerTests {
             made, 13, as: (@convention(c) (Object, UInt32, UnsafeMutableRawPointer, UInt32) -> Int32).self)
         var options1 = [UInt32](repeating: 0, count: 6)
         #expect(options1.withUnsafeMutableBytes { check(made, 8, $0.baseAddress!, 24) } == 0)
+        #expect(options1[0] == (options1[1] == 32 ? 1 : 0), "WaveOps, which the converter lays out for 32 lanes")
         #expect(options1[1] >= 4, "WaveLaneCountMin, which the runtime refuses below 4 with wave operations or not")
         #expect(options1[1] <= options1[2], "WaveLaneCountMax")
         #expect(options1[3] >= options1[2], "TotalLaneCount")
