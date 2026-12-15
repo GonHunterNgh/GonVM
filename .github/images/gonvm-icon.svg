@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="GonVM logo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="shieldFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.06"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded macOS squircle base -->
+  <rect x="2" y="2" width="92" height="92" rx="22" fill="url(#bg)" stroke="#334155" stroke-width="1.5"/>
+
+  <!-- Subtle Apple Silicon chip pins -->
+  <g stroke="#38BDF8" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round">
+    <line x1="32" y1="12" x2="32" y2="18"/>
+    <line x1="48" y1="10" x2="48" y2="17"/>
+    <line x1="64" y1="12" x2="64" y2="18"/>
+    <line x1="32" y1="78" x2="32" y2="84"/>
+    <line x1="48" y1="79" x2="48" y2="86"/>
+    <line x1="64" y1="78" x2="64" y2="84"/>
+    <line x1="12" y1="36" x2="18" y2="36"/>
+    <line x1="12" y1="52" x2="18" y2="52"/>
+    <line x1="78" y1="36" x2="84" y2="36"/>
+    <line x1="78" y1="52" x2="84" y2="52"/>
+  </g>
+
+  <!-- View-Only Shield outline -->
+  <path d="M48 18 L73 27.5 V48.5 C73 63.5 62.2 74.2 48 79 C33.8 74.2 23 63.5 23 48.5 V27.5 Z"
+        fill="url(#shieldFill)" stroke="url(#accent)" stroke-width="2.6" stroke-linejoin="round"/>
+
+  <!-- Crisp geometric G monogram -->
+  <path d="M58.5 39.5 C56.2 36.2 52.4 34.2 48 34.2 C40.5 34.2 35 39.8 35 47.5 C35 55.2 40.5 60.8 48.2 60.8 C55.2 60.8 60.2 56.2 60.5 49.4 H48.8 V44.8 H65.5 V48.2 C65.5 58.4 58.3 65.5 48.1 65.5 C37.6 65.5 29.8 58 29.8 47.5 C29.8 37 37.6 29.5 48 29.5 C54.2 29.5 59.5 32.2 62.6 36.6 Z"
+        fill="url(#accent)"/>
+</svg>

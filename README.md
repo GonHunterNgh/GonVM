@@ -1,136 +1,116 @@
-<img src=".github/images/icon.png" width="96" height="96" alt="OSMates icon">
+<p align="center">
+  <img src=".github/images/gonvm-icon.svg" width="88" height="88" alt="GonVM icon">
+</p>
 
-# OSMates
+<h1 align="center">GonVM</h1>
 
-Run Windows, Linux and macOS virtual machines on your Mac. Let an AI agent drive them.
+<p align="center">
+  <strong>AI-Native, Low-Overhead Virtual Machine Debug Studio for Apple Silicon</strong>
+</p>
 
-OSMates is open source under the [MIT License](LICENSE).
-[Why OSMates](https://osmates.com/docs/why-osmates) lists what it's built on and what's free, with a link to check each
-fact.
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981.svg" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/Platform-Apple%20Silicon%20(macOS%2026.4%2B)-0F172A.svg" alt="Apple Silicon macOS">
+  <img src="https://img.shields.io/badge/Core-Swift%206.4%20%2B%20Rust-F05138.svg" alt="Swift 6.4 and Rust">
+  <img src="https://img.shields.io/badge/Protocol-MCP%20Real--Time-38BDF8.svg" alt="MCP Real-Time">
+</p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/images/showcase-dark.jpg">
-  <img src=".github/images/showcase-light.jpg" alt="Windows 11, Omarchy and macOS machine windows in OSMates.">
-</picture>
+> **Independent Fork Notice:** **GonVM** is an independent open-source derivative built from the [OSMates](https://github.com/osmates/osmates) virtualization engine under the [MIT License](LICENSE). It is **not** the official OSMates application and is not affiliated with or endorsed by TablePro.
 
-Used with permission from Microsoft. Microsoft and Windows are trademarks of the Microsoft group of companies.<br>
-Mac and macOS are trademarks of Apple Inc., registered in the U.S. and other countries and regions.<br>
-Linux® is the registered trademark of Linus Torvalds in the U.S. and other countries.
+Run Windows 11 ARM64, Linux, and macOS virtual machines natively on Apple Silicon — tuned specifically for **uninterrupted AI agent debugging**, **minimal host RAM/GPU overhead**, and **sub-2 ms real-time screen & telemetry streaming over MCP**.
 
-## Run your machines
+---
 
-Create a machine in the app or from Terminal.
-Quit the app and your machines keep running.
+## Why GonVM? (Enhancements Over Upstream)
 
-- Install Windows 11 from Microsoft's Arm64 ISO, with setup and sign-in done for you.
-- Pick a Linux image and let OSMates download it and check its signature.
-- Install macOS from Apple's restore image.
-- Take a snapshot before a change. Revert if it breaks the machine.
-- Run programs and copy files through the guest agent.
-- Give your AI agent a desktop to work in over MCP.
+### 1. View-Only Shield (`⌘⇧C` Explicit Takeover)
+- Defaults to **explicit takeover** (`TakeoverPolicy.explicit`) instead of instant hijack.
+- Accidental clicks, trackpad scrolls, or stray keystrokes inside the VM window **never pause an active AI agent run**.
+- Press `⌘⇧C` (or click **Take Control**) when you intentionally want to intervene, with an optional **Auto-Resume Timer** countdown on the control banner.
 
-Windows runs on the OSMates engine, written in Swift on Apple's Hypervisor framework.
-macOS and, by default, Linux run on Apple Virtualization.
-A Linux server can run on the OSMates engine instead.
+### 2. Dual-Lane Agent Control & Edge-to-Edge Fullscreen
+- Splits agent operations into `ControlLane.background` (`vm_exec` non-desktop, `vm_push`, `vm_write_file`) and `ControlLane.interactiveUI` (`input_actions`, `element_action`) so headless commands and file sync keep running even while the interactive UI lane is paused.
+- Fixes the pause-gate race condition around `element_action`.
+- Pure edge-to-edge fullscreen by default (`FullScreenToolbarPreference` and `FullScreenBannerPreference` default to `false`).
 
-## Requirements
+### 3. Apple Silicon RAM, GPU & Disk Optimization
+- **`PerformanceProfile.debugLight`:** Caps Virgl/GPU budgets to **`512 MiB`** resource/mapped memory and **`16`** contexts (down from `1–8 GiB` / `64` contexts).
+- **Occlusion-Aware Display Pacing:** `ScanoutView` automatically pauses its `CADisplayLink` when the VM window is occluded or miniaturized, and lowers `preferredFrameRateRange` when unfocused.
+- **Linux Virtio Memory Ballooning:** Attaches `VZVirtioTraditionalMemoryBalloonDeviceConfiguration` and responds to macOS `DispatchSourceMemoryPressure` events via `MemoryBalloonController`.
+- **Disk & Snapshot Hygiene:** Automatic shutdown compaction (`DiskCompactionPolicy`, threshold `50,000` fragmented blocks) and `autoSnapshotForAgents: false` opt-out for fast-dev VMs.
 
-You need macOS 26.4 or later on a Mac with Apple silicon.
-USB devices in machines, 3D acceleration and Secure Boot for Linux on Apple Virtualization, and unattended setup of
-macOS machines need macOS 27.
-See [system requirements](https://osmates.com/docs/requirements) for memory and disk space.
-Windows needs your own license.
+### 4. Real-Time MCP Streaming, Dirty-Rect Vision & Live Guest Metrics
+- **Long-Poll Incremental Logs:** `vm_logs` supports `offset` + `wait_seconds` (`0...30`) and returns `nextOffset` for low-latency log tailing without blind polling.
+- **Debounced Screen Subscriptions:** Subscribe to `osmates://{vm}/screen` (`250 ms` debounce) with `notifications/message` push notifications.
+- **Fast Vision Pipeline:** Direct `CGImage` → JPEG encoding (eliminating PNG roundtrips), `32×32` `FrameDiffBox` dirty-rect detection exposed as `changedRegion` on `screen_wait`, crop-before-OCR with coordinate remapping, and a bounded LRU `OCRFrameCache`.
+- **Cross-Platform Live Metrics (`vm_metrics`):** Rust guest agent `metrics/read` RPC streams live CPU %, RAM, root disk usage, and top 10 processes on macOS, Linux, and Windows guests.
 
-## Get OSMates
+### 5. Crash-Safe Atomic File Transfers & Trusted Folders
+- Windows guest agent opens files with `FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE` to eliminate transient `os error 32` sharing violations under Windows Defender/Search Indexer.
+- Multi-chunk uploads stage to `.<name>.osmates-part` and finalize atomically via `file/commit` (preserving existing Unix permissions when `mode` is omitted, with automatic fallback for legacy v0.2.0 guests).
+- `TrustedWorkspaceFolders` (`OSMATES_TRUSTED_FOLDERS` env var or `TrustedTransferFolders` preference) streamlines transfers while rejecting protected OS paths.
 
-OSMates is in beta. It's early. Expect bugs.
+---
 
-Download the official app from the [latest release](https://github.com/osmates/osmates/releases). It needs macOS 26.4 or
-later on Apple silicon. It runs Free, and Pro once you sign in with [Pro early access](https://osmates.com/pricing).
-Follow the [installation guide](https://osmates.com/docs/install).
-Read [what isn't there yet](https://osmates.com/docs/not-yet) and the [known issues](https://osmates.com/docs/known-issues) before you start.
+## Measured Apple M5 Benchmarks
 
-You can also [build OSMates from source](#build-from-source).
+Measured on **Apple M5 · 24 GiB Unified Memory · macOS 27.2.1 · Swift 6.4.2 (`release`)** via [`scripts/test/benchmark-fork.sh`](scripts/test/benchmark-fork.sh). Full verification matrix in [`reports/benchmark-fork.md`](reports/benchmark-fork.md).
 
-## Quick start
+| Benchmark | Upstream / Baseline | GonVM | Improvement |
+|---|---:|---:|---|
+| **Screenshot Encode** (`2560×1440`, 20 iters) | `23.52 ms` (PNG roundtrip → JPEG) | **`3.19 ms`** (Direct `CGImage` → JPEG) | **`7.37×` faster** (identical `60,354` B) |
+| **`FrameDiffBox` Dirty-Rect Scan** (`3416×1972` BGRA, ~26.9 MiB/frame) | Full-frame OCR / upload | **`1.11 ms`** (`160×96@(800,384)`, `0.228%` screen) | Sub-2 ms change localization |
+| **`OCRFrameCache` Bounded LRU Hit** (10,000 lookups, cap 16) | Full Vision OCR pass | **`0.020 µs`** (`20 ns`, `10000/10000` hits) | Instant repeated `screen_text` |
+| **Staged Atomic Commit** (`16 MiB` / `32 × 512 KiB` chunks + SHA-256) | Direct overwrite (partial-file risk) | **`5.32 ms`** (`3,009.4 MiB/s`, SHA-256 verified) | Crash-safe atomic swap |
 
-Open OSMates once to register its background service.
-In Settings > Command Line, turn on **osmates in Terminal** and **Add ~/.local/bin to the PATH**.
-Then open a new Terminal window.
+---
 
-Try a command in a Debian machine:
+## Local Build & Verification (Apple Silicon)
 
-```sh
-osmates vm create dev --image debian-13
-osmates vm start dev --wait agent
-osmates vm exec dev -- uname -a
-osmates vm stop dev
-```
+GonVM includes local ad-hoc signing (`Configs/LocalFork.xcconfig`, `OSMatesWorker/OSMatesWorkerLocal.entitlements`) and framework bootstrapping so you can build, test, and benchmark locally without a paid Developer ID certificate.
 
-To use the app instead, choose Create Debian Machine in the welcome window.
-[Connect an AI agent](https://osmates.com/docs/agents) when you're ready to give it work.
-
-## Free, Pro and Team
-
-OSMates Free is for any use, work included, and needs no account.
-This repository holds all of OSMates, Pro's features included, except one private package, `Packages/OSMatesEdition/Pro`, which signs in to the account that sets each Mac's edition.
-The official app from osmates.com adds it.
-[Choose an edition](https://osmates.com/docs/editions) says what Pro and Team add.
-
-A build from source has no account and sends nothing.
-Before OSMates 1.0, it runs everything. From 1.0, it runs as Free.
-Free runs every system, with snapshots, clones, shared folders, networks, remote connections, and agents over the
-command line and MCP.
-
-## Build from source
-
-You need an Apple silicon Mac with macOS 27, Xcode 27.1 or later, [rustup](https://rustup.rs) and Homebrew.
-The first build also makes libtpms and the renderer for accelerated Linux guests, which takes a while and up to 30 GB of
-free disk.
+**Requirements:** Apple Silicon Mac, macOS 26.4+ (macOS 27 recommended), Xcode 27.1+, [rustup](https://rustup.rs), Homebrew.
 
 ```sh
-git clone https://github.com/osmates/osmates.git
-cd osmates
-brew install autoconf automake libtool meson ninja cmake pkgconf python@3.14 llvm spirv-llvm-translator spirv-tools
-xcodebuild -downloadComponent MetalToolchain
-make check
-make build XCODEBUILD_FLAGS=CODE_SIGNING_ALLOWED=NO
+git clone https://github.com/GonHunterNgh/GonVM.git
+cd GonVM
+
+# 1. Install native build dependencies
+brew install autoconf automake libtool meson ninja cmake pkgconf llvm spirv-llvm-translator spirv-tools
+
+# 2. Bootstrap local XCFrameworks (libtpms + CVirgl + renderer)
+sh scripts/build/bootstrap-local-frameworks.sh
+
+# 3. Build CLI / worker locally (use --headless-cli in non-GUI terminals)
+sh scripts/build/local-dev-build.sh --headless-cli
+
+# 4. Build 3-platform Rust guest agents (macOS .pkg, Linux musl, Windows ARM64)
+bash scripts/build/build-guest-agent.sh .build/agent
+
+# 5. Run unit tests & M5 micro-benchmarks
+swift test --package-path Packages/OSMatesKit --filter RepositoryChecks
+(cd osmates-agent && cargo test --locked)
+sh scripts/test/benchmark-fork.sh
 ```
 
-`make check` runs lint and the unit tests. The unsigned build compiles every program, as CI does, but can't run
-machines. A build that runs machines is signed by the OSMates team for now:
-[Setup](docs/development/setup.md#signing) explains what a build outside that team can do.
-[Building](docs/development/building.md) lists the make targets, and the [development docs](docs/development/index.md)
-cover testing and releases.
+> **Note on internal identifiers:** Internal Swift package targets (`OSMatesCore`, `OSMatesKit`), CLI command names, and MCP URIs are intentionally preserved to maintain clean upstream mergeability (`upstream/main`) and drop-in MCP client compatibility.
 
-## Read the docs
+---
 
-Read the [user guide at osmates.com/docs](https://osmates.com/docs).
-Its source is [osmates/docs](https://github.com/osmates/docs).
-The [command-line guide](https://osmates.com/docs/cli) covers scripting.
-The [architecture overview](docs/architecture.md) explains how the parts fit together.
-See the [threat model](docs/threat-model.md) for trust boundaries and limits.
+## Documentation
 
-## Ask a question or report a problem
+- [`AUDIT_NOTES.md`](AUDIT_NOTES.md) — Deep codebase audit and upstream critique.
+- [`PLAN.md`](PLAN.md) — 14-task architecture & optimization plan.
+- [`reports/benchmark-fork.md`](reports/benchmark-fork.md) — Real M5 benchmark numbers and full verification matrix.
+- [`reports/opencode_tester_log.md`](reports/opencode_tester_log.md) — Independent OpenCode QA verification log.
+- [`docs/architecture.md`](docs/architecture.md) — Core hypervisor, XPC, and guest agent architecture.
+- [`docs/threat-model.md`](docs/threat-model.md) — Trust boundaries and sandboxing limits.
 
-Ask how to do something in [Q&A on GitHub Discussions](https://github.com/osmates/osmates/discussions/categories/q-a).
-Search it first, since someone may have asked already.
-Report a bug or request a feature in [GitHub issues](https://github.com/osmates/osmates/issues/new/choose).
-Beta testers can also [post in the feedback forum](https://osmates.com/docs/report-a-problem).
+---
 
-Report a vulnerability privately, as [SECURITY.md](SECURITY.md) explains. Never in a public issue or discussion.
+## Credits, Trademarks & License
 
-## Contribute
-
-Read [Contributing](CONTRIBUTING.md) before you open a pull request.
-Every commit needs a sign-off under the Developer Certificate of Origin: `git commit -s` adds it.
-Follow the [Code of Conduct](CODE_OF_CONDUCT.md) in issues and reviews.
-
-## License
-
-The code is under the [MIT License](LICENSE). A build you make from it is yours under that license.
-The official app from osmates.com adds a private package under the [OSMates License Agreement](docs/legal/eula.md).
-The MIT License doesn't cover the OSMates name and icon. [TRADEMARKS.md](TRADEMARKS.md) says how you may use them, and
-that a build you share needs a name and icon of its own.
-See [third-party licenses and notices](ThirdParty/README.md#licenses-and-notices) for the components OSMates includes
-and downloads.
+- **Upstream Engine:** Built upon the open-source [OSMates](https://github.com/osmates/osmates) project (`Copyright (c) 2026 TablePro`), distributed under the [MIT License](LICENSE).
+- **GonVM Modifications:** `Copyright (c) 2026 Nguyen Thoai (GonHunterNgh)`, also licensed under the [MIT License](LICENSE).
+- **Trademarks:** GonVM is an independent fork and is not the official OSMates app. See [TRADEMARKS.md](TRADEMARKS.md) for TablePro's trademark policy and [ThirdParty/README.md](ThirdParty/README.md#licenses-and-notices) for third-party open-source notices.
+- Microsoft and Windows are trademarks of the Microsoft group of companies. Mac, macOS, and Apple Silicon are trademarks of Apple Inc. Linux® is the registered trademark of Linus Torvalds.
