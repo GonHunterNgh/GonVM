@@ -1,4 +1,5 @@
 import AppKit
+import OSMatesDomain
 import QuartzCore
 
 // The Metal layer a scanout is drawn on, at the window's pixels. One that refreshes itself presents at each refresh of
@@ -10,22 +11,52 @@ public final class ScanoutView: NSView {
     public let metalLayer: CAMetalLayer
     private let refreshesItself: Bool
     private var link: CADisplayLink?
+    private var windowObservers: [any NSObjectProtocol] = []
 
-    public init(source: any ScanoutSource, refreshesItself: Bool = true) {
+    public var performanceProfile: PerformanceProfile = .standard {
+        didSet {
+            guard performanceProfile != oldValue else { return }
+            applyFrameRateRange()
+        }
+    }
+
+    public var isDisplayLinkPaused: Bool {
+        link?.isPaused ?? true
+    }
+
+    var displayLinkFrameRateRange: CAFrameRateRange? {
+        link?.preferredFrameRateRange
+    }
+
+    public static func shouldPauseDisplayLink(isVisible: Bool, isMiniaturized: Bool) -> Bool {
+        !isVisible || isMiniaturized
+    }
+
+    public init(
+        source: any ScanoutSource, refreshesItself: Bool = true, performanceProfile: PerformanceProfile = .standard
+    ) {
         metalLayer = CAMetalLayer.scanout(on: source.metalDevice)
         presenter = ScanoutPresenter(source: source, layer: metalLayer)
         self.refreshesItself = refreshesItself
+        self.performanceProfile = performanceProfile
         super.init(frame: .zero)
         wantsLayer = true
         layerContentsRedrawPolicy = .never
         presenter.isVisible = { [weak self] in
-            self?.window.map { $0.occlusionState.contains(.visible) && !$0.isMiniaturized } ?? false
+            self?.window.map {
+                !Self.shouldPauseDisplayLink(
+                    isVisible: $0.occlusionState.contains(.visible), isMiniaturized: $0.isMiniaturized)
+            } ?? false
         }
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         nil
+    }
+
+    isolated deinit {
+        stop()
     }
 
     public override func makeBackingLayer() -> CALayer {
@@ -52,11 +83,57 @@ public final class ScanoutView: NSView {
         super.viewDidMoveToWindow()
         link?.invalidate()
         link = nil
+        clearWindowObservers()
         sizeDrawable()
-        guard refreshesItself, window != nil else { return }
+        guard refreshesItself, let window else { return }
         let link = displayLink(target: presenter, selector: #selector(ScanoutPresenter.step(_:)))
-        link.add(to: .main, forMode: .common)
         self.link = link
+        applyFrameRateRange()
+        updateDisplayLinkPauseState(for: window)
+        link.add(to: .main, forMode: .common)
+        observeWindowState(window)
+    }
+
+    private func applyFrameRateRange() {
+        link?.preferredFrameRateRange = CAFrameRateRange(
+            minimum: 15, maximum: Float(performanceProfile.maxFrameRate),
+            preferred: Float(performanceProfile.preferredFrameRate))
+    }
+
+    private func observeWindowState(_ window: NSWindow) {
+        let center = NotificationCenter.default
+        let names: [Notification.Name] = [
+            NSWindow.didChangeOcclusionStateNotification,
+            NSWindow.didMiniaturizeNotification,
+            NSWindow.didDeminiaturizeNotification,
+        ]
+        windowObservers = names.map { name in
+            center.addObserver(forName: name, object: window, queue: nil) { [weak self] notification in
+                let forcePaused = notification.name == NSWindow.didMiniaturizeNotification
+                if Thread.isMainThread {
+                    MainActor.assumeIsolated { self?.updateDisplayLinkPauseState(forcePaused: forcePaused) }
+                } else {
+                    DispatchQueue.main.async {
+                        MainActor.assumeIsolated { self?.updateDisplayLinkPauseState(forcePaused: forcePaused) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func clearWindowObservers() {
+        windowObservers.forEach(NotificationCenter.default.removeObserver)
+        windowObservers = []
+    }
+
+    private func updateDisplayLinkPauseState(for window: NSWindow? = nil, forcePaused: Bool = false) {
+        guard let activeWindow = window ?? self.window else {
+            link?.isPaused = true
+            return
+        }
+        let isVisible = activeWindow.occlusionState.contains(.visible)
+        let isMiniaturized = forcePaused || activeWindow.isMiniaturized
+        link?.isPaused = Self.shouldPauseDisplayLink(isVisible: isVisible, isMiniaturized: isMiniaturized)
     }
 
     private func sizeDrawable() {
@@ -68,5 +145,6 @@ public final class ScanoutView: NSView {
     public func stop() {
         link?.invalidate()
         link = nil
+        clearWindowObservers()
     }
 }

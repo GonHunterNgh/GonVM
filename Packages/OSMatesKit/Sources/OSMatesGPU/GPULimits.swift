@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesDomain
 
 // What one guest may have the renderer hold in the Mac's memory, checked before the renderer allocates it.
 public struct GPULimits: Equatable, Sendable {
@@ -44,6 +45,19 @@ public struct GPULimits: Equatable, Sendable {
         limits.contexts = 4 * limits.serverContexts
         return limits
     }()
+
+    public static func forProfile(_ profile: PerformanceProfile, windows: Bool = false) -> GPULimits {
+        var limits = windows ? Self.windows : Self.standard
+        switch profile {
+        case .standard:
+            return limits
+        case .debugLight:
+            limits.resourceBytes = 512 << 20
+            limits.mappedBytes = 512 << 20
+            limits.serverContexts = 16
+            return limits
+        }
+    }
 
     // The host-visible region's size in the guest's address space; only what is mapped takes the Mac's memory.
     public static let hostVisibleSize: UInt64 = 4 << 30
