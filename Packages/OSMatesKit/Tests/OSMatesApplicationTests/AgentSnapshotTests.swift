@@ -73,7 +73,7 @@ import Testing
     @Test func fastDevOptOutSkipsAutomaticAgentSessionSnapshot() async throws {
         var config = try await world.machine()
         config.autoSnapshotForAgents = false
-        try await world.store.save(config)
+        try await world.store.update(config)
         try await world.grant([.snapshots], on: .machine("dev"))
         let gate = world.gate(try await world.session())
 
