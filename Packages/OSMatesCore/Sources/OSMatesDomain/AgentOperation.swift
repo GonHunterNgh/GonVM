@@ -48,6 +48,13 @@ public struct MachineFacts: Hashable, Sendable {
     }
 }
 
+// How an agent operation shares the machine's lease with the person's UI session.
+public enum ControlLane: Hashable, Sendable {
+    case none
+    case background
+    case interactiveUI
+}
+
 // One thing an agent's request does to one target, and what it needs for it (ADR-0077 point 3).
 public struct AgentOperation: Hashable, Sendable {
     // What a profile allows, and what each MCP tool declares.
@@ -84,21 +91,23 @@ public struct AgentOperation: Hashable, Sendable {
     // Nil for what needs no grant, such as a session's own job.
     public var target: PermissionTarget?
     public var scopes: Set<AgentScope>
+    // Which lease lane the operation uses; interactiveUI stops on person takeover, background continues.
+    public var controlLane: ControlLane
     // The machine's lease, which the session takes when it is free.
-    public var needsControl: Bool
+    public var needsControl: Bool { controlLane != .none }
     // Runs or types in the guest, where a share's folder of the Mac is within reach.
     public var reachesGuest: Bool
     // Asked each time, as what Undo Agent Session cannot undo.
     public var question: ApprovalSubject?
 
     public init(
-        kind: Kind, target: PermissionTarget?, scopes: Set<AgentScope> = [], needsControl: Bool = false,
+        kind: Kind, target: PermissionTarget?, scopes: Set<AgentScope> = [], controlLane: ControlLane = .none,
         reachesGuest: Bool = false, question: ApprovalSubject? = nil
     ) {
         self.kind = kind
         self.target = target
         self.scopes = scopes
-        self.needsControl = needsControl
+        self.controlLane = controlLane
         self.reachesGuest = reachesGuest
         self.question = question
     }
@@ -118,19 +127,20 @@ public struct AgentOperation: Hashable, Sendable {
 
     public static func writeFiles(_ machine: MachineFacts) -> AgentOperation {
         AgentOperation(
-            kind: .writeFiles, target: .machine(machine.id), scopes: [.guestFiles], needsControl: true,
+            kind: .writeFiles, target: .machine(machine.id), scopes: [.guestFiles], controlLane: .background,
             reachesGuest: true)
     }
 
     public static func input(_ machine: MachineFacts) -> AgentOperation {
         AgentOperation(
-            kind: .input, target: .machine(machine.id), scopes: [.input], needsControl: true, reachesGuest: true)
+            kind: .input, target: .machine(machine.id), scopes: [.input], controlLane: .interactiveUI,
+            reachesGuest: true)
     }
 
     public static func execute(_ process: GuestProcessRequest, on machine: MachineFacts) -> AgentOperation {
         AgentOperation(
             kind: .execute, target: .machine(machine.id), scopes: [execution(of: process, on: machine)],
-            needsControl: true, reachesGuest: true)
+            controlLane: process.runsOnDesktop ? .interactiveUI : .background, reachesGuest: true)
     }
 
     // Input, output, waits and signals of a process the session started, which needed its scope then.
@@ -139,32 +149,34 @@ public struct AgentOperation: Hashable, Sendable {
     }
 
     public static func snapshot(_ machine: MachineFacts) -> AgentOperation {
-        AgentOperation(kind: .snapshot, target: .machine(machine.id), scopes: [.snapshots], needsControl: true)
+        AgentOperation(
+            kind: .snapshot, target: .machine(machine.id), scopes: [.snapshots], controlLane: .interactiveUI)
     }
 
     public static func revert(_ machine: MachineFacts) -> AgentOperation {
-        AgentOperation(kind: .revert, target: .machine(machine.id), scopes: [.snapshots], needsControl: true)
+        AgentOperation(kind: .revert, target: .machine(machine.id), scopes: [.snapshots], controlLane: .interactiveUI)
     }
 
     public static func start(_ machine: MachineFacts) -> AgentOperation {
-        AgentOperation(kind: .start, target: .machine(machine.id), scopes: [.lifecycle], needsControl: true)
+        AgentOperation(kind: .start, target: .machine(machine.id), scopes: [.lifecycle], controlLane: .interactiveUI)
     }
 
     public static func stop(_ machine: MachineFacts) -> AgentOperation {
-        AgentOperation(kind: .stop, target: .machine(machine.id), scopes: [.lifecycle], needsControl: true)
+        AgentOperation(kind: .stop, target: .machine(machine.id), scopes: [.lifecycle], controlLane: .interactiveUI)
     }
 
     // A machine the client did not make asks each time: its disks and snapshots go with it.
     public static func delete(_ machine: MachineFacts, by client: String) -> AgentOperation {
         AgentOperation(
-            kind: .delete, target: .machine(machine.id), scopes: [.lifecycle], needsControl: true,
+            kind: .delete, target: .machine(machine.id), scopes: [.lifecycle], controlLane: .interactiveUI,
             question: machine.creator == client
                 ? nil : .deleteMachine(machine: machine.id, name: machine.name, snapshots: machine.snapshotCount))
     }
 
     // The session's snapshot comes first, so Undo gives the disk back with its size.
     public static func growDisk(_ machine: MachineFacts) -> AgentOperation {
-        AgentOperation(kind: .growDisk, target: .machine(machine.id), scopes: [.lifecycle], needsControl: true)
+        AgentOperation(
+            kind: .growDisk, target: .machine(machine.id), scopes: [.lifecycle], controlLane: .interactiveUI)
     }
 
     public static func cloneSource(_ machine: MachineFacts) -> AgentOperation {
@@ -193,7 +205,7 @@ public struct AgentOperation: Hashable, Sendable {
     ) -> AgentOperation {
         AgentOperation(
             kind: .copy, target: .machine(machine.id), scopes: [.hostTransfer],
-            needsControl: intoMachine && direction == .toGuest,
+            controlLane: (intoMachine && direction == .toGuest) ? .background : .none,
             question: .copy(
                 CopyQuestion(
                     direction: direction, machine: machine.id, machineName: machine.name, guestPath: guest,
@@ -202,13 +214,13 @@ public struct AgentOperation: Hashable, Sendable {
 
     // An agent only narrows a policy, with scope network and the lease; osmatesd refuses a wider edit as the person's.
     public static func egress(_ machine: MachineFacts) -> AgentOperation {
-        AgentOperation(kind: .egress, target: .machine(machine.id), scopes: [.network], needsControl: true)
+        AgentOperation(kind: .egress, target: .machine(machine.id), scopes: [.network], controlLane: .interactiveUI)
     }
 
     // A rule the agent asks for: the person answers each request, and only that answer adds it (ADR-0242).
     public static func egress(_ machine: MachineFacts, requesting request: EgressRequest) -> AgentOperation {
         AgentOperation(
-            kind: .egress, target: .machine(machine.id), scopes: [.network], needsControl: true,
+            kind: .egress, target: .machine(machine.id), scopes: [.network], controlLane: .interactiveUI,
             question: .egress(
                 EgressQuestion(
                     machine: machine.id, machineName: machine.name, rule: request.rule, reason: request.reason)))
@@ -221,14 +233,14 @@ public struct AgentOperation: Hashable, Sendable {
 
     // A device of the Mac's in the guest: scope usb and the lease.
     public static func usb(_ machine: MachineFacts) -> AgentOperation {
-        AgentOperation(kind: .usb, target: .machine(machine.id), scopes: [.usb], needsControl: true)
+        AgentOperation(kind: .usb, target: .machine(machine.id), scopes: [.usb], controlLane: .interactiveUI)
     }
 
     // Removing forwards needs scope network and the lease. Each request that adds one asks the person too: it puts code
     // the guest controls on a localhost port that Mac programs may trust (ADR-0084).
     public static func forward(_ machine: MachineFacts, adding: [PortForward]) -> AgentOperation {
         AgentOperation(
-            kind: .forward, target: .machine(machine.id), scopes: [.network], needsControl: true,
+            kind: .forward, target: .machine(machine.id), scopes: [.network], controlLane: .interactiveUI,
             question: adding.isEmpty
                 ? nil
                 : .forward(ForwardQuestion(machine: machine.id, machineName: machine.name, forwards: adding)))

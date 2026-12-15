@@ -1103,3 +1103,61 @@ extension AgentGateTests {
         #expect(clone.sound == .quiet)
     }
 }
+
+// Background exec, file writes and host-to-guest copies keep running while the person paused interactive UI control.
+extension AgentGateTests {
+    @Test func backgroundExecAndFilesSucceedWhileInteractiveLeaseIsPaused() async throws {
+        let machine = try await world.machine()
+        try await world.run(machine)
+        try await world.grant(
+            [.input, .execAdmin, .guestFiles, .hostTransfer], on: .machine("dev"),
+            folders: [FolderAllowance(path: "/Users/me/Downloads")])
+        let gate = world.gate(try await world.session())
+
+        try await gate.perform([.press(Keystroke(.a))], on: machine.id)
+        _ = try await world.supervisor.control(.pause, of: "dev")
+
+        _ = try await gate.guest(
+            .startProcess(GuestProcessRequest(["id"]), id: "0123456789abcdef", again: false), in: machine.id)
+        _ = try await gate.guest(
+            .writeFile(GuestFileWrite(path: "/tmp/a", offset: 0, data: Data([1]), truncates: true)), in: machine.id)
+        _ = try await gate.startJob(
+            .transfer(
+                FileTransfer(
+                    machine: "dev", direction: .push,
+                    paths: FileCopy(host: "/Users/me/Downloads/a.txt", guest: "/tmp/a.txt"))),
+            media: nil)
+
+        #expect(try await world.supervisor.info(of: "dev").control?.isPaused == true)
+
+        await #expect(throws: ServiceError.self) {
+            try await gate.perform([.press(Keystroke(.b))], on: machine.id)
+        }
+        await #expect(throws: ServiceError.self) {
+            _ = try await gate.guest(
+                .startProcess(
+                    GuestProcessRequest(["notepad"], runsOnDesktop: true), id: "1123456789abcdef", again: false),
+                in: machine.id)
+        }
+        await #expect(throws: ServiceError.self) {
+            _ = try await gate.guest(.elementAction(ElementAction(ref: "kqzxw2", kind: .invoke)), in: machine.id)
+        }
+    }
+
+    @Test func backgroundLeaseStartsDespiteRecentPersonInputWhileInteractiveStaysPaused() async throws {
+        let machine = try await world.machine()
+        try await world.run(machine)
+        try await world.grant([.input, .execAdmin], on: .machine("dev"))
+        world.control.personUsedWindowRecently()
+        let gate = world.gate(try await world.session())
+
+        _ = try await gate.guest(
+            .startProcess(GuestProcessRequest(["id"]), id: "0123456789abcdef", again: false), in: machine.id)
+
+        #expect(try await world.supervisor.info(of: "dev").control?.isPaused == true)
+
+        await #expect(throws: ServiceError.self) {
+            try await gate.perform([.press(Keystroke(.a))], on: machine.id)
+        }
+    }
+}

@@ -204,6 +204,25 @@ import Testing
             endedAt: start.addingTimeInterval(60))
         #expect(LeaseBook.needsSnapshot(for: first, latest: mark))
     }
+
+    @Test func backgroundLaneRenewsWhilePausedWithoutClearingPause() throws {
+        var book = LeaseBook()
+        _ = try book.acquire(machine, by: first, at: start)
+        let pausing = book.pause(machine, at: minutes(1))
+        let paused = try #require(pausing)
+
+        #expect(throws: LeaseError.paused(paused)) {
+            try book.acquire(machine, by: first, lane: .interactiveUI, at: minutes(2))
+        }
+        let renewed = try book.acquire(machine, by: first, lane: .background, at: minutes(2))
+        #expect(renewed.lease.pausedSince == paused.pausedSince)
+        #expect(renewed.lease.isPaused)
+        #expect(renewed.lease.renewedAt == minutes(2))
+
+        #expect(throws: LeaseError.held(renewed.lease)) {
+            try book.acquire(machine, by: second, lane: .background, at: minutes(3))
+        }
+    }
 }
 
 @Suite struct SnapshotRecordTests {

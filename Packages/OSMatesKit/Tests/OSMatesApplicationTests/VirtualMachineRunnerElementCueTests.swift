@@ -55,4 +55,20 @@ extension VirtualMachineRunnerAccessibilityTests {
         #expect(presenter.approached.isEmpty)
         try await display.stop(run)
     }
+
+    @Test func elementActionRefusesImmediatelyWhenLeaseIsPausedWithoutPresenter() async throws {
+        let (runner, run, machine, _) = try await watched()
+        await runner.show(agentPointer: nil)
+        await runner.personUsedWindow()
+        let since = try #require(await runner.control?.lease.pausedSince)
+
+        await #expect(
+            throws: ServiceError.controlPausedByPerson(
+                machine: "win", since: since, interruptedInput: false)
+        ) {
+            try await act(runner, "kqzxw2")
+        }
+        #expect(machine.guest.acts.isEmpty)
+        try await display.stop(run)
+    }
 }

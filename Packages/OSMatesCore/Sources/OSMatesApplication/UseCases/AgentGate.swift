@@ -43,8 +43,9 @@ public struct AgentGate: Sendable {
         if operation.reachesGuest {
             try await supervisor.refuseIfSuspended(id)
         }
-        if operation.needsControl {
-            _ = try await supervisor.takeControl(of: id, for: holder, takingSnapshot: operation.kind != .delete)
+        if operation.controlLane != .none {
+            _ = try await supervisor.takeControl(
+                of: id, for: holder, lane: operation.controlLane, takingSnapshot: operation.kind != .delete)
         } else {
             await supervisor.renewControl(of: id, by: session.id)
         }

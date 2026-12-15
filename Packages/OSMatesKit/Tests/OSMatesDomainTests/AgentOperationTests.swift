@@ -226,4 +226,28 @@ import Testing
                 == "forward localhost:8080 on this Mac to dev's localhost:80, localhost:15353 (udp) on this Mac to "
                 + "dev's localhost:53")
     }
+
+    @Test func assignsDualControlLanes() {
+        #expect(AgentOperation.observe(dev).controlLane == .none)
+        #expect(AgentOperation.readFiles(dev).controlLane == .none)
+        #expect(AgentOperation.copy(.toMac, on: dev, host: "/tmp/a", guest: "/a").controlLane == .none)
+        #expect(
+            AgentOperation.copy(.toGuest, on: dev, host: "/tmp/a", guest: "/a", intoMachine: false).controlLane == .none
+        )
+
+        #expect(AgentOperation.execute(process(desktop: false), on: dev).controlLane == .background)
+        #expect(AgentOperation.writeFiles(dev).controlLane == .background)
+        #expect(
+            AgentOperation.copy(.toGuest, on: dev, host: "/tmp/a", guest: "/a", intoMachine: true).controlLane
+                == .background)
+
+        #expect(AgentOperation.input(dev).controlLane == .interactiveUI)
+        #expect(AgentOperation.execute(process(desktop: true), on: dev).controlLane == .interactiveUI)
+        #expect(
+            AgentOperation.classify(.elementAction(ElementAction(ref: "r", kind: .invoke)), on: dev).controlLane
+                == .interactiveUI)
+        #expect(AgentOperation.start(dev).controlLane == .interactiveUI)
+        #expect(AgentOperation.stop(dev).controlLane == .interactiveUI)
+        #expect(AgentOperation.snapshot(dev).controlLane == .interactiveUI)
+    }
 }

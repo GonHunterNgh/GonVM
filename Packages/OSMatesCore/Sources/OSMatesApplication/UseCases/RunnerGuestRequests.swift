@@ -11,9 +11,12 @@ extension VirtualMachineRunner {
         // After the input already queued, but outside the input turn: UI Automation sends no input, and a guest that
         // stalls must not hold the person's mouse and keys.
         if case .elementAction(let action) = request {
+            try refuseAgentInput()
             await withInputTurn {}
             try refuseWhilePaused()
+            try refuseAgentInput()
             try await approachElement(action.ref)
+            try refuseAgentInput()
         }
         if request.isRepeatable {
             return try await followUp(request)
@@ -54,6 +57,7 @@ extension VirtualMachineRunner {
         case .accessibilityTree(let request):
             return .accessibilityTree(try await readElements(request, with: agent))
         case .elementAction(let action):
+            try refuseAgentInput()
             return .elementAction(try await act(action, with: agent))
         case .startProcess, .writeInput, .readOutput, .waitForProcess, .releaseProcess:
             throw ServiceError.invalidGuestRequest("\(request) can be sent again.")
