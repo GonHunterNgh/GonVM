@@ -25,8 +25,8 @@ rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle
   or a series for each merge request, in this order, each signed. The seven vrend commits sent upstream, `122b36e1`,
   `29366e70`, `7d50b565` and `ba116d05` each carry their test in virglrenderer's `tests/`. `7ee7299f`, the three vkr
   commits, the shared image series, `77429ed0`, `be766c1c`, `5e14bf3e`, `b66d2e90` and `9744cadf` have none there;
-  OSMates' tests cover them, as their entries say. `29a5c333`, after `9744cadf`, is the shared image series' last
-  entry. The Direct3D series is not for upstream:
+  OSMates' tests cover them, as their entries say. `29a5c333` and `07caed3a`, after `9744cadf`, close the shared
+  image series. The Direct3D series is not for upstream:
   - `70c107cb` vrend/blitter: build GLSL ES 3.00 shaders on ES 3.0 hosts,
     [!1713](https://gitlab.freedesktop.org/virgl/virglrenderer/-/merge_requests/1713). The blitter's shaders asked
     for GLSL ES 3.10, which an OpenGL ES 3.0 host such as ANGLE on Metal does not compile, so blits that need a shader
@@ -114,7 +114,7 @@ rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle
     (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererDirect3DTests.swift`) has the real render server fill
     the capability set, wire format 2 with DXMT's capabilities, make and end a context, and retire fences of its
     ordered rings and of an event ring through the GPU's polling, with no DXMT.
-  - Shared images, six commits, most behind `VIRGL_RENDERER_SHM_IMAGES`, a flag of the fork's that the worker sets
+  - Shared images, seven commits, most behind `VIRGL_RENDERER_SHM_IMAGES`, a flag of the fork's that the worker sets
     only for a Debug build's Windows clone with its developer's own 3D driver (ADR-0193 point 11); not for upstream as
     they are, as the flag is OSMates' own. A Windows 3D kernel driver presents with `RESOURCE_COPY_REGION` between shm
     blobs and vrend resources in a context of its own, after `PIPE_RESOURCE_SET_TYPE` gives a blob a format and a
@@ -143,13 +143,15 @@ rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle
     - `b2c72c72` vrend: type shm blobs only with shm images. `f3aaa35b`'s texture follows the blob around copies and
       blits, not when a shader samples it, and a Linux guest's OpenGL driver types the Venus memory it imports with
       the same command, so without the flag a shm blob is refused as before `f3aaa35b`.
-    - `29a5c333` vrend: type a shm blob Metal can view in place as a view of its memory, with or without shm images.
-      A blob whose plane's offset and stride are multiples of Metal's linear alignment for the format becomes an EGL
-      image of a linear Metal texture over a mapping of the blob's own memory, so copies, blits and sampling all reach
-      the memory and nothing is copied; the texture keeps a duplicate of the blob's descriptor and the Metal buffer
-      unmaps its mapping. It is not behind the flag: without it, the signed package's kernel driver lost its copy
-      context at the first present of each windowed Direct3D 9 or blt-model DXGI swap chain, whose windows stayed
-      black. `f3aaa35b`'s copy is left for a plane Metal cannot view, with the flag alone.
+    - `29a5c333` vrend: type a shm blob Metal can view in place as a view of its memory, with or without shm images,
+      and `07caed3a`, which marks such a view with a flag of its own. A blob whose plane's offset and stride are
+      multiples of Metal's linear alignment for the format becomes an EGL image of a linear Metal texture over a
+      mapping of the blob's own memory, which the Metal buffer owns and unmaps, so copies, blits, sampling and draws
+      all reach the memory and nothing is copied. The view keeps no descriptor; export and `GET_PIPE_RESOURCE_LAYOUT`
+      leave it out, so the layout query answers no plane for it, as the plane is the blob's. It is not behind the
+      flag: without it, the signed package's kernel driver lost its copy context at the first present of each
+      windowed Direct3D 9 or blt-model DXGI swap chain, whose windows stayed black. `f3aaa35b`'s copy is left for a
+      plane Metal cannot view, with the flag alone.
 
     OSMates tests them on the Mac, on the real renderer and render server:
     `VirglRendererTests.copiesBetweenVenusMemoryAndTexturesAsAKernelDriverPresents`
@@ -157,10 +159,12 @@ rpath; every build embeds it in the worker's `Contents/Frameworks`, and a bundle
     Venus context exports a 64 x 32 surface with rows 512 bytes apart from 4 KiB on, and a VIRGL context types it,
     copies it into a 3D resource, reads it back and shows the resource on the display, which has the surface's
     pixels, then copies the resource and a 16 x 8 rectangle of it into the blob, each behind a fence as a present
-    waits, with every byte outside the plane kept. On `9744cadf` the run without the flag fails at the typing, and
-    the display stays empty. It refuses a plane past the
-    blob, a short stride and a tiled modifier, and types rows 260 bytes apart, which no Metal texture takes, with the
-    flag alone. `VirglRendererTests.sharesAPrimaryWithVenusInSharedMemory`
+    waits, with every byte outside the plane kept. A draw samples the typed blob after the processor rewrites it,
+    twice, and finds each fill. It refuses a plane past the blob, a short stride and a tiled modifier. Rows 260 bytes
+    apart, which no Metal texture takes, are typed with the flag alone, and then copied into a 3D resource and back
+    with every byte around the plane kept; with the flag, the layout query answers no plane for the typed blob. On
+    `9744cadf` the run without the flag fails at the typing and the display stays empty; on `29a5c333` the layout
+    query answers a plane. `VirglRendererTests.sharesAPrimaryWithVenusInSharedMemory`
     (`Packages/OSMatesKit/Tests/OSMatesGPUTests/VirglRendererSharedImageTests.swift`) finds both extensions in the
     guest's list, has a VIRGL context make a 60 x 32 primary and read its layout, a Venus context with both extensions
     enabled import it as dma-buf memory and bind an image of the linear modifier at that layout, Venus' GPU write

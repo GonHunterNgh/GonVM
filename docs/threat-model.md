@@ -1352,7 +1352,7 @@ These input surfaces have no fuzz target. The list includes features not yet imp
   ([ADR-0183](adr/0183-third-party-changes-in-forks.md)). vrend maps the shared memory of a blob the guest gives a
   format with `PIPE_RESOURCE_SET_TYPE`, a Venus blob or a Direct3D context's shared texture, when its one linear plane,
   checked to lie inside the blob, has an offset and stride Metal takes, and Metal reads and writes the plane in place
-  (ADR-0193, the amendment of 2026-12-15): memory of that guest's own blob, mapped rounded up to whole pages of the
+  (ADR-0193 point 11): memory of that guest's own blob, mapped rounded up to whole pages of the
   Mac's. In a Debug build's run of a developer's own Windows 3D driver alone, the fork's shared images give vrend more
   of the guest's memory (ADR-0193 point 11): it reads and writes such a plane Metal cannot take through a buffer of
   its own at each copy or blit (the Windows amendment), and it keeps the guest's shareable textures in shared memory
