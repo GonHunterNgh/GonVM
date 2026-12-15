@@ -7,7 +7,7 @@ use std::os::unix::fs::{FileExt, OpenOptionsExt, PermissionsExt};
 #[cfg(unix)]
 use std::os::unix::io::AsRawFd;
 #[cfg(windows)]
-use std::os::windows::fs::FileExt;
+use std::os::windows::fs::{FileExt, OpenOptionsExt};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
@@ -42,6 +42,18 @@ pub struct WriteParams {
     pub truncate: bool,
     pub mode: Option<u32>,
     pub owner: Option<String>,
+    #[serde(default)]
+    pub staged: Option<bool>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CommitParams {
+    pub path: String,
+    #[serde(default)]
+    pub staging_path: Option<String>,
+    #[serde(default)]
+    pub mode: Option<u32>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -81,6 +93,32 @@ fn check(path: &str) -> Result<(), RpcError> {
     Ok(())
 }
 
+pub fn staging_path_for(path: &str) -> String {
+    let path_obj = std::path::Path::new(path);
+    match (path_obj.parent(), path_obj.file_name()) {
+        (Some(parent), Some(name)) => parent
+            .join(format!(".{}.osmates-part", name.to_string_lossy()))
+            .to_string_lossy()
+            .into_owned(),
+        _ => format!("{path}.osmates-part"),
+    }
+}
+
+#[cfg(windows)]
+fn open_options() -> OpenOptions {
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    };
+    let mut options = OpenOptions::new();
+    options.share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE);
+    options
+}
+
+#[cfg(not(windows))]
+fn open_options() -> OpenOptions {
+    OpenOptions::new()
+}
+
 // The chunk's bytes go with the answer.
 pub fn read(params: ReadParams) -> Result<(Chunk, Vec<u8>), RpcError> {
     check(&params.path)?;
@@ -89,7 +127,9 @@ pub fn read(params: ReadParams) -> Result<(Chunk, Vec<u8>), RpcError> {
             "length must be at most {MAX_CHUNK}"
         )));
     }
-    let file = File::open(&params.path)
+    let file = open_options()
+        .read(true)
+        .open(&params.path)
         .map_err(|error| RpcError::system(&format!("cannot open {}", params.path), &error))?;
     let mut data = vec![0u8; params.length];
     let mut filled = 0;
@@ -118,18 +158,54 @@ pub fn write(params: WriteParams, data: &[u8]) -> Result<(), RpcError> {
             "data must be at most {MAX_CHUNK} bytes"
         )));
     }
+    let target = if params.staged.unwrap_or(false) {
+        staging_path_for(&params.path)
+    } else {
+        params.path.clone()
+    };
     let file = if params.truncate {
         if params.mode.is_some_and(|mode| mode > 0o7777) {
             return Err(RpcError::invalid_params("mode must be at most 0o7777"));
         }
-        create(&params)?
+        create(&params, &target)?
     } else {
-        OpenOptions::new()
+        open_options()
             .write(true)
-            .open(&params.path)
-            .map_err(|error| failure(&params, "open", error))?
+            .open(&target)
+            .map_err(|error| failure(&target, "open", error))?
     };
-    write_all_at(&file, data, params.offset).map_err(|error| failure(&params, "write", error))
+    write_all_at(&file, data, params.offset).map_err(|error| failure(&target, "write", error))
+}
+
+pub fn commit(params: CommitParams) -> Result<(), RpcError> {
+    check(&params.path)?;
+    let staging = params
+        .staging_path
+        .unwrap_or_else(|| staging_path_for(&params.path));
+    check(&staging)?;
+    if staging == params.path {
+        return Err(RpcError::invalid_params(
+            "stagingPath must differ from path",
+        ));
+    }
+    if params.mode.is_some_and(|mode| mode > 0o7777) {
+        return Err(RpcError::invalid_params("mode must be at most 0o7777"));
+    }
+    #[cfg(unix)]
+    if let Some(mode) = params.mode
+        && let Err(error) = std::fs::set_permissions(&staging, Permissions::from_mode(mode))
+    {
+        let _ = std::fs::remove_file(&staging);
+        return Err(failure(&staging, "set the permissions of", error));
+    }
+    if let Err(error) = replace_file(&staging, &params.path) {
+        let _ = std::fs::remove_file(&staging);
+        return Err(RpcError::system(
+            &format!("cannot commit {staging} to {}", params.path),
+            &error,
+        ));
+    }
+    Ok(())
 }
 
 // Follows symbolic links, so only one that leads nowhere is described as a link.
@@ -174,7 +250,12 @@ pub fn digest(params: PathParams) -> Result<Digest, RpcError> {
     }
     let failure =
         |action: &str, error| RpcError::system(&format!("cannot {action} {path}"), &error);
-    let mut file = Reading::new(File::open(&path).map_err(|error| failure("open", error))?);
+    let mut file = Reading::new(
+        open_options()
+            .read(true)
+            .open(&path)
+            .map_err(|error| failure("open", error))?,
+    );
     let mut hasher = Sha256::new();
     let mut buffer = vec![0u8; 64 * 1024];
     let mut size = 0;
@@ -197,13 +278,39 @@ pub fn digest(params: PathParams) -> Result<Digest, RpcError> {
     Ok(Digest { size, sha256 })
 }
 
-fn failure(params: &WriteParams, action: &str, error: std::io::Error) -> RpcError {
-    RpcError::system(&format!("cannot {action} {}", params.path), &error)
+fn failure(path: &str, action: &str, error: std::io::Error) -> RpcError {
+    RpcError::system(&format!("cannot {action} {path}"), &error)
+}
+
+#[cfg(unix)]
+fn replace_file(staging: &str, target: &str) -> std::io::Result<()> {
+    std::fs::rename(staging, target)
+}
+
+#[cfg(windows)]
+fn replace_file(staging: &str, target: &str) -> std::io::Result<()> {
+    use windows_sys::Win32::Storage::FileSystem::{
+        MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
+    };
+    let from = crate::service::wide(staging);
+    let to = crate::service::wide(target);
+    // SAFETY: both paths end with a NUL.
+    if unsafe {
+        MoveFileExW(
+            from.as_ptr(),
+            to.as_ptr(),
+            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
+        )
+    } == 0
+    {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
 }
 
 // A file's first chunk creates or empties it, with the mode and owner the request gives.
 #[cfg(unix)]
-fn create(params: &WriteParams) -> Result<File, RpcError> {
+fn create(params: &WriteParams, target: &str) -> Result<File, RpcError> {
     let owner = match &params.owner {
         Some(name) => Some(
             Account::named(name)
@@ -213,21 +320,21 @@ fn create(params: &WriteParams) -> Result<File, RpcError> {
         None => None,
     };
     let mode = params.mode.unwrap_or(0o644);
-    let file = OpenOptions::new()
+    let file = open_options()
         .write(true)
         .create(true)
         .truncate(true)
         .mode(mode)
-        .open(&params.path)
-        .map_err(|error| failure(params, "create", error))?;
+        .open(target)
+        .map_err(|error| failure(target, "create", error))?;
     // The create mode is reduced by the umask, and an existing file keeps its own mode.
     file.set_permissions(Permissions::from_mode(mode))
-        .map_err(|error| failure(params, "set the permissions of", error))?;
+        .map_err(|error| failure(target, "set the permissions of", error))?;
     if let Some(owner) = owner {
         // SAFETY: the descriptor belongs to `file`, which is open.
         if unsafe { libc::fchown(file.as_raw_fd(), owner.uid, owner.gid) } != 0 {
             return Err(failure(
-                params,
+                target,
                 "change the owner of",
                 std::io::Error::last_os_error(),
             ));
@@ -238,18 +345,18 @@ fn create(params: &WriteParams) -> Result<File, RpcError> {
 
 // Windows files have no POSIX mode, so the request's goes unused, and their owners are not POSIX accounts.
 #[cfg(windows)]
-fn create(params: &WriteParams) -> Result<File, RpcError> {
+fn create(params: &WriteParams, target: &str) -> Result<File, RpcError> {
     if params.owner.is_some() {
         return Err(RpcError::invalid_params(
             "files in Windows guests have no POSIX owner",
         ));
     }
-    OpenOptions::new()
+    open_options()
         .write(true)
         .create(true)
         .truncate(true)
-        .open(&params.path)
-        .map_err(|error| failure(params, "create", error))
+        .open(target)
+        .map_err(|error| failure(target, "create", error))
 }
 
 #[cfg(unix)]
@@ -358,6 +465,7 @@ mod tests {
                 truncate,
                 mode,
                 owner: None,
+                staged: None,
             },
             data,
         )
@@ -474,6 +582,186 @@ mod tests {
         let error = write_chunk(&path, 0, b"x", true, Some(0o10000)).unwrap_err();
         assert_eq!(error.code, RpcError::INVALID_PARAMS);
     }
+
+    #[test]
+    fn staged_writes_and_commits_atomically_with_out_of_order_chunks() {
+        let target = scratch("staged_target");
+        let staging = staging_path_for(&target);
+        let _ = std::fs::remove_file(&target);
+        let _ = std::fs::remove_file(&staging);
+
+        write_chunk(&target, 0, b"old-contents", true, Some(0o600)).unwrap();
+
+        // Start staged file (truncated empty) then write chunks out of order: chunk 2, chunk 1, chunk 0.
+        write(
+            WriteParams {
+                path: target.clone(),
+                offset: 0,
+                truncate: true,
+                mode: None,
+                owner: None,
+                staged: Some(true),
+            },
+            b"",
+        )
+        .unwrap();
+        write(
+            WriteParams {
+                path: target.clone(),
+                offset: 12,
+                truncate: false,
+                mode: None,
+                owner: None,
+                staged: Some(true),
+            },
+            b"end!",
+        )
+        .unwrap();
+        write(
+            WriteParams {
+                path: target.clone(),
+                offset: 6,
+                truncate: false,
+                mode: None,
+                owner: None,
+                staged: Some(true),
+            },
+            b"world-",
+        )
+        .unwrap();
+        write(
+            WriteParams {
+                path: target.clone(),
+                offset: 0,
+                truncate: false,
+                mode: None,
+                owner: None,
+                staged: Some(true),
+            },
+            b"hello-",
+        )
+        .unwrap();
+
+        // Target remains untouched until commit.
+        assert_eq!(std::fs::read(&target).unwrap(), b"old-contents");
+        assert!(std::path::Path::new(&staging).exists());
+
+        commit(CommitParams {
+            path: target.clone(),
+            staging_path: None,
+            mode: Some(0o755),
+        })
+        .unwrap();
+
+        assert_eq!(std::fs::read(&target).unwrap(), b"hello-world-end!");
+        assert_eq!(std::fs::metadata(&target).unwrap().mode() & 0o7777, 0o755);
+        assert!(!std::path::Path::new(&staging).exists());
+
+        let expected_hash = {
+            let mut hasher = Sha256::new();
+            hasher.update(b"hello-world-end!");
+            hasher
+                .finalize()
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>()
+        };
+        assert_eq!(
+            digest(PathParams { path: target }).unwrap(),
+            Digest {
+                size: 16,
+                sha256: expected_hash,
+            }
+        );
+    }
+
+    #[test]
+    fn commit_with_explicit_staging_path_replaces_target() {
+        let target = scratch("explicit_target");
+        let staging = scratch(".explicit_target.1234.osmates-tmp");
+        let _ = std::fs::remove_file(&target);
+        let _ = std::fs::remove_file(&staging);
+
+        write_chunk(&target, 0, b"before", true, Some(0o600)).unwrap();
+        write_chunk(&staging, 0, b"", true, None).unwrap();
+        write_chunk(&staging, 5, b"after", false, None).unwrap();
+        write_chunk(&staging, 0, b"new--", false, None).unwrap();
+
+        assert_eq!(std::fs::read(&target).unwrap(), b"before");
+
+        commit(CommitParams {
+            path: target.clone(),
+            staging_path: Some(staging.clone()),
+            mode: Some(0o640),
+        })
+        .unwrap();
+
+        assert_eq!(std::fs::read(&target).unwrap(), b"new--after");
+        assert_eq!(std::fs::metadata(&target).unwrap().mode() & 0o7777, 0o640);
+        assert!(!std::path::Path::new(&staging).exists());
+    }
+
+    #[test]
+    fn commit_cleans_up_staging_file_on_failure() {
+        let dir_target = scratch("commit_dir_target");
+        std::fs::create_dir_all(&dir_target).unwrap();
+        let staging = scratch(".commit_dir_target.osmates-tmp");
+        write_chunk(&staging, 0, b"payload", true, None).unwrap();
+
+        let error = commit(CommitParams {
+            path: dir_target.clone(),
+            staging_path: Some(staging.clone()),
+            mode: None,
+        })
+        .unwrap_err();
+        assert_eq!(error.code, RpcError::SYSTEM_ERROR);
+        assert!(!std::path::Path::new(&staging).exists());
+        let _ = std::fs::remove_dir(&dir_target);
+    }
+
+    #[test]
+    fn commit_refuses_invalid_or_relative_paths() {
+        let valid_staging = scratch(".valid_stage_untouched");
+        write_chunk(&valid_staging, 0, b"keep", true, None).unwrap();
+
+        for bad in ["relative/file", "C:\\Users\\Public\\file"] {
+            let error = commit(CommitParams {
+                path: bad.into(),
+                staging_path: Some(valid_staging.clone()),
+                mode: None,
+            })
+            .unwrap_err();
+            assert_eq!(error.code, RpcError::INVALID_PARAMS);
+            // Invalid params must not remove the staging file.
+            assert!(std::path::Path::new(&valid_staging).exists());
+
+            let error = commit(CommitParams {
+                path: scratch("valid_target"),
+                staging_path: Some(bad.into()),
+                mode: None,
+            })
+            .unwrap_err();
+            assert_eq!(error.code, RpcError::INVALID_PARAMS);
+        }
+
+        let same = scratch("same_path");
+        let error = commit(CommitParams {
+            path: same.clone(),
+            staging_path: Some(same),
+            mode: None,
+        })
+        .unwrap_err();
+        assert_eq!(error.code, RpcError::INVALID_PARAMS);
+
+        let error = commit(CommitParams {
+            path: scratch("bad_mode_target"),
+            staging_path: Some(valid_staging.clone()),
+            mode: Some(0o10000),
+        })
+        .unwrap_err();
+        assert_eq!(error.code, RpcError::INVALID_PARAMS);
+        let _ = std::fs::remove_file(&valid_staging);
+    }
 }
 
 #[cfg(test)]
@@ -547,5 +835,106 @@ mod reading {
         std::io::copy(&mut reading, &mut read).unwrap();
         std::fs::remove_file(&path).unwrap();
         assert_eq!(read, contents);
+    }
+}
+
+#[cfg(test)]
+mod staging_tests {
+    use super::*;
+
+    fn temp_path(name: &str) -> String {
+        let dir = std::env::temp_dir().join(format!("osmates-agent-stage-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join(name).to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn staged_multi_chunk_commit_replaces_existing_target_on_any_platform() {
+        let target = temp_path("app.bin");
+        let staging = staging_path_for(&target);
+        let _ = std::fs::remove_file(&target);
+        let _ = std::fs::remove_file(&staging);
+
+        write(
+            WriteParams {
+                path: target.clone(),
+                offset: 0,
+                truncate: true,
+                mode: None,
+                owner: None,
+                staged: None,
+            },
+            b"initial",
+        )
+        .unwrap();
+
+        write(
+            WriteParams {
+                path: target.clone(),
+                offset: 0,
+                truncate: true,
+                mode: None,
+                owner: None,
+                staged: Some(true),
+            },
+            b"",
+        )
+        .unwrap();
+        write(
+            WriteParams {
+                path: target.clone(),
+                offset: 4,
+                truncate: false,
+                mode: None,
+                owner: None,
+                staged: Some(true),
+            },
+            b"two!",
+        )
+        .unwrap();
+        write(
+            WriteParams {
+                path: target.clone(),
+                offset: 0,
+                truncate: false,
+                mode: None,
+                owner: None,
+                staged: Some(true),
+            },
+            b"one-",
+        )
+        .unwrap();
+
+        assert_eq!(std::fs::read(&target).unwrap(), b"initial");
+
+        commit(CommitParams {
+            path: target.clone(),
+            staging_path: None,
+            mode: None,
+        })
+        .unwrap();
+
+        assert_eq!(std::fs::read(&target).unwrap(), b"one-two!");
+        assert!(!std::path::Path::new(&staging).exists());
+        let _ = std::fs::remove_file(&target);
+    }
+
+    #[test]
+    fn commit_rejects_relative_paths_on_any_platform() {
+        let error = commit(CommitParams {
+            path: "relative/target.bin".into(),
+            staging_path: Some(temp_path("stage.bin")),
+            mode: None,
+        })
+        .unwrap_err();
+        assert_eq!(error.code, RpcError::INVALID_PARAMS);
+
+        let error = commit(CommitParams {
+            path: temp_path("target.bin"),
+            staging_path: Some("relative/stage.bin".into()),
+            mode: None,
+        })
+        .unwrap_err();
+        assert_eq!(error.code, RpcError::INVALID_PARAMS);
     }
 }
