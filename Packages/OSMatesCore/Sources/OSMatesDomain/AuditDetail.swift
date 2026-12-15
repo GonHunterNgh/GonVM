@@ -625,8 +625,9 @@ public enum AuditDetail {
             fileChunk(path: chunk.path, offset: chunk.offset, bytes: chunk.data.count).merging([
                 "truncates": AuditValue(chunk.truncates)
             ]) { _, new in new }
+        case .commitFile(let path, _): ["path": AuditValue(path)]
         case .fileStatus(let path), .fileDigest(let path): ["path": AuditValue(path)]
-        case .info, .sessionState, .clipboardState: [:]
+        case .info, .readMetrics, .sessionState, .clipboardState: [:]
         case .loginFocus(let wait): ["waitMs": AuditValue(Milliseconds(wait).count)]
         case .readClipboard(let part, _, let offset, let length):
             ["part": AuditValue(part.rawValue), "offset": AuditValue(offset), "bytes": AuditValue(length)]
@@ -656,9 +657,11 @@ public enum AuditDetail {
         case .releaseProcess: "releaseProcess"
         case .readFile: "readFile"
         case .writeFile: "writeFile"
+        case .commitFile: "commitFile"
         case .fileStatus: "fileStatus"
         case .fileDigest: "fileDigest"
         case .info: "guestInfo"
+        case .readMetrics: "readMetrics"
         case .sessionState: "sessionState"
         case .loginFocus: "loginFocus"
         case .clipboardState: "clipboardState"

@@ -42,12 +42,16 @@ extension VirtualMachineRunner {
             return .fileChunk(try await agent.read(path, offset: offset, length: length))
         case .writeFile(let chunk):
             try await agent.write(chunk)
+        case .commitFile(let path, let mode):
+            try await agent.commitFile(path, mode: mode)
         case .fileStatus(let path):
             return .fileStatus(try await agent.status(ofFile: path))
         case .fileDigest(let path):
             return .fileDigest(try await agent.digest(ofFile: path))
         case .info:
             return .info(try await agent.info())
+        case .readMetrics:
+            return .metrics(try await agent.readMetrics())
         case .sessionState:
             return .session(try await agent.sessionState())
         case .loginFocus(let wait):

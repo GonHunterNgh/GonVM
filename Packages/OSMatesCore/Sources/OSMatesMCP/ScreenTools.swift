@@ -121,21 +121,22 @@ extension VirtualMachineToolbox {
             case (.stable, false, nil):
                 "The screen kept changing for \(seconds) seconds (frame_id \(wait.state.frame))."
             }
+        var waitFields: [String: JSONValue] = [
+            "frameId": .string(wait.state.frame.description), "satisfied": .bool(wait.isSatisfied),
+        ]
+        if wait.isSatisfied, let region = wait.changedRegion {
+            waitFields["changedRegion"] = .array(
+                [region.x, region.y, region.x + region.width, region.y + region.height].map { .number(Double($0)) })
+        }
         guard arguments["screenshot"]?.boolValue ?? true else {
-            return MCPToolResult(
-                content: [.text(outcome)],
-                structuredContent: [
-                    "frameId": .string(wait.state.frame.description), "satisfied": .bool(wait.isSatisfied),
-                ])
+            return MCPToolResult(content: [.text(outcome)], structuredContent: .object(waitFields))
         }
         let shot = try await screenshotResult(
             service.screenshot(of: machine.id, display: index), of: machine, options: options, region: nil)
-        return MCPToolResult(
-            content: [.text(outcome)] + shot.content,
-            structuredContent: [
-                "frameId": .string(wait.state.frame.description), "satisfied": .bool(wait.isSatisfied),
-                "screenshot": shot.structuredContent ?? [:],
-            ])
+        if let screenshotFields = shot.structuredContent {
+            waitFields["screenshot"] = screenshotFields
+        }
+        return MCPToolResult(content: [.text(outcome)] + shot.content, structuredContent: .object(waitFields))
     }
 
     func readScreen(_ arguments: [String: JSONValue]) async throws -> MCPToolResult {
@@ -148,11 +149,8 @@ extension VirtualMachineToolbox {
         let shot = try await service.screenshot(of: machine.id, display: index)
         let space = CoordinateSpace(kind, width: shot.width, height: shot.height)
         let region = try corners.map(space.displayRegion)
-        let lines = try await recognizer.recognizeText(in: shot.png).filter { line in
-            guard line.confidence >= minimum else { return false }
-            guard let region else { return true }
-            return line.x >= region.x && line.y >= region.y && line.x + line.width <= region.x + region.width
-                && line.y + line.height <= region.y + region.height
+        let lines = try await recognizer.recognizeText(in: shot.png, frame: shot.frame, region: region).filter {
+            $0.confidence >= minimum
         }
         let boxes = lines.map { line -> (ScreenText, [Int]) in
             let start = space.coordinates(of: DisplayPoint(x: line.x, y: line.y))

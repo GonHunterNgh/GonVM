@@ -943,7 +943,11 @@ final class VirtualizationMachine: NSObject, RunningMachine {
     {
         let displayStream = try stream(of: index)
         let (shown, isSatisfied, undrawn) = await displayStream.wait(for: condition, timeout: timeout)
-        return DisplayWait(state: state(of: shown, undrawn: undrawn, display: index), isSatisfied: isSatisfied)
+        let changedRegion =
+            if case .changed = condition, isSatisfied { shown.changedRegion } else { DisplayRegion?.none }
+        return DisplayWait(
+            state: state(of: shown, undrawn: undrawn, display: index), isSatisfied: isSatisfied,
+            changedRegion: changedRegion)
     }
 
     // Display 0 is the window's; an accelerated run's later display is its port's while a monitor is connected to it

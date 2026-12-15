@@ -47,13 +47,6 @@ enum PointerAction: Equatable {
     }
 }
 
-struct DisplayRegion: Equatable {
-    var x: Int
-    var y: Int
-    var width: Int
-    var height: Int
-}
-
 // The action vocabularies of Anthropic's computer toolset, OpenAI's computer tool and Gemini's computer use, in one
 // (ADR-0036): the same action names, parameters and key names, whichever the model knows.
 enum InputVocabulary {

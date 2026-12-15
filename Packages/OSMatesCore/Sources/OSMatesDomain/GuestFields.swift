@@ -28,6 +28,8 @@ public enum GuestFields {
         "hostname", "operatingSystem", "kernel", "sharesRoot", "addresses.*.interface",
     ]
 
+    public static let guestMetrics: [GuestPath] = ["processes.*.name"]
+
     public static let readiness: [GuestPath] = ["clock.drifted.setError"]
 
     // A refused name came from the guest's query, ClientHello or request (ADR-0086).

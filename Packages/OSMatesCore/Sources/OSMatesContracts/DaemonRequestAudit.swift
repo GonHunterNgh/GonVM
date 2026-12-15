@@ -32,12 +32,14 @@ extension DaemonRequest {
             .answerCloudConsent, .revokeCloudGrant, .changeAuditExportSchedule, .setImageRepositories,
             .finishBrowserSignIn, .beginDeviceCode, .signOutAccount, .removeAccountMac, .importAccountFile:
             .change
-        case .info, .screenshot, .thumbnail, .listSnapshots, .snapshotScreen, .resourceLimits, .log, .usbDevices:
+        case .info, .screenshot, .thumbnail, .listSnapshots, .snapshotScreen, .resourceLimits, .log, .logFrom,
+            .usbDevices:
             .read
         case .guest(let request, _):
             switch request {
-            case .startProcess, .signalProcess, .writeFile, .stageClipboard, .setClipboard, .elementAction: .change
-            case .readFile, .fileStatus, .fileDigest, .info, .sessionState, .loginFocus, .clipboardState,
+            case .startProcess, .signalProcess, .writeFile, .commitFile, .stageClipboard, .setClipboard, .elementAction:
+                .change
+            case .readFile, .fileStatus, .fileDigest, .info, .readMetrics, .sessionState, .loginFocus, .clipboardState,
                 .readClipboard, .accessibilityTree:
                 .read
             case .writeInput, .readOutput, .waitForProcess, .releaseProcess: .none
@@ -119,7 +121,8 @@ extension DaemonRequest {
             .createSnapshot(let name, _, _, _), .snapshotCodeSession(let name, _),
             .listSnapshots(let name, _), .revertSnapshot(let name, _), .deleteSnapshot(let name, _, _),
             .editSnapshot(let name, _, _), .snapshotScreen(let name, _), .resourceLimits(let name),
-            .log(_, let name, _), .acquireControl(let name, _, _), .releaseControl(let name),
+            .log(_, let name, _), .logFrom(_, let name, _, _), .acquireControl(let name, _, _),
+            .releaseControl(let name),
             .personControl(_, let name), .undoAgentSession(let name, _), .makeTemplate(let name),
             .removeTemplate(let name), .openRemoteView(let name), .sessionUndo(let name):
             AuditMachine(name: name)
@@ -204,6 +207,8 @@ extension DaemonRequest {
                     .compactMap(\.self)
             ) { _, new in new }
         case .log(let source, _, let limit): ["source": AuditValue(source.rawValue), "limit": AuditValue(limit)]
+        case .logFrom(let source, _, let offset, let limit):
+            ["source": AuditValue(source.rawValue), "offset": AuditValue(offset), "limit": AuditValue(limit)]
         case .startJob(let request, _): AuditDetail.job(request)
         case .cancelJob(let id): ["job": AuditValue(id.description)]
         case .setMachineBackups(let included): ["included": AuditValue(included)]
@@ -424,6 +429,8 @@ extension DaemonReply {
             )
         case .count(let count): (.ok, ["count": AuditValue(count)])
         case .log(let text): (.ok, ["bytes": AuditValue(text.utf8.count)])
+        case .logPiece(let piece):
+            (.ok, ["offset": AuditValue(piece.offset), "bytes": AuditValue(piece.bytes.count)])
         case .stopped(let diff): (.ok, diff.map { ["workspaceDiff": AuditValue($0)] } ?? [:])
         // The account by its ID alone, never its address, and why its word may be stale.
         case .account(let status), .accountDeviceCodeOutcome(.signedIn(let status)):
@@ -481,7 +488,7 @@ extension DaemonReply {
         case .clipboardSequence(let sequence): ["sequence": AuditValue(sequence)]
         case .accessibilityTree(let read): ["read": AuditValue(read.id)]
         case .loginFocus(let focus): ["focus": AuditValue(focus.rawValue)]
-        case .elementAction, .info, .session, .clipboardState, .done: [:]
+        case .elementAction, .info, .metrics, .session, .clipboardState, .done: [:]
         }
     }
 }

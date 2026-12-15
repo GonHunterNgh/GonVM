@@ -25,8 +25,16 @@ enum ScreenshotEncoding {
         throws -> Encoded
     {
         guard let source = CGImageSourceCreateWithData(screenshot.png as CFData, nil),
-            var image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else { throw EncodingError.unreadable }
+        return try encode(cgImage: image, maxLongEdge: maxLongEdge, format: format, region: region)
+    }
+
+    // Encodes an in-memory `CGImage` directly to JPEG/PNG without an intermediate PNG decode/encode cycle.
+    static func encode(cgImage: CGImage, maxLongEdge: Int, format: Format, region: DisplayRegion? = nil)
+        throws -> Encoded
+    {
+        var image = cgImage
         if let region {
             guard
                 let cropped = image.cropping(

@@ -492,7 +492,7 @@ final class MachineDisplay: Sendable {
     private func compareRamfb(_ state: inout State, at time: ContinuousClock.Instant) {
         guard state.compared.map({ time - $0 >= Self.frameInterval }) ?? true else { return }
         state.compared = time
-        if ramfb?.withPixels({ state.ramfbFrame.update($0) }) == true {
+        if ramfb?.withFrame({ state.ramfbFrame.update($0, width: $1, height: $2, bytesPerRow: $3) }) == true {
             state.ramfbChanges += 1
         }
     }
@@ -658,7 +658,7 @@ final class MachineDisplay: Sendable {
 
     // Returns the display once the condition holds or the time is up, and whether it held.
     func wait(for condition: DisplayCondition, timeout: Duration, fallback: (width: Int, height: Int)) async throws
-        -> (shown: Shown, isSatisfied: Bool)
+        -> (shown: Shown, isSatisfied: Bool, changedRegion: DisplayRegion?)
     {
         let deadline = ContinuousClock.now + timeout
         var last = current(fallback: fallback).frame
@@ -672,14 +672,15 @@ final class MachineDisplay: Sendable {
             }
             switch condition {
             case .changed(let since) where shown.frame.changed(since: since):
-                return (shown, true)
+                let region = shown.isGPU ? nil : state.withLock { $0.ramfbFrame.lastChangedRegion }
+                return (shown, true, region)
             case .stable(let quiet) where time - changed >= quiet:
-                return (shown, true)
+                return (shown, true, nil)
             default:
                 break
             }
             if time >= deadline {
-                return (shown, false)
+                return (shown, false, nil)
             }
             try await Task.sleep(for: Self.frameInterval)
         }

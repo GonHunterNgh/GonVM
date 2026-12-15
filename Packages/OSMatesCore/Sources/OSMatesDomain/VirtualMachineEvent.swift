@@ -621,6 +621,17 @@ public enum MachineLogSource: String, Codable, Hashable, Sendable, CaseIterable 
     case egress
 }
 
+// A forward slice of a machine's log, starting at `offset`.
+public struct MachineLogPiece: Codable, Hashable, Sendable {
+    public var offset: UInt64
+    public var bytes: Data
+
+    public init(offset: UInt64, bytes: Data) {
+        self.offset = offset
+        self.bytes = bytes
+    }
+}
+
 extension VirtualMachineEvent.Kind {
     // The events the audit trail keeps: lifecycle, leases, workspaces and the guest's network (ADR-0098 point 2). Each
     // new kind decides here.

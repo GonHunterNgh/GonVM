@@ -381,18 +381,36 @@ public enum DisplayCondition: Codable, Hashable, Sendable {
 // Every byte is compared, with memcmp and memcpy at memory speed, so that no change is missed.
 public struct FrameChange: Sendable {
     public private(set) var pixels: Data?
+    public private(set) var lastChangedRegion: DisplayRegion?
 
     public init() {}
 
     public mutating func update(_ frame: UnsafeRawBufferPointer) -> Bool {
+        update(frame, width: 0, height: 0, bytesPerRow: 0)
+    }
+
+    public mutating func update(
+        _ frame: UnsafeRawBufferPointer, width: Int, height: Int, bytesPerRow: Int
+    ) -> Bool {
         guard let base = frame.baseAddress else { return false }
-        guard pixels?.count == frame.count else {
+        guard let existing = pixels, existing.count == frame.count else {
             let isBaseline = pixels == nil
             pixels = Data(bytes: base, count: frame.count)
+            lastChangedRegion =
+                !isBaseline && width > 0 && height > 0
+                ? DisplayRegion(x: 0, y: 0, width: width, height: height) : nil
             return !isBaseline
         }
-        let same = pixels?.withUnsafeBytes { memcmp($0.baseAddress, base, frame.count) == 0 } ?? false
+        let same = existing.withUnsafeBytes { memcmp($0.baseAddress, base, frame.count) == 0 }
         if !same {
+            if width > 0, height > 0, bytesPerRow > 0 {
+                lastChangedRegion = existing.withUnsafeBytes { prev in
+                    FrameDiffBox.compute(
+                        previous: prev, current: frame, width: width, height: height, bytesPerRow: bytesPerRow)
+                }
+            } else {
+                lastChangedRegion = nil
+            }
             pixels?.withUnsafeMutableBytes { $0.copyMemory(from: frame) }
         }
         return !same
@@ -403,10 +421,12 @@ public struct DisplayWait: Codable, Hashable, Sendable {
     public var state: DisplayState
     // False when the time ran out first.
     public var isSatisfied: Bool
+    public var changedRegion: DisplayRegion?
 
-    public init(state: DisplayState, isSatisfied: Bool) {
+    public init(state: DisplayState, isSatisfied: Bool, changedRegion: DisplayRegion? = nil) {
         self.state = state
         self.isSatisfied = isSatisfied
+        self.changedRegion = changedRegion
     }
 }
 
@@ -571,6 +591,21 @@ public enum DisplayResizePending: Codable, Hashable, Sendable, CustomStringConve
             "the machine is stopped, and starts with this display; Windows takes a new scale at the first sign-in "
                 + "and draws at it from the second."
         }
+    }
+}
+
+// A rectangular region of a display in guest pixels from its top-left corner.
+public struct DisplayRegion: Codable, Hashable, Sendable {
+    public var x: Int
+    public var y: Int
+    public var width: Int
+    public var height: Int
+
+    public init(x: Int, y: Int, width: Int, height: Int) {
+        self.x = x
+        self.y = y
+        self.width = width
+        self.height = height
     }
 }
 

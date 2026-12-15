@@ -355,6 +355,13 @@ public final class FakeMachineControl: MachineControl {
         state.withLock { $0.waits }
     }
 
+    private let changedRegion = Mutex<DisplayRegion?>(nil)
+
+    public var nextChangedRegion: DisplayRegion? {
+        get { changedRegion.withLock { $0 } }
+        set { changedRegion.withLock { $0 = newValue } }
+    }
+
     // Every input changes the screen. Nothing is seen of a display macOS does not draw.
     public func waitForDisplay(_ condition: DisplayCondition, timeout: Duration, display index: Int) async throws
         -> DisplayWait
@@ -363,8 +370,13 @@ public final class FakeMachineControl: MachineControl {
         let current = try await displayState(display: index)
         guard current.undrawn == nil else { return DisplayWait(state: current, isSatisfied: false) }
         switch condition {
-        case .changed(let frame): return DisplayWait(state: current, isSatisfied: current.frame.changed(since: frame))
-        case .stable: return DisplayWait(state: current, isSatisfied: true)
+        case .changed(let frame):
+            let satisfied = current.frame.changed(since: frame)
+            return DisplayWait(
+                state: current, isSatisfied: satisfied,
+                changedRegion: satisfied ? changedRegion.withLock { $0 } : nil)
+        case .stable:
+            return DisplayWait(state: current, isSatisfied: true)
         }
     }
 
@@ -643,9 +655,11 @@ public final class FakeMachineControl: MachineControl {
         case .readFile(let path, let offset, let length):
             return .fileChunk(try await guest.read(path, offset: offset, length: length))
         case .writeFile(let chunk): try await guest.write(chunk)
+        case .commitFile(let path, let mode): try await guest.commitFile(path, mode: mode)
         case .fileStatus(let path): return .fileStatus(try await guest.status(ofFile: path))
         case .fileDigest(let path): return .fileDigest(try await guest.digest(ofFile: path))
         case .info: return .info(try await guest.info())
+        case .readMetrics: return .metrics(try await guest.readMetrics())
         case .sessionState: return .session(try await guest.sessionState())
         case .loginFocus(let wait): return .loginFocus(try await guest.loginFocus(waiting: wait))
         case .accessibilityTree(let read):

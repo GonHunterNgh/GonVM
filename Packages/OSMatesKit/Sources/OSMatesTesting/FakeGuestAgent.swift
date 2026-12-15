@@ -93,7 +93,21 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
         var processes: [String: Process] = [:]
         var released: [String] = []
         var files: [String: Data] = [:]
+        var stagedFiles: [String: Data] = [:]
+        var stagedOwners: [String: String] = [:]
+        var rejectsStagedWrites = false
+        var rejectsFileCommit = false
         var owners: [String: String] = [:]
+        var metrics = GuestMetrics(
+            cpuPercent: 12.5,
+            memoryTotalBytes: 4 << 30,
+            memoryAvailableBytes: 2 << 30,
+            diskTotalBytes: 64 << 30,
+            diskFreeBytes: 32 << 30,
+            processes: [
+                GuestProcessMetric(pid: 1, name: "init", memoryBytes: 10 << 20, cpuPercent: 0.5)
+            ])
+        var metricsFailure: ServiceError?
         var clockSettings: [ClockSetting] = []
         var refusedClockSettings = 0
         var clockRefusal = "The agent did not answer."
@@ -1022,7 +1036,33 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
         try await answer("file/write")
         note("write \(chunk.path) \(chunk.offset)")
         try state.withLock { state in
+            if chunk.staged, state.rejectsStagedWrites {
+                throw ServiceError.guestRequestFailed("invalid parameters: unknown field `staged`")
+            }
             var contents: Data
+            if chunk.staged {
+                if chunk.truncates {
+                    contents = Data()
+                } else {
+                    guard let existing = state.stagedFiles[chunk.path] else {
+                        throw ServiceError.guestRequestFailed("cannot open staged \(chunk.path)")
+                    }
+                    contents = existing
+                }
+                let end = Int(chunk.offset) + chunk.data.count
+                if contents.count < end {
+                    contents.append(Data(count: end - contents.count))
+                }
+                contents.replaceSubrange(Int(chunk.offset)..<end, with: chunk.data)
+                if state.corrupted.contains(chunk.path) {
+                    contents.append(0)
+                }
+                state.stagedFiles[chunk.path] = contents
+                if chunk.truncates, let owner = chunk.owner {
+                    state.stagedOwners[chunk.path] = owner
+                }
+                return
+            }
             if chunk.truncates {
                 contents = Data()
             } else {
@@ -1044,6 +1084,51 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
                 state.owners[chunk.path] = chunk.owner
             }
         }
+    }
+
+    public func commitFile(_ path: String, mode: UInt16?) async throws {
+        try await answer("file/commit")
+        note("commit \(path)")
+        try state.withLock { state in
+            if state.rejectsFileCommit {
+                throw ServiceError.guestRequestFailed("unknown method file/commit")
+            }
+            guard let staged = state.stagedFiles.removeValue(forKey: path) else {
+                throw ServiceError.guestRequestFailed("cannot commit \(path): no staged file")
+            }
+            state.files[path] = staged
+            if let owner = state.stagedOwners.removeValue(forKey: path) {
+                state.owners[path] = owner
+            }
+        }
+    }
+
+    public func stagedFile(_ path: String) -> Data? {
+        state.withLock { $0.stagedFiles[path] }
+    }
+
+    public func setRejectsStagedWrites(_ rejects: Bool) {
+        state.withLock { $0.rejectsStagedWrites = rejects }
+    }
+
+    public func setRejectsFileCommit(_ rejects: Bool) {
+        state.withLock { $0.rejectsFileCommit = rejects }
+    }
+
+    public func readMetrics() async throws -> GuestMetrics {
+        try await answer("metrics/read")
+        if let failure = state.withLock({ $0.metricsFailure }) {
+            throw failure
+        }
+        return state.withLock { $0.metrics }
+    }
+
+    public func setMetrics(_ metrics: GuestMetrics) {
+        state.withLock { $0.metrics = metrics }
+    }
+
+    public func failMetrics(with error: ServiceError?) {
+        state.withLock { $0.metricsFailure = error }
     }
 
     public func status(ofFile path: String) async throws -> GuestFileStatus {

@@ -1171,8 +1171,10 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         -> DisplayWait
     {
         let display = try display(index, for: "a machine without a display")
-        let (shown, isSatisfied) = try await display.wait(for: condition, timeout: timeout, fallback: specSize)
-        return DisplayWait(state: state(of: shown, display: index), isSatisfied: isSatisfied)
+        let (shown, isSatisfied, changedRegion) = try await display.wait(
+            for: condition, timeout: timeout, fallback: specSize)
+        return DisplayWait(
+            state: state(of: shown, display: index), isSatisfied: isSatisfied, changedRegion: changedRegion)
     }
 
     private func state(of shown: MachineDisplay.Shown, display index: Int = 0) -> DisplayState {

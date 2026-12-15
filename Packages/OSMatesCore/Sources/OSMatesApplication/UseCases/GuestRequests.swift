@@ -139,6 +139,10 @@ extension VirtualMachineService {
         _ = try await guest(.writeFile(chunk), in: id)
     }
 
+    public func commitFile(_ path: String, mode: UInt16? = nil, in id: VirtualMachineID) async throws {
+        _ = try await guest(.commitFile(path: path, mode: mode), in: id)
+    }
+
     public func fileStatus(_ path: String, in id: VirtualMachineID) async throws -> GuestFileStatus {
         guard case .fileStatus(let status) = try await guest(.fileStatus(path: path), in: id) else {
             throw unexpected()
@@ -156,6 +160,11 @@ extension VirtualMachineService {
     public func guestInfo(of id: VirtualMachineID) async throws -> GuestInfo {
         guard case .info(let info) = try await guest(.info, in: id) else { throw unexpected() }
         return info
+    }
+
+    public func readMetrics(of id: VirtualMachineID) async throws -> GuestMetrics {
+        guard case .metrics(let metrics) = try await guest(.readMetrics, in: id) else { throw unexpected() }
+        return metrics
     }
 
     public func sessionState(of id: VirtualMachineID) async throws -> GuestSessionState {

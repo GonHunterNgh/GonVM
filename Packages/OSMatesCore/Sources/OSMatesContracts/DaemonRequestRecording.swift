@@ -9,10 +9,10 @@ extension DaemonRequest {
         switch self {
         case .guest(let request, _):
             switch request {
-            case .startProcess, .writeInput, .signalProcess, .releaseProcess, .writeFile, .stageClipboard,
+            case .startProcess, .writeInput, .signalProcess, .releaseProcess, .writeFile, .commitFile, .stageClipboard,
                 .setClipboard, .elementAction:
                 true
-            case .readFile, .fileStatus, .fileDigest, .info, .sessionState, .loginFocus, .clipboardState,
+            case .readFile, .fileStatus, .fileDigest, .info, .readMetrics, .sessionState, .loginFocus, .clipboardState,
                 .readClipboard, .readOutput, .waitForProcess, .accessibilityTree:
                 false
             }

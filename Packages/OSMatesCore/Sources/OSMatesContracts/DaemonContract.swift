@@ -141,6 +141,7 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     case snapshotScreen(machine: String, snapshot: String)
     case resourceLimits(machine: String)
     case log(MachineLogSource, machine: String, limit: Int)
+    case logFrom(MachineLogSource, machine: String, offset: UInt64, limit: Int)
     case events(after: UInt64?, machine: String?, wait: Duration)
 
     // With `source`, the handed files travel as the message's attachment, an array of descriptors in its files' order
@@ -425,8 +426,8 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
             .thumbnail, .inspectInstallationFile, .inspectDiskImage, .offeredChecksum, .storageEstimate,
             .cloneMachine,
             .deleteMachine, .createSnapshot, .listSnapshots, .revertSnapshot, .deleteSnapshot, .snapshotScreen,
-            .resourceLimits, .log, .events, .changeForwards, .startJob, .job, .jobOutput, .cancelJob, .listJobs,
-            .surveyImport:
+            .resourceLimits, .log, .logFrom, .events, .changeForwards, .startJob, .job, .jobOutput, .cancelJob,
+            .listJobs, .surveyImport:
             [.app, .person, .worker, .agent]
         case .writePreparationDisc:
             [.app, .person]
@@ -494,6 +495,7 @@ public enum DaemonReply: Codable, Equatable, Sendable {
     case screen(Data?)
     case resourceLimits(ResourceLimits)
     case log(String)
+    case logPiece(MachineLogPiece)
     case events([VirtualMachineEvent])
     case job(JobStatus)
     case jobs([JobStatus])
@@ -660,6 +662,7 @@ public enum WorkerReply: Codable, Equatable, Sendable {
     case displays(MachineDisplays?)
     case shareMount(ShareMount)
     case log(String)
+    case logPiece(MachineLogPiece)
     case snapshot(SnapshotTaken)
     case suspended(Suspension)
     case suspendRefusal(SuspendRefusal?)

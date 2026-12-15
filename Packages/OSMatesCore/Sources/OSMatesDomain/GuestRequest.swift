@@ -14,9 +14,11 @@ public enum GuestRequest: Codable, Hashable, Sendable {
     case releaseProcess(process: String)
     case readFile(path: String, offset: UInt64, length: Int)
     case writeFile(GuestFileWrite)
+    case commitFile(path: String, mode: UInt16?)
     case fileStatus(path: String)
     case fileDigest(path: String)
     case info
+    case readMetrics
     case sessionState
     // Answers once Windows' password box has the keyboard, or after `wait` with what has it (ADR-0145).
     case loginFocus(wait: Duration)
@@ -37,7 +39,9 @@ public enum GuestRequest: Codable, Hashable, Sendable {
         switch self {
         case .writeInput, .readOutput, .waitForProcess, .signalProcess, .releaseProcess: true
         case .startProcess(_, _, let again): again
-        case .readFile, .writeFile, .fileStatus, .fileDigest, .info, .sessionState, .loginFocus: false
+        case .readFile, .writeFile, .commitFile, .fileStatus, .fileDigest, .info, .readMetrics, .sessionState,
+            .loginFocus:
+            false
         case .clipboardState, .readClipboard, .stageClipboard, .setClipboard: false
         case .accessibilityTree, .elementAction: false
         }
@@ -48,7 +52,9 @@ public enum GuestRequest: Codable, Hashable, Sendable {
     public var isRepeatable: Bool {
         switch self {
         case .startProcess, .writeInput, .readOutput, .waitForProcess, .releaseProcess: true
-        case .signalProcess, .readFile, .writeFile, .fileStatus, .fileDigest, .info, .sessionState, .loginFocus: false
+        case .signalProcess, .readFile, .writeFile, .commitFile, .fileStatus, .fileDigest, .info, .readMetrics,
+            .sessionState, .loginFocus:
+            false
         case .clipboardState, .readClipboard, .stageClipboard, .setClipboard: false
         case .accessibilityTree, .elementAction: false
         }
@@ -74,8 +80,8 @@ public enum GuestRequest: Codable, Hashable, Sendable {
         case .readClipboard, .setClipboard: .seconds(300)
         case .accessibilityTree(let request): (request.timeout + .seconds(15)) * 2
         case .elementAction(let action): action.timeout + .seconds(15)
-        case .signalProcess, .releaseProcess, .readFile, .writeFile, .fileStatus, .info, .sessionState,
-            .clipboardState, .stageClipboard:
+        case .signalProcess, .releaseProcess, .readFile, .writeFile, .commitFile, .fileStatus, .info, .readMetrics,
+            .sessionState, .clipboardState, .stageClipboard:
             .seconds(30)
         }
     }
@@ -115,9 +121,12 @@ public enum GuestRequest: Codable, Hashable, Sendable {
             try GuestFile.validateRead(path: path, length: length)
         case .writeFile(let chunk):
             try chunk.validate()
+        case .commitFile(let path, let mode):
+            try GuestFile.validate(path: path)
+            if let mode, mode > 0o7777 { throw GuestRequestError.invalidMode(mode) }
         case .fileStatus(let path), .fileDigest(let path):
             try GuestFile.validate(path: path)
-        case .info, .sessionState, .clipboardState:
+        case .info, .readMetrics, .sessionState, .clipboardState:
             break
         case .loginFocus(let wait):
             guard wait >= .zero, wait <= LoginFocus.maximumWait else { throw GuestRequestError.invalidWait(wait) }
@@ -161,6 +170,7 @@ public enum GuestReply: Codable, Hashable, Sendable {
     case fileStatus(GuestFileStatus)
     case fileDigest(GuestFileDigest)
     case info(GuestInfo)
+    case metrics(GuestMetrics)
     case session(GuestSessionState)
     case loginFocus(LoginFocus)
     case clipboardState(GuestClipboardState)

@@ -24,6 +24,7 @@ public protocol GuestAgent: Sendable {
 
     func read(_ path: String, offset: UInt64, length: Int) async throws -> GuestFileChunk
     func write(_ chunk: GuestFileWrite) async throws
+    func commitFile(_ path: String, mode: UInt16?) async throws
     func status(ofFile path: String) async throws -> GuestFileStatus
     func digest(ofFile path: String) async throws -> GuestFileDigest
     // Writes what the guest's file systems hold in memory to its disks.
@@ -32,6 +33,7 @@ public protocol GuestAgent: Sendable {
     // Has the guest shut itself down and power off; answers once it has begun (ADR-0049).
     func powerOff() async throws
     func info() async throws -> GuestInfo
+    func readMetrics() async throws -> GuestMetrics
     // Connects to each target ("a.b.c.d:port") and closes without data, at once, each within `timeout`; with `lookup`,
     // also asks up to three of the guest's own name servers for the root zone's name servers (ADR-0078).
     func checkNetwork(_ targets: [String], lookup: Bool, timeout: Duration) async throws -> NetworkCheck
@@ -186,6 +188,14 @@ public protocol GuestAgentUpdater: Sendable {
 }
 
 extension GuestAgent {
+    public func commitFile(_ path: String, mode: UInt16?) async throws {
+        throw ServiceError.guestFeatureUnavailable("This guest agent does not support staged file commits.")
+    }
+
+    public func readMetrics() async throws -> GuestMetrics {
+        throw ServiceError.guestFeatureUnavailable("This guest agent does not report metrics.")
+    }
+
     public func setDisplay(_ display: DisplaySpec, mayShowAnotherSize: Bool) async throws -> GuestDisplayState {
         try await setDisplay(display, on: 0, mayShowAnotherSize: mayShowAnotherSize)
     }

@@ -4,7 +4,8 @@ import OSMatesDomain
 // session to the same profile whatever reaches it (ADR-0077 point 5).
 extension VirtualMachineToolbox {
     public static let operations: [String: Set<AgentOperation.Kind>] = [
-        "vm_list": [.observe], "vm_info": [.observe], "vm_logs": [.observe], "vm_events": [.observe],
+        "vm_list": [.observe], "vm_info": [.observe], "vm_logs": [.observe], "vm_metrics": [.observe],
+        "vm_events": [.observe],
         "vm_snapshots": [.observe], "vm_read_clipboard": [.observe], "screen_capture": [.observe],
         "screen_wait": [.observe], "screen_text": [.observe], "screen_elements": [.observe], "job_status": [.observe],
         "job_output": [.observe], "vm_read_file": [.readFiles],

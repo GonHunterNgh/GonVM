@@ -276,8 +276,9 @@ public struct AgentOperation: Hashable, Sendable {
         case .startProcess(let process, _, false): .execute(process, on: machine)
         case .writeInput, .readOutput, .waitForProcess, .signalProcess, .releaseProcess: .followProcess(machine)
         case .readFile, .fileStatus, .fileDigest: .readFiles(machine)
-        case .writeFile: .writeFiles(machine)
-        case .info, .sessionState, .loginFocus, .clipboardState, .readClipboard, .accessibilityTree: .observe(machine)
+        case .writeFile, .commitFile: .writeFiles(machine)
+        case .info, .readMetrics, .sessionState, .loginFocus, .clipboardState, .readClipboard, .accessibilityTree:
+            .observe(machine)
         case .stageClipboard, .setClipboard, .elementAction: .input(machine)
         }
     }

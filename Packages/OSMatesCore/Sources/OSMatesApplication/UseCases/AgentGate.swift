@@ -560,6 +560,14 @@ extension AgentGate: VirtualMachineService {
         return try await supervisor.log(source, of: machine, limit: limit)
     }
 
+    public func log(_ source: MachineLogSource, of machine: String, from offset: UInt64, limit: Int) async throws
+        -> MachineLogPiece
+    {
+        let facts = try await lookUp(machine)
+        try await authorize(.observe(facts), facts)
+        return try await supervisor.log(source, of: machine, from: offset, limit: limit)
+    }
+
     // Of all machines: only those the client observes, waiting as long for one of theirs.
     public func events(after sequence: UInt64?, of machine: String?, waiting wait: Duration) async throws
         -> [VirtualMachineEvent]

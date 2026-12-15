@@ -160,9 +160,15 @@ public struct GuestFileWrite: Codable, Hashable, Sendable {
     public var truncates: Bool
     public var mode: UInt16?
     public var owner: String?
+    public var staged: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case path, offset, data, truncates, mode, owner, staged
+    }
 
     public init(
-        path: String, offset: UInt64, data: Data, truncates: Bool, mode: UInt16? = nil, owner: String? = nil
+        path: String, offset: UInt64, data: Data, truncates: Bool, mode: UInt16? = nil, owner: String? = nil,
+        staged: Bool = false
     ) {
         self.path = path
         self.offset = offset
@@ -170,6 +176,18 @@ public struct GuestFileWrite: Codable, Hashable, Sendable {
         self.truncates = truncates
         self.mode = mode
         self.owner = owner
+        self.staged = staged
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        path = try container.decode(String.self, forKey: .path)
+        offset = try container.decode(UInt64.self, forKey: .offset)
+        data = try container.decode(Data.self, forKey: .data)
+        truncates = try container.decode(Bool.self, forKey: .truncates)
+        mode = try container.decodeIfPresent(UInt16.self, forKey: .mode)
+        owner = try container.decodeIfPresent(String.self, forKey: .owner)
+        staged = try container.decodeIfPresent(Bool.self, forKey: .staged) ?? false
     }
 
     public func validate() throws {

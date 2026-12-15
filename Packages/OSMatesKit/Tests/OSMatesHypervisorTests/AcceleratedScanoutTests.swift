@@ -144,7 +144,7 @@ import Testing
         }
         source.draw()
         shown.take(.flushed, on: 0)
-        let (state, isSatisfied) = try await waiting.value
+        let (state, isSatisfied, _) = try await waiting.value
         #expect(isSatisfied && state.width == 1280 && state.isGPU)
         #expect(display.frame.changed(since: before) && display.frame.epoch == before.epoch)
     }

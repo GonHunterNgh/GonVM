@@ -841,6 +841,8 @@ struct Router: Sendable {
                 return (.resourceLimits(try await service.resourceLimits(of: machine)), nil)
             case .log(let source, let machine, let limit):
                 return (.log(try await service.log(source, of: machine, limit: limit)), nil)
+            case .logFrom(let source, let machine, let offset, let limit):
+                return (.logPiece(try await service.log(source, of: machine, from: offset, limit: limit)), nil)
             case .events(let sequence, let machine, let wait):
                 return (.events(try await service.events(after: sequence, of: machine, waiting: wait)), nil)
             case .startJob(let request, _):

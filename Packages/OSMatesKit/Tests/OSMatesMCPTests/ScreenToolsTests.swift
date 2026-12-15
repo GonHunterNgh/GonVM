@@ -1,9 +1,11 @@
+import CoreGraphics
 import Foundation
 import OSMatesApplication
 import OSMatesDomain
-import OSMatesMCP
 import OSMatesTesting
 import Testing
+
+@testable import OSMatesMCP
 
 // Every tool's result carries what its text says as structured content, which `osmates agent --json` prints; the server
 // leaves it out of a result with an image, for Codex (ADR-0036 point 3, ADR-0143).
@@ -141,5 +143,38 @@ import Testing
         let read = try await call("vm_read_clipboard", ["vm": "alpine"])
         #expect(
             read.structuredContent?["image"]?["width"] == 64 && read.structuredContent?["image"]?["shownWidth"] == 64)
+    }
+
+    @Test func screenWaitIncludesChangedRegionWhenProvided() async throws {
+        try await startMachine()
+        let before = control.frame
+        try await control.perform([.move(to: DisplayPoint(x: 10, y: 10))], by: .window, origin: .person, frame: nil)
+        control.nextChangedRegion = DisplayRegion(x: 64, y: 128, width: 96, height: 64)
+
+        let waited = try await harness.callTool(
+            "screen_wait",
+            [
+                "vm": "alpine", "until": "changed", "since_frame": .string(before.description),
+                "screenshot": false, "timeout_seconds": 1,
+            ])
+
+        #expect(waited["structuredContent"]?["satisfied"] == true)
+        #expect(waited["structuredContent"]?["changedRegion"] == [64, 128, 160, 192])
+    }
+
+    @Test func encodesCGImageDirectlyWithOptionalRegionCrop() throws {
+        let context = try #require(
+            CGContext(
+                data: nil, width: 400, height: 200, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        let image = try #require(context.makeImage())
+
+        let full = try ScreenshotEncoding.encode(cgImage: image, maxLongEdge: 200, format: .jpeg)
+        #expect(full.width == 200 && full.height == 100 && !full.data.isEmpty)
+
+        let cropped = try ScreenshotEncoding.encode(
+            cgImage: image, maxLongEdge: 400, format: .png,
+            region: DisplayRegion(x: 50, y: 25, width: 120, height: 60))
+        #expect(cropped.width == 120 && cropped.height == 60 && !cropped.data.isEmpty)
     }
 }

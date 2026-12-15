@@ -299,6 +299,11 @@ public final class TracedService: VirtualMachineService {
     public func log(_ source: MachineLogSource, of machine: String, limit: Int) async throws -> String {
         try await current("log").log(source, of: machine, limit: limit)
     }
+    public func log(_ source: MachineLogSource, of machine: String, from offset: UInt64, limit: Int) async throws
+        -> MachineLogPiece
+    {
+        try await current("log").log(source, of: machine, from: offset, limit: limit)
+    }
     public func events(after sequence: UInt64?, of machine: String?, waiting wait: Duration) async throws
         -> [VirtualMachineEvent]
     {

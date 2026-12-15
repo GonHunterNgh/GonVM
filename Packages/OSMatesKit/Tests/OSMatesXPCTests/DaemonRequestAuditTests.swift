@@ -59,7 +59,9 @@ import Testing
         .revertSnapshot(machine: "dev", snapshot: "s"), .deleteSnapshot(machine: "dev", snapshot: "s"),
         .editSnapshot(machine: "dev", snapshot: "s", SnapshotEdit(isKept: true)),
         .snapshotScreen(machine: "dev", snapshot: "s"), .resourceLimits(machine: "dev"),
-        .log(.console, machine: "dev", limit: 10), .events(after: nil, machine: "dev", wait: .zero),
+        .log(.console, machine: "dev", limit: 10),
+        .logFrom(.console, machine: "dev", offset: 0, limit: 10),
+        .events(after: nil, machine: "dev", wait: .zero),
         .startJob(.deleteMachine("dev"), source: nil),
         .surveyImport(HandedSourceShape(folder: "/m", chosen: nil, entries: ["a.vmx"], files: ["a.vmx"])),
         .writePreparationDisc, .job(job, wait: .zero),
@@ -176,8 +178,9 @@ import Testing
         .readOutput(process: "ab", stream: .standardOutput, offset: 0, length: 1, wait: .zero),
         .waitForProcess(process: "ab", wait: .zero), .signalProcess(process: "ab", signal: .terminate),
         .releaseProcess(process: "ab"), .readFile(path: "/x", offset: 0, length: 1),
-        .writeFile(GuestFileWrite(path: "/x", offset: 0, data: Data(), truncates: true)), .fileStatus(path: "/x"),
-        .fileDigest(path: "/x"), .info, .sessionState, .loginFocus(wait: .seconds(3)), .clipboardState,
+        .writeFile(GuestFileWrite(path: "/x", offset: 0, data: Data(), truncates: true)),
+        .commitFile(path: "/x", mode: nil), .fileStatus(path: "/x"),
+        .fileDigest(path: "/x"), .info, .readMetrics, .sessionState, .loginFocus(wait: .seconds(3)), .clipboardState,
         .readClipboard(part: .text, sequence: 1, offset: 0, length: 1),
         .stageClipboard(stage: 1, offset: 0, total: 1, data: Data("c".utf8)), .setClipboard(ClipboardSet()),
         .accessibilityTree(.tree(AccessibilityTreeRequest(), mode: .full)),
@@ -205,12 +208,14 @@ import Testing
             .answerCloudConsent, .revokeCloudGrant, .changeAuditExportSchedule, .setImageRepositories,
             .finishBrowserSignIn, .beginDeviceCode, .signOutAccount, .removeAccountMac, .importAccountFile:
             .change
-        case .info, .screenshot, .thumbnail, .listSnapshots, .snapshotScreen, .resourceLimits, .log, .usbDevices:
+        case .info, .screenshot, .thumbnail, .listSnapshots, .snapshotScreen, .resourceLimits, .log, .logFrom,
+            .usbDevices:
             .read
         case .guest(let guest, _):
             switch guest {
-            case .startProcess, .signalProcess, .writeFile, .stageClipboard, .setClipboard, .elementAction: .change
-            case .readFile, .fileStatus, .fileDigest, .info, .sessionState, .loginFocus, .clipboardState,
+            case .startProcess, .signalProcess, .writeFile, .commitFile, .stageClipboard, .setClipboard, .elementAction:
+                .change
+            case .readFile, .fileStatus, .fileDigest, .info, .readMetrics, .sessionState, .loginFocus, .clipboardState,
                 .readClipboard, .accessibilityTree:
                 .read
             case .writeInput, .readOutput, .waitForProcess, .releaseProcess: .none
@@ -242,8 +247,8 @@ import Testing
 
     @Test func coversEveryRequest() {
         let names = Set(Self.samples.map { Mirror(reflecting: $0).children.first?.label ?? "\($0)" })
-        #expect(names.count == Self.samples.count && Self.samples.count == 174, "every request but guest, once")
-        #expect(Set(Self.guests.map(AuditDetail.guestOp)).count == 19)
+        #expect(names.count == Self.samples.count && Self.samples.count == 175, "every request but guest, once")
+        #expect(Set(Self.guests.map(AuditDetail.guestOp)).count == 21)
     }
 
     @Test func recordsChangesForEveryoneAndReadsForAgentsOnly() {

@@ -237,6 +237,7 @@ import Testing
         Call(tool: "vm_info", arguments: ["vm": "alpine"], succeeds: true),
         Call(tool: "vm_events", arguments: ["vm": "alpine"], succeeds: true),
         Call(tool: "vm_logs", arguments: ["vm": "alpine"], succeeds: true),
+        Call(tool: "vm_metrics", arguments: ["vm": "alpine"], succeeds: true),
         Call(tool: "screen_capture", arguments: ["vm": "alpine"], succeeds: true),
         Call(
             tool: "screen_wait",

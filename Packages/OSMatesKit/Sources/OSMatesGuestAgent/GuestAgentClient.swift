@@ -122,8 +122,14 @@ public final class GuestAgentClient: GuestAgent {
 
     public func write(_ chunk: GuestFileWrite) async throws {
         let params = WriteParams(
-            path: chunk.path, offset: chunk.offset, truncate: chunk.truncates, mode: chunk.mode, owner: chunk.owner)
+            path: chunk.path, offset: chunk.offset, truncate: chunk.truncates, mode: chunk.mode, owner: chunk.owner,
+            staged: chunk.staged ? true : nil)
         let _: Empty = try await channel.call("file/write", params, data: chunk.data)
+    }
+
+    public func commitFile(_ path: String, mode: UInt16?) async throws {
+        let params = CommitParams(path: path, mode: mode)
+        let _: Empty = try await channel.call("file/commit", params)
     }
 
     public func status(ofFile path: String) async throws -> GuestFileStatus {
@@ -153,6 +159,26 @@ public final class GuestAgentClient: GuestAgent {
 
     public func powerOff() async throws {
         let _: Empty = try await channel.call("power/off", Empty())
+    }
+
+    static let maxMetricsProcesses = 10
+
+    public func readMetrics() async throws -> GuestMetrics {
+        let reply: GuestMetrics = try await channel.call("metrics/read", Empty())
+        let processes = reply.processes.prefix(Self.maxMetricsProcesses).map { proc in
+            GuestProcessMetric(
+                pid: proc.pid,
+                name: GuestText.cut(proc.name, maximumBytes: GuestInfo.maximumField).text,
+                memoryBytes: proc.memoryBytes,
+                cpuPercent: proc.cpuPercent)
+        }
+        return GuestMetrics(
+            cpuPercent: reply.cpuPercent,
+            memoryTotalBytes: reply.memoryTotalBytes,
+            memoryAvailableBytes: reply.memoryAvailableBytes,
+            diskTotalBytes: reply.diskTotalBytes,
+            diskFreeBytes: reply.diskFreeBytes,
+            processes: processes)
     }
 
     public func info() async throws -> GuestInfo {
@@ -1671,6 +1697,12 @@ private struct WriteParams: Encodable {
     let truncate: Bool
     let mode: UInt16?
     let owner: String?
+    let staged: Bool?
+}
+
+private struct CommitParams: Encodable {
+    let path: String
+    let mode: UInt16?
 }
 
 private struct TreeParams: Encodable {

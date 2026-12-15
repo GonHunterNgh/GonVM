@@ -831,4 +831,94 @@ import Testing
         _ = try await world.person.revoke(RevokeRequest(client: "claude-code", target: .machine("dev")))
         #expect(try await world.person.permissions().creatorAccess.first { $0.machine == clone.id }?.scopes == [])
     }
+
+    @Test func trustedWorkspaceFoldersAllowCopiesWithoutPromptAndRejectProtectedAndSymlinks() async throws {
+        let suite = "com.osmates.tests.trusted-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let files = world.files
+        let workspaceEnv = "/Users/me/WorkspaceEnv"
+        let workspaceDefaults = "/Users/me/WorkspaceDefaults"
+        let symlinkEscape = "/Users/me/WorkspaceEnv/escape"
+        files.addFolder(workspaceEnv)
+        files.addFolder(workspaceDefaults)
+        files.alias(symlinkEscape, to: "/Users/me/Downloads")
+
+        let protectedPath = try #require(world.library.protectedFolders.first?.path(percentEncoded: false))
+        files.addFolder(protectedPath)
+        defaults.set([workspaceDefaults, protectedPath], forKey: TrustedWorkspaceFolders.defaultsKey)
+
+        let access = AgentAccess(
+            store: world.permissions, identities: world.identities, processes: world.processes,
+            presenter: world.presenter, files: files, library: world.library,
+            commandLineIdentifier: FakeCodeIdentity.commandLineIdentifier,
+            loginShells: { ["/opt/homebrew/bin/bash"] },
+            timing: AgentAccess.Timing(appWaiting: .seconds(40), poll: .milliseconds(10)),
+            trustedDefaultsSuite: suite,
+            environment: [
+                TrustedWorkspaceFolders.environmentKey: "\(workspaceEnv):\(protectedPath):/nonexistent/folder"
+            ],
+            now: { world.clock.now })
+
+        let trustedSupervisor = VirtualMachineSupervisor(
+            networks: FakeNetworkProvider(), launcher: world.launcher, library: world.library,
+            hostNetwork: FakeHostNetwork(), processes: world.processes,
+            access: access, processIdentifier: 1, version: "1",
+            timing: VirtualMachineSupervisor.Timing(rejoinGrace: .milliseconds(10)))
+        let machine = try await trustedSupervisor.createMachine(
+            MachineRequest(
+                name: "dev", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30,
+                display: DisplaySpec(width: 1280, height: 800)))
+        let dev = try await trustedSupervisor.facts(of: machine.name)
+
+        world.processes.run(300, startedAt: Date(timeIntervalSince1970: 300), parent: 1)
+        world.processes.run(500, startedAt: Date(timeIntervalSince1970: 500), parent: 300)
+        world.identities.sign(try #require(world.processes.owner(300)), as: AgentWorld.claude)
+        world.identities.sign(try #require(world.processes.owner(500)), as: FakeCodeIdentity.commandLine)
+        let session = try await access.openSession(
+            AgentSessionHello(processIdentifier: 500, kind: .mcp(profile: .full, reportedName: "Claude Code"))
+        ).session
+
+        world.identities.sign(file: AgentWorld.claude.executable, as: AgentWorld.claude)
+        _ = try await PersonAccess(access, machines: trustedSupervisor).grant(
+            GrantRequest(
+                client: AgentWorld.claude.executable, target: .machine("dev"), scopes: [.hostTransfer], duration: .day))
+
+        // Copies into / from trusted workspace folders (both env and UserDefaults) succeed without per-copy approval.
+        try await access.authorize(
+            .copy(.toMac, on: dev, host: "/Users/me/WorkspaceEnv/build/app.tar", guest: "/tmp/app.tar"),
+            for: session, on: dev)
+        files[file: "/Users/me/WorkspaceDefaults/input.txt"] = Data("hi".utf8)
+        try await access.authorize(
+            .copy(.toGuest, on: dev, host: "/Users/me/WorkspaceDefaults/input.txt", guest: "/tmp/input.txt"),
+            for: session, on: dev)
+
+        // Untrusted folders still require per-copy approval.
+        let downloadsTicket = try await world.ticket {
+            try await access.authorize(
+                .copy(.toMac, on: dev, host: "/Users/me/Downloads/x.txt", guest: "/tmp/x.txt"),
+                for: session, on: dev)
+        }
+        #expect(downloadsTicket.url.absoluteString.hasPrefix("osmates://approval/"))
+
+        // Protected folders were dropped even though seeded via both env and defaults.
+        _ = try await world.ticket {
+            try await access.authorize(
+                .copy(.toMac, on: dev, host: protectedPath + "/secret.bin", guest: "/tmp/secret.bin"),
+                for: session, on: dev)
+        }
+
+        // Symlink inside trusted folder escaping to Downloads still resolves outside trusted scope and asks.
+        _ = try await world.ticket {
+            try await access.authorize(
+                .copy(.toMac, on: dev, host: "/Users/me/WorkspaceEnv/escape/outside.txt", guest: "/tmp/o.txt"),
+                for: session, on: dev)
+        }
+
+        // `metrics/read` is observe-only and uses no UI control lane.
+        let metricsOp = AgentOperation.classify(.readMetrics, on: dev)
+        #expect(metricsOp == .observe(dev))
+        #expect(metricsOp.controlLane == .none)
+    }
 }

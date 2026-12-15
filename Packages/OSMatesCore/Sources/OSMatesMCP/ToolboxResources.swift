@@ -97,27 +97,76 @@ extension VirtualMachineToolbox {
         }
     }
 
+    static let screenDebounce = Duration.milliseconds(250)
+
     public func changes(of uris: [String]) -> AsyncStream<String> {
-        var watched: [String: [String]] = [:]
+        var eventWatched: [String: [String]] = [:]
+        var screenWatched: [(name: String, uri: String)] = []
         for uri in uris {
-            if let (name, kind) = Self.parse(uri), kind != "screen" {
-                watched[name, default: []].append(uri)
+            guard let (name, kind) = Self.parse(uri) else { continue }
+            if kind == "screen" {
+                screenWatched.append((name, uri))
+            } else {
+                eventWatched[name, default: []].append(uri)
             }
         }
-        let (service, routes) = (service, watched)
+        let toolbox = self
+        let (service, routes, screens, clock) = (service, eventWatched, screenWatched, clock)
         return AsyncStream { continuation in
             let task = Task {
-                var after = try? await service.events(after: nil, of: nil, waiting: .zero).last?.sequence
-                while !Task.isCancelled {
-                    guard let events = try? await service.events(after: after ?? 0, of: nil, waiting: .seconds(25))
-                    else {
-                        try? await Task.sleep(for: .seconds(1))
-                        continue
+                await withTaskGroup(of: Void.self) { group in
+                    if !routes.isEmpty {
+                        group.addTask {
+                            var after = try? await service.events(after: nil, of: nil, waiting: .zero).last?.sequence
+                            while !Task.isCancelled {
+                                guard
+                                    let events = try? await service.events(
+                                        after: after ?? 0, of: nil, waiting: .seconds(25))
+                                else {
+                                    try? await clock.sleep(for: .seconds(1))
+                                    continue
+                                }
+                                after = events.last?.sequence ?? after
+                                for name in Set(events.map(\.name)) {
+                                    for uri in routes[name] ?? [] {
+                                        continuation.yield(uri)
+                                    }
+                                }
+                            }
+                        }
                     }
-                    after = events.last?.sequence ?? after
-                    for name in Set(events.map(\.name)) {
-                        for uri in routes[name] ?? [] {
-                            continuation.yield(uri)
+                    for (name, uri) in screens {
+                        group.addTask {
+                            var lastEmittedFrame: FrameID?
+                            while !Task.isCancelled {
+                                guard let machine = try? await toolbox.machine(named: ["vm": .string(name)]) else {
+                                    try? await clock.sleep(for: Self.screenDebounce)
+                                    continue
+                                }
+                                guard let since = lastEmittedFrame else {
+                                    if let initial = try? await service.displayState(of: machine.id, display: 0).frame {
+                                        lastEmittedFrame = initial
+                                    } else {
+                                        try? await clock.sleep(for: Self.screenDebounce)
+                                    }
+                                    continue
+                                }
+                                let wait = try? await service.waitForDisplay(
+                                    of: machine.id, display: 0, until: .changed(since: since), timeout: .seconds(5))
+                                if wait?.isSatisfied == true {
+                                    try? await clock.sleep(for: Self.screenDebounce)
+                                    guard !Task.isCancelled else { break }
+                                    let settled =
+                                        (try? await service.displayState(of: machine.id, display: 0).frame)
+                                        ?? wait?.state.frame
+                                    if let settled, settled != lastEmittedFrame {
+                                        lastEmittedFrame = settled
+                                        continuation.yield(uri)
+                                    }
+                                } else {
+                                    try? await clock.sleep(for: .milliseconds(50))
+                                }
+                            }
                         }
                     }
                 }

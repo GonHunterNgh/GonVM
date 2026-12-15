@@ -496,6 +496,7 @@ final class FrameCounter: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
         var width: Int
         var height: Int
         var isResizing: Bool
+        var changedRegion: DisplayRegion?
     }
 
     private struct State {
@@ -557,7 +558,8 @@ final class FrameCounter: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
         state.withLock { state in
             Shown(
                 frame: FrameID(epoch: state.epoch, number: state.count), width: state.size.width,
-                height: state.size.height, isResizing: state.isResizing(at: now))
+                height: state.size.height, isResizing: state.isResizing(at: now),
+                changedRegion: state.change.lastChangedRegion)
         }
     }
 
@@ -696,7 +698,9 @@ final class FrameCounter: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
             if let known = state.geometry, known != geometry {
                 state.change = FrameChange()
             }
-            if state.change.update(frame) {
+            if state.change.update(
+                frame, width: geometry.width, height: geometry.height, bytesPerRow: geometry.bytesPerRow)
+            {
                 state.count += 1
             }
             state.geometry = geometry

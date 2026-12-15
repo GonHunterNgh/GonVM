@@ -14,25 +14,65 @@ public struct VisionTextRecognizer: TextRecognizer {
     private let deadline: Duration
     // The clock the deadline counts on, which tests move.
     private let clock: any Clock<Duration>
+    private let cache: OCRFrameCache
     private let recognize: Recognition
 
-    public init(deadline: Duration = .seconds(180)) {
-        self.init(deadline: deadline, recognition: Self.recognize)
+    public init(deadline: Duration = .seconds(180), cache: OCRFrameCache = OCRFrameCache()) {
+        self.init(deadline: deadline, cache: cache, recognition: Self.recognize)
     }
 
     init(
-        deadline: Duration, clock: any Clock<Duration> = SuspendingClock(), recognition: @escaping Recognition
+        deadline: Duration, clock: any Clock<Duration> = SuspendingClock(),
+        cache: OCRFrameCache = OCRFrameCache(), recognition: @escaping Recognition
     ) {
         self.deadline = deadline
         self.clock = clock
+        self.cache = cache
         recognize = recognition
     }
 
     public func recognizeText(in png: Data) async throws -> [ScreenText] {
+        try await recognizeText(in: png, frame: nil, region: nil)
+    }
+
+    public func recognizeText(in png: Data, frame: FrameID? = nil, region: DisplayRegion? = nil) async throws
+        -> [ScreenText]
+    {
+        let cacheKey = frame.map { OCRFrameCache.Key(frameID: $0, region: region) }
+        if let cacheKey, let cached = cache.value(for: cacheKey) {
+            return cached
+        }
         guard let source = CGImageSourceCreateWithData(png as CFData, nil),
             let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else { throw VisionError.unreadableImage }
-        return try await recognize(within: image)
+        let lines: [ScreenText]
+        if let region {
+            let originX = max(0, min(region.x, image.width))
+            let originY = max(0, min(region.y, image.height))
+            let cropWidth = min(max(0, region.width), max(0, image.width - originX))
+            let cropHeight = min(max(0, region.height), max(0, image.height - originY))
+            guard cropWidth > 0, cropHeight > 0 else {
+                if let cacheKey {
+                    cache.insert([], for: cacheKey)
+                }
+                return []
+            }
+            guard let cropped = image.cropping(to: CGRect(x: originX, y: originY, width: cropWidth, height: cropHeight))
+            else { throw VisionError.unreadableImage }
+            let croppedLines = try await recognize(within: cropped)
+            lines = croppedLines.map { line in
+                ScreenText(
+                    text: line.text, confidence: line.confidence,
+                    x: line.x + originX, y: line.y + originY,
+                    width: line.width, height: line.height)
+            }
+        } else {
+            lines = try await recognize(within: image)
+        }
+        if let cacheKey {
+            cache.insert(lines, for: cacheKey)
+        }
+        return lines
     }
 
     // The system prepares Vision's model for each new binary on its first recognition, which takes minutes; one line

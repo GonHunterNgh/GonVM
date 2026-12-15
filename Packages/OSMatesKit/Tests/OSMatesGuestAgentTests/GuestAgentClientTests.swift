@@ -733,4 +733,60 @@ import Testing
         var empty = ScriptedAgent.header(json: 0, data: 0)
         #expect(throws: GuestAgentProtocolError.self) { try GuestAgentChannel.takeMessages(from: &empty) }
     }
+
+    @Test func readsMetricsAndCommitsStagedFiles() async throws {
+        let agent = try ScriptedAgent { id, method, params, data in
+            switch method {
+            case "metrics/read":
+                return .send([
+                    ScriptedAgent.result(
+                        id,
+                        [
+                            "cpuPercent": 12.34,
+                            "memoryTotalBytes": 25_769_803_776,
+                            "memoryAvailableBytes": 7_123_456_789,
+                            "diskTotalBytes": 494_384_795_648,
+                            "diskFreeBytes": 123_456_789_012,
+                            "processes": [
+                                ["pid": 1234, "name": "swift", "memoryBytes": 104_857_600, "cpuPercent": 1.25],
+                                ["pid": 55, "name": "idle", "memoryBytes": 4096],
+                            ],
+                        ])
+                ])
+            case "file/write":
+                let staged = params["staged"] as? Bool
+                if data == Data("staged".utf8) {
+                    #expect(staged == true)
+                } else {
+                    #expect(data == Data("legacy".utf8))
+                    #expect(params["staged"] == nil)
+                }
+                return .send([ScriptedAgent.result(id, [String: Any]())])
+            default:
+                #expect(method == "file/commit")
+                #expect(params["path"] as? String == "/tmp/new.txt")
+                #expect(params["mode"] as? Int == 0o640)
+                return .send([ScriptedAgent.result(id, [String: Any]())])
+            }
+        }
+        let client = try await agent.connect()
+
+        let metrics = try await client.readMetrics()
+        #expect(metrics.cpuPercent == 12.34)
+        #expect(metrics.memoryTotalBytes == 25_769_803_776)
+        #expect(metrics.memoryAvailableBytes == 7_123_456_789)
+        #expect(metrics.diskTotalBytes == 494_384_795_648)
+        #expect(metrics.diskFreeBytes == 123_456_789_012)
+        #expect(metrics.processes.count == 2)
+        #expect(
+            metrics.processes[0]
+                == GuestProcessMetric(pid: 1234, name: "swift", memoryBytes: 104_857_600, cpuPercent: 1.25))
+        #expect(metrics.processes[1] == GuestProcessMetric(pid: 55, name: "idle", memoryBytes: 4096, cpuPercent: nil))
+
+        try await client.write(
+            GuestFileWrite(path: "/tmp/new.txt", offset: 0, data: Data("staged".utf8), truncates: true, staged: true))
+        try await client.commitFile("/tmp/new.txt", mode: 0o640)
+        try await client.write(
+            GuestFileWrite(path: "/tmp/old.txt", offset: 0, data: Data("legacy".utf8), truncates: true, staged: false))
+    }
 }

@@ -50,6 +50,7 @@ public actor AgentAccess {
     private let commandLineIdentifier: String
     private let locator: ClientLocator
     private let timing: Timing
+    private let trustedWorkspaceFolders: TrustedWorkspaceFolders
     private let now: @Sendable () -> Date
     private var loaded: PermissionBook?
     private var sessions: [AgentSessionID: AgentSession] = [:]
@@ -76,6 +77,9 @@ public actor AgentAccess {
         presenter: any ApprovalPresenter, files: any HostFileSystem, library: MachineLibrary,
         commandLineIdentifier: String, loginShells: @escaping @Sendable () -> Set<String> = { [] },
         timing: Timing = Timing(),
+        trustedFolders: TrustedWorkspaceFolders? = nil,
+        trustedDefaultsSuite: String? = nil,
+        environment: [String: String] = ProcessInfo.processInfo.environment,
         now: @escaping @Sendable () -> Date = { .now }
     ) {
         self.store = store
@@ -87,6 +91,14 @@ public actor AgentAccess {
         self.commandLineIdentifier = commandLineIdentifier
         locator = ClientLocator(processes: processes, identities: identities, loginShells: loginShells)
         self.timing = timing
+        if let trustedFolders {
+            self.trustedWorkspaceFolders = TrustedWorkspaceFolders.validated(
+                trustedFolders.folders, files: files, protectedFolders: library.protectedFolders)
+        } else {
+            self.trustedWorkspaceFolders = TrustedWorkspaceFolders.load(
+                environment: environment, defaultsSuite: trustedDefaultsSuite,
+                files: files, protectedFolders: library.protectedFolders)
+        }
         self.now = now
     }
 
@@ -396,7 +408,23 @@ public actor AgentAccess {
     }
 
     private func allows(_ copy: CopyQuestion, at path: ResolvedHostPath, _ held: Held) -> Bool {
-        held.scopes.contains(.hostTransfer) && covers(held.folders, path.existing, writing: copy.direction == .toMac)
+        if held.scopes.contains(.hostTransfer)
+            && covers(held.folders, path.existing, writing: copy.direction == .toMac)
+        {
+            return true
+        }
+        return isTrustedWorkspace(path)
+    }
+
+    private func isTrustedWorkspace(_ path: ResolvedHostPath) -> Bool {
+        let resolvedVolume = URL(filePath: files.volumePath(path.existing))
+        for folder in library.protectedFolders {
+            let protected = URL(filePath: files.volumePath(folder.path(percentEncoded: false)))
+            if SharedFolder.overlap(resolvedVolume, protected) {
+                return false
+            }
+        }
+        return trustedWorkspaceFolders.covers(path.existing, files: files)
     }
 
     private func allows(_ share: SharedFolder, _ held: Held) -> Bool {
@@ -1024,6 +1052,69 @@ public actor AgentAccess {
             }
         guard operation.kind != .create else { return what }
         return "\(what) \(facts?.name ?? "machines")"
+    }
+}
+
+// Host workspace folders configured via `OSMATES_TRUSTED_FOLDERS` (colon-separated) or `UserDefaults`
+// (`TrustedTransferFolders`) that allow read/write transfers without repeating per-copy prompts, while preserving
+// symlink resolution and `protectedFolders` isolation.
+public struct TrustedWorkspaceFolders: Hashable, Sendable {
+    public static let environmentKey = "OSMATES_TRUSTED_FOLDERS"
+    public static let defaultsKey = "TrustedTransferFolders"
+
+    public let folders: [String]
+
+    public init(folders: [String] = []) {
+        self.folders = folders
+    }
+
+    public static func load(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        defaultsSuite: String? = nil,
+        extraPaths: [String] = [],
+        files: any HostFileSystem,
+        protectedFolders: [URL]
+    ) -> TrustedWorkspaceFolders {
+        var candidates: [String] = []
+        if let envValue = environment[environmentKey], !envValue.isEmpty {
+            candidates.append(contentsOf: envValue.split(separator: ":").map(String.init))
+        }
+        let defaults = defaultsSuite.flatMap(UserDefaults.init(suiteName:)) ?? .standard
+        if let stored = defaults.stringArray(forKey: defaultsKey) {
+            candidates.append(contentsOf: stored)
+        }
+        candidates.append(contentsOf: extraPaths)
+        return validated(candidates, files: files, protectedFolders: protectedFolders)
+    }
+
+    public static func validated(
+        _ paths: [String],
+        files: any HostFileSystem,
+        protectedFolders: [URL]
+    ) -> TrustedWorkspaceFolders {
+        var valid: [String] = []
+        var seen: Set<String> = []
+        let protectedVolumes = protectedFolders.map {
+            URL(filePath: files.volumePath($0.path(percentEncoded: false)))
+        }
+        for raw in paths {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, trimmed.hasPrefix("/") else { continue }
+            guard let resolved = try? files.resolve(trimmed), resolved.missing.isEmpty, resolved.existing != "/" else {
+                continue
+            }
+            guard (try? files.item(at: resolved.existing)?.kind) == .folder else { continue }
+            let volume = URL(filePath: files.volumePath(resolved.existing))
+            guard !protectedVolumes.contains(where: { SharedFolder.overlap(volume, $0) }) else { continue }
+            if seen.insert(resolved.existing).inserted {
+                valid.append(resolved.existing)
+            }
+        }
+        return TrustedWorkspaceFolders(folders: valid)
+    }
+
+    public func covers(_ path: String, files: any HostFileSystem) -> Bool {
+        folders.contains { files.contains($0, path) }
     }
 }
 

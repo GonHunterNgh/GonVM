@@ -126,6 +126,8 @@ public protocol VirtualMachineService: Sendable {
     func resourceLimits(of machine: String) async throws -> ResourceLimits
 
     func log(_ source: MachineLogSource, of machine: String, limit: Int) async throws -> String
+    func log(_ source: MachineLogSource, of machine: String, from offset: UInt64, limit: Int) async throws
+        -> MachineLogPiece
     // Events after `sequence`, of one machine by name or id or of all, waiting up to `wait` for the first. A machine
     // osmatesd no longer lists is found by its events.
     func events(after sequence: UInt64?, of machine: String?, waiting wait: Duration) async throws
@@ -219,6 +221,16 @@ extension VirtualMachineService {
     {
         try await storageEstimate(
             template: template, diskSize: diskSize, file: file, imageURL: nil, image: nil, volume: nil)
+    }
+
+    public func log(_ source: MachineLogSource, of machine: String, from offset: UInt64, limit: Int) async throws
+        -> MachineLogPiece
+    {
+        let text = try await log(source, of: machine, limit: 1 << 20)
+        let utf8 = Data(text.utf8)
+        let start = UInt64(utf8.count) < offset ? 0 : Int(offset)
+        let end = min(utf8.count, start + limit)
+        return MachineLogPiece(offset: UInt64(start), bytes: Data(utf8[start..<end]))
     }
 }
 

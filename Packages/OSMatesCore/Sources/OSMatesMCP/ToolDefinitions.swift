@@ -485,15 +485,28 @@ extension VirtualMachineToolbox {
         MCPTool(
             name: "vm_logs", title: "Read a virtual machine's logs",
             description: """
-                Returns the end of a machine's log: console (what the guest wrote to its serial console), worker \
-                (what OSMates logged while running it), events, or egress (what its filter decided while its network \
-                access was limited, also by the identifier of a machine since deleted, as vm_run's), at most 32 KiB.
+                Returns the end of a machine's log, or reads forward from offset: console (what the guest wrote to its \
+                serial console), worker (what OSMates logged while running it), events, or egress (what its filter \
+                decided while its network access was limited, also by the identifier of a machine since deleted, as \
+                vm_run's), at most 32 KiB.
                 """,
             inputSchema: object(
                 [
                     "vm": vm, "source": string("Default console.", MachineLogSource.allCases.map(\.rawValue)),
+                    "offset": integer(
+                        "Start reading forward from this byte offset; omit to read the end.", 0...(1 << 53) - 1),
                     "max_bytes": integer("Default 16384.", 1...maximumLog),
+                    "wait_seconds": integer(
+                        "Wait up to this many seconds for new bytes when reading from offset; default 0.", 0...30),
                 ], required: ["vm"]),
+            annotations: annotations(readOnly: true)),
+        MCPTool(
+            name: "vm_metrics", title: "Read live resource metrics of a virtual machine",
+            description: """
+                Returns live CPU utilization, memory, root disk usage, and top processes from a running machine's \
+                guest agent without running a shell command.
+                """,
+            inputSchema: object(["vm": vm], required: ["vm"]),
             annotations: annotations(readOnly: true)),
         MCPTool(
             name: "vm_events", title: "List virtual machine events",

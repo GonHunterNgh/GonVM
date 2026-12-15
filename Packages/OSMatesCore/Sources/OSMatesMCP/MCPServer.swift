@@ -330,6 +330,22 @@ extension MCPToolbox {
     public var skills: [MCPSkill] { [] }
 }
 
+// RFC 5424 severity levels supported by MCP `logging/setLevel` and `notifications/message`.
+public enum MCPLogLevel: String, Codable, Hashable, Sendable, CaseIterable, Comparable {
+    case debug
+    case info
+    case notice
+    case warning
+    case error
+    case critical
+    case alert
+    case emergency
+
+    public static func < (lhs: MCPLogLevel, rhs: MCPLogLevel) -> Bool {
+        (allCases.firstIndex(of: lhs) ?? 0) < (allCases.firstIndex(of: rhs) ?? 0)
+    }
+}
+
 // An MCP server that supports both protocol eras (ADR-0012):
 //
 // - modern (2026-07-28): every request names its version in `_meta`; the server answers `server/discover` and
@@ -403,6 +419,8 @@ public actor MCPServer {
     // A legacy client's subscriptions, which belong to its connection.
     private var subscribed: Set<String> = []
     private var subscriptionStream: Task<Void, Never>?
+    // The active `logging/setLevel` threshold for emitting `notifications/message` notifications.
+    private var logLevel: MCPLogLevel?
     // What a handoff to the next build takes: the session's lines, the refused calls and the lines that came after;
     // a process hands over once, and a resumed one drops its answers to the lines already answered (ADR-0093 point 15).
     private var session = MCPSessionLines()
@@ -835,9 +853,19 @@ public actor MCPServer {
             }
             result = [
                 "supportedVersions": .array((Self.modernVersions + Self.legacyVersions).map(JSONValue.string)),
-                "capabilities": ["tools": [:], "resources": ["subscribe": true], "extensions": .object(extensions)],
+                "capabilities": [
+                    "tools": [:], "resources": ["subscribe": true], "logging": [:], "extensions": .object(extensions),
+                ],
                 "instructions": .string(await sessionsInstructions()),
             ]
+        case "logging/setLevel":
+            guard let levelName = params?["level"]?.stringValue, let level = MCPLogLevel(rawValue: levelName) else {
+                throw JSONRPCError(
+                    code: JSONRPCError.invalidParams,
+                    message: "logging/setLevel needs a valid level.")
+            }
+            logLevel = level
+            result = [:]
         case "ping" where !isModern:
             result = [:]
         case "tools/list":
@@ -1079,6 +1107,20 @@ public actor MCPServer {
         }
     }
 
+    // Emits an MCP `notifications/message` notification when the session has an active `logging/setLevel` at or below
+    // `level`.
+    public func emitLogNotification(level: MCPLogLevel, logger: String? = nil, data: JSONValue) async {
+        guard let activeLevel = logLevel, level >= activeLevel else { return }
+        var params: [String: JSONValue] = [
+            "level": .string(level.rawValue),
+            "data": data,
+        ]
+        if let logger {
+            params["logger"] = .string(logger)
+        }
+        await send(["jsonrpc": "2.0", "method": "notifications/message", "params": .object(params)], .session)
+    }
+
     // A legacy client's handshake: the version it asked for, or the newest legacy version.
     private static func agreedVersion(_ params: JSONValue?) -> String {
         let requested = params?["protocolVersion"]?.stringValue ?? ""
@@ -1103,7 +1145,7 @@ public actor MCPServer {
     private func initialize(_ params: JSONValue?, instructions: String) -> JSONValue {
         let version = Self.agreedVersion(params)
         var capabilities: JSONValue = [
-            "tools": ["listChanged": false], "resources": ["subscribe": true, "listChanged": false],
+            "tools": ["listChanged": false], "resources": ["subscribe": true, "listChanged": false], "logging": [:],
         ]
         if version == Self.legacyTasksVersion {
             capabilities = capabilities.merging([

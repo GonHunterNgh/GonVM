@@ -357,6 +357,14 @@ public struct XPCVirtualMachineService: VirtualMachineService, JobService, Agent
         }
     }
 
+    public func log(_ source: MachineLogSource, of machine: String, from offset: UInt64, limit: Int) async throws
+        -> MachineLogPiece
+    {
+        try await send(.logFrom(source, machine: machine, offset: offset, limit: limit), "logFrom") {
+            if case .logPiece(let piece) = $0 { piece } else { nil }
+        }
+    }
+
     public func events(after sequence: UInt64?, of machine: String?, waiting wait: Duration) async throws
         -> [VirtualMachineEvent]
     {

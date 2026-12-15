@@ -48,6 +48,8 @@ extension VirtualMachineService {
     }
 
     // The first chunk creates the file, with its mode and owner; the rest follow several at a time. Returns the size.
+    // Writes through a staging file and commits atomically via `file/commit` when the guest agent supports it,
+    // falling back seamlessly to direct writes on legacy `0.2.0` agents.
     @discardableResult
     public func writeFile(
         _ path: String,
@@ -58,18 +60,30 @@ extension VirtualMachineService {
     ) async throws -> UInt64 {
         let first = try await next() ?? Data()
         var pieces = Self.pieces(of: first)
-        try await writeFile(
-            GuestFileWrite(
-                path: path, offset: 0, data: pieces.isEmpty ? Data() : pieces.removeFirst(), truncates: true,
-                mode: mode, owner: owner),
-            in: id)
+        let firstPiece = pieces.isEmpty ? Data() : pieces.removeFirst()
+        var staged = true
+        do {
+            try await writeFile(
+                GuestFileWrite(
+                    path: path, offset: 0, data: firstPiece, truncates: true, mode: mode, owner: owner, staged: true),
+                in: id)
+        } catch  where Self.isLegacyStageRejection(error) {
+            staged = false
+            try await writeFile(
+                GuestFileWrite(
+                    path: path, offset: 0, data: firstPiece, truncates: true, mode: mode, owner: owner, staged: false),
+                in: id)
+        }
         var offset = UInt64(min(first.count, GuestFile.maximumChunk))
+        var singleBatch = true
+        let writeStaged = staged
         try await withThrowingTaskGroup(of: Void.self) { group in
             var running = 0
             while true {
                 try Task.checkCancellation()
                 if pieces.isEmpty {
                     guard let data = try await next() else { break }
+                    singleBatch = false
                     pieces = Self.pieces(of: data)
                     continue
                 }
@@ -81,13 +95,66 @@ extension VirtualMachineService {
                 let at = offset
                 offset += UInt64(piece.count)
                 group.addTask {
-                    try await writeFile(GuestFileWrite(path: path, offset: at, data: piece, truncates: false), in: id)
+                    try await writeFile(
+                        GuestFileWrite(path: path, offset: at, data: piece, truncates: false, staged: writeStaged),
+                        in: id)
                 }
                 running += 1
             }
             try await group.waitForAll()
         }
+        if staged {
+            do {
+                try await commitFile(path, mode: mode, in: id)
+            } catch  where singleBatch && Self.isLegacyStageRejection(error) {
+                try await writeLegacy(first, to: path, mode: mode, owner: owner, in: id)
+            }
+        }
         return offset
+    }
+
+    private func writeLegacy(
+        _ data: Data, to path: String, mode: UInt16?, owner: String?, in id: VirtualMachineID
+    ) async throws {
+        var pieces = Self.pieces(of: data)
+        let firstPiece = pieces.isEmpty ? Data() : pieces.removeFirst()
+        try await writeFile(
+            GuestFileWrite(
+                path: path, offset: 0, data: firstPiece, truncates: true, mode: mode, owner: owner, staged: false),
+            in: id)
+        var offset = UInt64(firstPiece.count)
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            var running = 0
+            for piece in pieces {
+                try Task.checkCancellation()
+                if running == GuestFile.transferDepth {
+                    try await group.next()
+                    running -= 1
+                }
+                let at = offset
+                offset += UInt64(piece.count)
+                group.addTask {
+                    try await writeFile(
+                        GuestFileWrite(path: path, offset: at, data: piece, truncates: false, staged: false), in: id)
+                }
+                running += 1
+            }
+            try await group.waitForAll()
+        }
+    }
+
+    private static func isLegacyStageRejection(_ error: any Error) -> Bool {
+        switch error {
+        case ServiceError.guestFeatureUnavailable:
+            return true
+        case ServiceError.guestRequestFailed(let message):
+            let lower = message.lowercased()
+            return lower.contains("staged") || lower.contains("unknown field")
+                || lower.contains("unknown method") || lower.contains("method not found")
+                || lower.contains("file/commit")
+        default:
+            return false
+        }
     }
 
     private static func pieces(of data: Data) -> [Data] {

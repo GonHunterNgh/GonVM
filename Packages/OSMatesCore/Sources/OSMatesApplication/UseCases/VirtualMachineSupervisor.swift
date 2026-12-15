@@ -3551,6 +3551,48 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         return String(decoding: tail, as: UTF8.self)
     }
 
+    public func log(_ source: MachineLogSource, of name: String, from offset: UInt64, limit: Int) async throws
+        -> MachineLogPiece
+    {
+        guard (1...Self.maximumLog).contains(limit) else {
+            throw ServiceError.invalidInput("A log is read in 1 to \(Self.maximumLog) bytes.")
+        }
+        switch source {
+        case .console:
+            let (configuration, record) = try await lookUp(name)
+            guard let spec = record?.spec ?? configuration.map(library.spec(for:)) else {
+                throw ServiceError.noSuchMachine(name)
+            }
+            let piece = library.console(of: spec, from: offset, limit: limit)
+            return MachineLogPiece(offset: piece.offset, bytes: piece.bytes)
+        case .egress:
+            let text = try await egressLog(of: name, limit: Self.maximumLog)
+            return Self.slice(Data(text.utf8), from: offset, limit: limit)
+        case .worker:
+            let (configuration, record) = try await lookUp(name)
+            guard let id = configuration?.id ?? record?.status.id else { throw ServiceError.noSuchMachine(name) }
+            guard isActive(id), let control = record?.control else {
+                throw ServiceError.invalidInput("A worker's log can be read while its machine runs.")
+            }
+            let text = try await answered(by: id, call: "its log", within: timing.logAnswer) {
+                try await control.workerLog()
+            }
+            return Self.slice(Data(text.utf8), from: offset, limit: limit)
+        case .events:
+            let (configuration, record) = try await lookUp(name)
+            guard let id = configuration?.id ?? record?.status.id else { throw ServiceError.noSuchMachine(name) }
+            let text = events.filter { $0.machine == id }
+                .map { "\($0.date.formatted(.iso8601))  \($0.kind)" }.joined(separator: "\n")
+            return Self.slice(Data(text.utf8), from: offset, limit: limit)
+        }
+    }
+
+    private static func slice(_ data: Data, from offset: UInt64, limit: Int) -> MachineLogPiece {
+        let start = UInt64(data.count) < offset ? 0 : Int(offset)
+        let end = min(data.count, start + limit)
+        return MachineLogPiece(offset: UInt64(start), bytes: Data(data[start..<end]))
+    }
+
     public static let maximumLog = 1 << 20
 
     public func events(after sequence: UInt64?, of name: String?, waiting wait: Duration) async throws

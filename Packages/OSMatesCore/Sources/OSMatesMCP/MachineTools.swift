@@ -1845,8 +1845,10 @@ extension VirtualMachineToolbox {
         guard (1...Self.maximumLog).contains(limit) else {
             throw ToolError("max_bytes must be between 1 and \(Self.maximumLog).")
         }
-        let text = try await service.log(source, of: name, limit: limit)
-        var budget = GuestMarkup.Budget()
+        let wait = arguments["wait_seconds"]?.intValue ?? 0
+        guard (0...Self.maximumWait).contains(wait) else {
+            throw ToolError("wait_seconds must be between 0 and \(Self.maximumWait).")
+        }
         // The worker and events logs quote the guest too (ADR-0102).
         let marked: GuestMarkup.Source =
             switch source {
@@ -1855,6 +1857,33 @@ extension VirtualMachineToolbox {
             case .events: .eventsLog
             case .egress: .egressLog
             }
+        if arguments["offset"] != nil {
+            guard let rawOffset = arguments["offset"]?.intValue, rawOffset >= 0 else {
+                throw ToolError("offset must be a whole number of bytes from 0.")
+            }
+            let requestedOffset = UInt64(rawOffset)
+            let piece = try await clock.pollLog(
+                from: service, source: source, name: name, offset: requestedOffset, limit: limit, wait: wait)
+            var budget = GuestMarkup.Budget()
+            let page = GuestMarkup.payload(
+                piece.bytes, source: marked, fromEnd: false, isEnd: piece.bytes.count < limit, budget: &budget)
+            let nextOffset = piece.offset + UInt64(page.shown)
+            let summary =
+                piece.bytes.isEmpty
+                ? "No new bytes in \(name)'s \(source.rawValue) log from offset \(piece.offset) "
+                    + "(nextOffset \(nextOffset))."
+                : "\(name)'s \(source.rawValue) log, bytes \(piece.offset) to \(nextOffset):\n" + page.text
+            return MCPToolResult(
+                content: [.text(summary)],
+                structuredContent: [
+                    "source": .string(source.rawValue),
+                    "offset": .number(Double(piece.offset)),
+                    "nextOffset": .number(Double(nextOffset)),
+                    "text": GuestData.payload(page),
+                ])
+        }
+        let text = try await service.log(source, of: name, limit: limit)
+        var budget = GuestMarkup.Budget()
         let page = GuestMarkup.payload(Data(text.utf8), source: marked, fromEnd: true, isEnd: true, budget: &budget)
         return MCPToolResult(
             content: [
@@ -2000,5 +2029,21 @@ extension VirtualMachineToolbox {
     // "Build Server (build-server)", with the host name only when it differs from the name (ADR-0235).
     static func named(_ machine: some ConfiguredMachine) -> String {
         machine.hostName == machine.name ? machine.name : "\(machine.name) (\(machine.hostName))"
+    }
+}
+
+extension Clock where Duration == Swift.Duration {
+    fileprivate func pollLog(
+        from service: any VirtualMachineService, source: MachineLogSource, name: String,
+        offset: UInt64, limit: Int, wait: Int
+    ) async throws -> MachineLogPiece {
+        let deadline = now.advanced(by: .seconds(wait))
+        var piece = try await service.log(source, of: name, from: offset, limit: limit)
+        while piece.bytes.isEmpty, now < deadline {
+            try Task.checkCancellation()
+            try await sleep(for: min(now.duration(to: deadline), .milliseconds(100)))
+            piece = try await service.log(source, of: name, from: offset, limit: limit)
+        }
+        return piece
     }
 }

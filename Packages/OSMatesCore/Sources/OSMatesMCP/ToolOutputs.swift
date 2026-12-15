@@ -112,7 +112,14 @@ public enum ToolOutputs {
             root = try parts.handle(.workspaceDiff)
         case "vm_logs":
             root = .object(
-                ["source": try parts.plain(MachineLogSource.self), "text": Self.payload], required: ["source", "text"])
+                [
+                    "source": try parts.plain(MachineLogSource.self), "offset": .unsigned, "nextOffset": .unsigned,
+                    "text": Self.payload,
+                ], required: ["source", "text"])
+        case "vm_metrics":
+            root = .object(
+                ["metrics": try parts.agents(GuestMetrics.self, marking: GuestFields.guestMetrics)],
+                required: ["metrics"])
         case "vm_events":
             root = .object(
                 ["events": .array(try parts.event()), "after": .unsigned], required: ["events", "after"])
@@ -120,7 +127,10 @@ public enum ToolOutputs {
             root = Self.screenshot
         case "screen_wait":
             root = .object(
-                ["frameId": .string, "satisfied": .boolean, "screenshot": Self.screenshot],
+                [
+                    "frameId": .string, "satisfied": .boolean, "changedRegion": Self.box,
+                    "screenshot": Self.screenshot,
+                ],
                 required: ["frameId", "satisfied"])
         case "input_actions":
             root = .object(

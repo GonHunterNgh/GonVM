@@ -74,6 +74,13 @@ final class Ramfb: Resettable, Sendable {
         return body(UnsafeRawBufferPointer(start: pixels, count: mode.stride * mode.height))
     }
 
+    func withFrame<Value>(_ body: (UnsafeRawBufferPointer, Int, Int, Int) -> Value) -> Value? {
+        guard let mode, let pixels = memory.host(mode.address, count: mode.stride * mode.height) else { return nil }
+        return body(
+            UnsafeRawBufferPointer(start: pixels, count: mode.stride * mode.height), mode.width, mode.height,
+            mode.stride)
+    }
+
     // A copy of what the framebuffer shows now.
     func image() -> CGImage? {
         guard let mode, let pixels = memory.read(mode.address, count: mode.stride * mode.height),
