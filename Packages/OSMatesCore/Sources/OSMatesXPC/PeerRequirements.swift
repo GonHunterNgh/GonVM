@@ -9,9 +9,15 @@ enum PeerRequirements {
     }
 
     static func requirement(signingIdentifier: String) throws -> ProcessCodeRequirement {
-        try ProcessCodeRequirement.allOf {
-            TeamIdentifierMatchesCurrentProcess()
-            SigningIdentifier(signingIdentifier)
-        }
+        #if OSMATES_LOCAL_ADHOC
+            try ProcessCodeRequirement.allOf {
+                SigningIdentifier(signingIdentifier)
+            }
+        #else
+            try ProcessCodeRequirement.allOf {
+                TeamIdentifierMatchesCurrentProcess()
+                SigningIdentifier(signingIdentifier)
+            }
+        #endif
     }
 }
