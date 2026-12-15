@@ -698,22 +698,24 @@ date: 2026-11-12
   the copies both ways and on the display, a draw that samples the blob after the processor rewrote it, the copy of a
   plane Metal cannot take, and no plane in the layout query's answer for the typed blob.
 - The Windows amendment's Direct3D 12 is amended on 2026-12-15: DXMT reports shader model 6.2, not 6.0 (the fork's
-  `6d998c9` to `0042151`). Windows' runtime refuses a pipeline whose program's shader model is above the device's, and
+  `6d998c9` to `71adb00`). Windows' runtime refuses a pipeline whose program's shader model is above the device's, and
   Godot 4.8 builds every program for 6.2, so its Direct3D 12 renderer made no pipeline, with `E_INVALIDARG`, and drew a
   black window. The converter takes 6.2's raw buffer operations and buffer atomics inside the view, as the 32-bit buffer
   path: a load past a table view's end gives 0 and a store or atomic past it changes nothing, and the device makes each
   view within its buffer, so a view's end is never past the buffer's. A UAV's counter is taken only inside a buffer, on
-  Direct3D 12's counter alignment, and left out otherwise. A table CBV's reads stop at its size, past which they give 0.
-  Root descriptors have no length and stay unchecked, as Direct3D 12 leaves them, and no CBV's address is checked
-  against a buffer, as it is the guest's own GPU virtual address. Every `dx.op` call is checked against DXC's
-  declaration of its operation, operand count and types, before the converter reads it, and LLVM's verifier checks the
-  converted program before DXMT links its own code into it and before the optimizer; a program that fails either is
-  refused. 6.1's SV_ViewID reads 0, as no pipeline has view instancing. 16-bit shader operations stay unclaimed, so the
-  runtime refuses programs that use them, and the converter refuses SV_Barycentrics and GetAttributeAtVertex, which are
-  unclaimed too. A program may ask for 32-bit denormals flushed or kept, which 6.2 has no capability bit for: each runs
-  with the GPU's own handling, as Metal may flush denormals and has no control for it, and a kept one is logged once;
-  this Mac's GPU flushes them. `03c55f6` also gives a pixel shader input with no interpolation mode Direct3D's default:
-  Windows' DXBC converter leaves one so where a program declares an input it never reads, as D3D9On12's untextured draws
-  with texture coordinates do, and the converter refused the pipeline, so those draws were dropped. DXMT's
-  `tests/native` cover each case, and `RenderServerTests.dxmtMakesADirect3D12DeviceForTheRenderer` reads the shader
-  model and the 16-bit claim from the built library.
+  Direct3D 12's counter alignment, and left out otherwise, which gives the count 0. A table CBV's reads stop at its
+  size, past which they give 0, as games that bind a constant buffer smaller than the shader declares expect. Root
+  descriptors have no length and stay unchecked, as Direct3D 12 leaves them, as do Direct3D 11 constant buffers, and no
+  CBV's address is checked against a buffer, as it is the guest's own GPU virtual address. Every `dx.op` call is checked
+  against DXC's declaration of its operation, operand count and types, before the converter reads it, and LLVM's
+  verifier checks the converted program before DXMT links its own code into it and before the optimizer; a program that
+  fails either is refused. 6.1's SV_ViewID reads 0, as no pipeline has view instancing. 16-bit shader operations stay
+  unclaimed, so the runtime refuses programs that use them, and the converter refuses SV_Barycentrics and
+  GetAttributeAtVertex, which are unclaimed too. A program may ask for 32-bit denormals flushed or kept, which 6.2 has
+  no capability bit for: each runs with the GPU's own handling, as Metal may flush denormals and has no control for it,
+  and a kept one is logged once; this Mac's GPU flushes them. `03c55f6` also gives a pixel shader input with no
+  interpolation mode Direct3D's default: Windows' DXBC converter leaves one so where a program declares an input it
+  never reads, as D3D9On12's untextured draws with texture coordinates do, and the converter refused the pipeline, so
+  those draws were dropped. DXMT's `tests/native` cover each case, and
+  `RenderServerTests.dxmtMakesADirect3D12DeviceForTheRenderer` reads the shader model and the 16-bit claim from the
+  built library.

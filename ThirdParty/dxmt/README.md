@@ -113,30 +113,38 @@ OSMates doesn't do ([ADR-0251](../../docs/adr/0251-windows-compatibility-pack-le
     bytes of the buffer after it, kept in 64 bits to the descriptor; any other counter is left out, as a view without
     one. Before, a texture passed as the counter was read as a buffer, an offset off the alignment counted there, and
     one within 4 bytes of 2^64 wrapped past the bounds check and, cut to 32 bits, put the counter nearly 4 GiB past its
-    buffer's start. It bounds a table CBV's reads by its `SizeInBytes`, as Direct3D gives 0 past it, through both DXIL
-    loads and the DXBC path; a root CBV has no size and stays unbounded, and neither kind's address is checked against a
-    buffer, as it is the guest's own GPU virtual address. Each compile path now runs the verifier on the converted
-    program before DXMT links its own msad, sample position and tessellation code into it, and `AIRCONV_VERSION` is 33,
-    so the shader cache, whose version it is, drops what earlier converters made.
+    buffer's start. It first bounded a table CBV's reads by its size, with a 64-bit compare and a select on the pointer.
+    Each compile path now runs the verifier on the converted program before DXMT links its own msad, sample position and
+    tessellation code into it.
+  - `71adb00` gives a counter left out, or a view without one, the count 0 without an atomic, in DXIL and DXBC alike;
+    before, the atomic went to address 0, which Apple's GPUs read as a page of zeros and other GPUs may fault on. A
+    table CBV's descriptor now carries its whole 16-byte rows, set when the view is made, and each read compares its row
+    to them in 32 bits, loads at row 0 when past them and gives 0, through both DXIL loads and the DXBC path; games bind
+    constant buffers smaller than the shader declares and read 0 past them. A root CBV and a Direct3D 11 constant buffer
+    have no size here and are not bounded, and no CBV's address is checked against a buffer, as it is the guest's own
+    GPU virtual address. On a compute program of 256 reads at constant rows it runs within 1.5% of `427fe00` and makes
+    its pipeline in 105 ms against 70, and with dynamic rows it runs 6% faster; `0042151`'s bound cost 8% and 18%, and
+    150 ms. `AIRCONV_VERSION` is 34, so the shader cache, whose version it is, drops what earlier converters made.
 
   The series' own tests are in `tests/native`, offscreen suites that run on the Mac, here on an empty shader cache. The
-  Direct3D 11 suite's 240 checks pass on `0042151`, from device creation and feature levels to draws, compute, queries,
+  Direct3D 11 suite's 240 checks pass on `71adb00`, from device creation and feature levels to draws, compute, queries,
   fences with the embedder's events, BC uploads, the embedder's shared memory behind dynamic buffers, `staging_recycle`,
   which reads each GPU copy whole over reused staging buffers, a freed texture's contents in the next of its size (its
   one check that fails on `c93d9b7`), and initial data over them, and the code DXMT links in: a geometry shader, a hull
-  and domain shader pair, msad4 against its definition and a 4x texture's sample positions. The Direct3D 12 suite's 213
-  checks pass on `0042151`: the wave lane counts against the runtime's rules, shader model 6.2 and no feature claimed
+  and domain shader pair, msad4 against its definition and a 4x texture's sample positions. The Direct3D 12 suite's 279
+  checks pass on `71adb00`: the wave lane counts against the runtime's rules, shader model 6.2 and no feature claimed
   below its shader model, a list with the translation layers' resets, a shared committed texture opened by both APIs, a
   pipeline from a container with the DXIL part alone, a 6.2 compute program's raw buffer operations, raw, structured,
   atomic and four-word access through table views shorter than their buffers, raw and typed views with a first element,
   views starting past their buffer, raw, typed and structured views longer than it, a UAV counter in and out of its
-  buffer, a table CBV's rows past its size through both loads, programs written by hand whose declarations are not
-  DXIL's, each refused for its logged reason, against the unchanged one, 6.1's SV_ViewID drawn as 0 and its barycentrics
-  refused against a drawing control, the three denormal modes on the GPU's own handling, and a pixel shader with an
-  unread input with no interpolation mode drawing its colour. The lane counts fail on `eec93ca`, that pipeline on
-  `e4bd0eb`, the shader model on `3cf9ffa`, the unread input on `6d998c9`, the view bounds on `03c55f6`, the views past
-  and longer than their buffer, the counters past it, the float index and the byte-wide constant buffer load on
-  `46b68fa`, and the counter off the alignment and the CBV rows on `427fe00`.
+  buffer and none, from DXC's DXIL and fxc's DXBC, a table CBV's rows past its size through both DXIL loads and fxc's
+  DXBC, programs written by hand whose declarations are not DXIL's, each refused for its logged reason, against the
+  unchanged one, 6.1's SV_ViewID drawn as 0 and its barycentrics refused against a drawing control, the three denormal
+  modes on the GPU's own handling, and a pixel shader with an unread input with no interpolation mode drawing its
+  colour. The lane counts fail on `eec93ca`, that pipeline on `e4bd0eb`, the shader model on `3cf9ffa`, the unread input
+  on `6d998c9`, the view bounds on `03c55f6`, the views past and longer than their buffer, the counters past it, the
+  float index and the byte-wide constant buffer load on `46b68fa`, the counter off the alignment and the CBV rows on
+  `427fe00`, and the counts of a counter left out on `0042151`.
 - What the library does without a guest: `RenderServerTests` checks that the built library answers the interface
   version virglrenderer's Direct3D renderer checks and makes a Direct3D 11 device on the Mac's GPU, and that its
   Direct3D 12 makes a device whose wave lane counts Windows' runtime accepts, serializes a root signature through its
