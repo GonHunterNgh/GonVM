@@ -1,0 +1,76 @@
+{
+  "$id": "https://osmates.com/schemas/0/mcp/tools/vm_metrics/output.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "metrics": {
+      "properties": {
+        "cpuPercent": {
+          "type": "number"
+        },
+        "diskFreeBytes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "diskTotalBytes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "memoryAvailableBytes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "memoryTotalBytes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "processes": {
+          "items": {
+            "properties": {
+              "cpuPercent": {
+                "type": "number"
+              },
+              "memoryBytes": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "name": {
+                "properties": {
+                  "guestData": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "guestData"
+                ],
+                "type": "object"
+              },
+              "pid": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "memoryBytes",
+              "name",
+              "pid"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "diskFreeBytes",
+        "diskTotalBytes",
+        "memoryAvailableBytes",
+        "memoryTotalBytes",
+        "processes"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "metrics"
+  ],
+  "type": "object"
+}
