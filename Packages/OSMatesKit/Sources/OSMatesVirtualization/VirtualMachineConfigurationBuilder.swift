@@ -133,6 +133,8 @@ struct VirtualMachineConfigurationBuilder {
         // The channel to the guest agent (ADR-0016).
         configuration.socketDevices = [VZVirtioSocketDeviceConfiguration()]
 
+        configuration.memoryBalloonDevices = memoryBalloonDevices(for: spec)
+
         if let console {
             let port = VZVirtioConsoleDeviceSerialPortConfiguration()
             port.attachment = VZFileHandleSerialPortAttachment(
@@ -222,6 +224,11 @@ struct VirtualMachineConfigurationBuilder {
             return [Self.device([Self.inputStream(for: sound), Self.outputStream(for: sound)])]
         }
         return [Self.device([Self.outputStream(for: sound)]), Self.device([Self.inputStream(for: sound)])]
+    }
+
+    func memoryBalloonDevices(for spec: VirtualMachineSpec) -> [VZMemoryBalloonDeviceConfiguration] {
+        guard spec.isLinux else { return [] }
+        return [VZVirtioTraditionalMemoryBalloonDeviceConfiguration()]
     }
 
     private static func device(_ streams: [VZVirtioSoundDeviceStreamConfiguration]) -> VZVirtioSoundDeviceConfiguration

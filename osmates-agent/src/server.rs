@@ -13,8 +13,8 @@ use crate::tunnel::TUNNELS;
 use crate::update::{HangUp, Updates};
 use crate::{
     accessibility, app_windows, apps, bitlocker, clipboard, clock, device, disks, display,
-    dragdrop, files, grow, host, info, keyboard, locale, logon, network, power, rosetta, session,
-    share, trust, usb,
+    dragdrop, files, grow, host, info, keyboard, locale, logon, metrics, network, power, rosetta,
+    session, share, trust, usb,
 };
 
 pub const MAX_IN_FLIGHT: usize = 64;
@@ -29,12 +29,14 @@ const METHODS: &[&str] = &[
     "process/release",
     "file/read",
     "file/write",
+    "file/commit",
     "file/stat",
     "file/digest",
     "disk/flush",
     "clock/set",
     "power/off",
     "guest/info",
+    "metrics/read",
     "network/check",
     "session/state",
     "login/focus",
@@ -435,12 +437,14 @@ fn dispatch(method: &str, params: Value, data: &[u8], connection: u64) -> Answer
         "process/release" => done(PROCESSES.release(serde_json::from_value(params)?)),
         "file/read" => answer_with(files::read(serde_json::from_value(params)?)),
         "file/write" => done(files::write(serde_json::from_value(params)?, data)),
+        "file/commit" => done(files::commit(serde_json::from_value(params)?)),
         "file/stat" => answer(files::stat(serde_json::from_value(params)?)),
         "file/digest" => answer(files::digest(serde_json::from_value(params)?)),
         "disk/flush" => no_params(params).and_then(|()| done(disks::flush())),
         "clock/set" => done(clock::set(serde_json::from_value(params)?)),
         "power/off" => no_params(params).and_then(|()| done(power::off())),
         "guest/info" => no_params(params).and_then(|()| answer(info::read())),
+        "metrics/read" => no_params(params).and_then(|()| answer(metrics::read())),
         "network/check" => answer(network::check(serde_json::from_value(params)?)),
         "session/state" => no_params(params).and_then(|()| answer(session::read())),
         "login/focus" => answer(logon::focus(serde_json::from_value(params)?)),
@@ -662,6 +666,8 @@ mod tests {
             "display/layout",
             "display/watch",
             "display/arrange",
+            "file/commit",
+            "metrics/read",
         ] {
             assert!(METHODS.contains(&method), "{method}");
         }
@@ -672,7 +678,7 @@ mod tests {
         assert_eq!(METHODS.contains(&"dns/open"), linux);
         assert_eq!(
             METHODS.len(),
-            61 + usize::from(captures) + 2 * usize::from(linux)
+            63 + usize::from(captures) + 2 * usize::from(linux)
         );
         for method in METHODS {
             let response = host.call(method, json!({ "process": "0123456789abcdef" }));
@@ -703,12 +709,14 @@ mod tests {
             ("process/release", json!({ "process": 1 })),
             ("file/read", json!({ "path": 1 })),
             ("file/write", json!({ "path": 1 })),
+            ("file/commit", json!({ "path": 1 })),
             ("file/stat", json!({ "path": 1 })),
             ("file/digest", json!({ "path": 1 })),
             ("disk/flush", json!({})),
             ("clock/set", json!({ "seconds": "now" })),
             ("power/off", json!({})),
             ("guest/info", json!({})),
+            ("metrics/read", json!({})),
             ("network/check", json!({ "targets": "all" })),
             ("session/state", json!({})),
             ("login/focus", json!({ "waitMs": "soon" })),
@@ -779,7 +787,7 @@ mod tests {
                 "{method}: {message}"
             );
         }
-        for method in ["disk/flush", "guest/info", "session/state"] {
+        for method in ["disk/flush", "guest/info", "session/state", "metrics/read"] {
             assert!(
                 host.call(method, Value::Null)["result"].is_object(),
                 "{method}"
@@ -1228,5 +1236,50 @@ mod tests {
         PROCESSES
             .release(crate::process::ReleaseParams { process })
             .unwrap();
+    }
+
+    #[test]
+    fn stages_and_commits_a_file_and_reads_metrics_over_rpc() {
+        let mut host = Host::connect();
+        host.call("hello", json!({ "version": 2 }));
+
+        let target = std::env::temp_dir()
+            .join(format!("osmates-server-commit-{}", std::process::id()))
+            .to_string_lossy()
+            .into_owned();
+        let _ = std::fs::remove_file(&target);
+
+        let (write_resp, _) = host.call_with(
+            "file/write",
+            json!({ "path": target, "offset": 0, "truncate": true, "staged": true }),
+            b"hello ",
+        );
+        assert_eq!(write_resp["result"], json!({}));
+        let (write_resp, _) = host.call_with(
+            "file/write",
+            json!({ "path": target, "offset": 6, "truncate": false, "staged": true }),
+            b"rpc",
+        );
+        assert_eq!(write_resp["result"], json!({}));
+        assert!(!std::path::Path::new(&target).exists());
+
+        let (bad_commit, _) = host.call_with("file/commit", json!({ "path": target }), b"x");
+        assert_eq!(bad_commit["error"]["code"], RpcError::INVALID_PARAMS);
+
+        let commit_resp = host.call("file/commit", json!({ "path": target, "mode": 0o600 }));
+        assert_eq!(commit_resp["result"], json!({}));
+        assert_eq!(std::fs::read(&target).unwrap(), b"hello rpc");
+        let _ = std::fs::remove_file(&target);
+
+        let (bad_metrics, _) = host.call_with("metrics/read", json!({}), b"x");
+        assert_eq!(bad_metrics["error"]["code"], RpcError::INVALID_PARAMS);
+
+        let metrics_resp = host.call("metrics/read", json!({}));
+        let result = &metrics_resp["result"];
+        assert!(result["memoryTotalBytes"].as_u64().unwrap() > 0);
+        assert!(result["memoryAvailableBytes"].as_u64().unwrap() > 0);
+        assert!(result["diskTotalBytes"].as_u64().unwrap() > 0);
+        assert!(result["diskFreeBytes"].as_u64().unwrap() > 0);
+        assert!(result["processes"].as_array().unwrap().len() <= 10);
     }
 }

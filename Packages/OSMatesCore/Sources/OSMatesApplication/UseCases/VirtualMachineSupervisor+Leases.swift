@@ -30,8 +30,8 @@ extension VirtualMachineSupervisor {
     // it is taken; a lease that starts within 30 seconds of the person's input in the window starts paused. None is
     // taken or renewed while the machine's run records the Mac's microphone, or its saved memory would (ADR-0144).
     public func takeControl(
-        of id: VirtualMachineID, for holder: LeaseHolder, minutes: Int? = nil, waiting wait: Duration = .zero,
-        takingSnapshot: Bool = true
+        of id: VirtualMachineID, for holder: LeaseHolder, lane: ControlLane = .interactiveUI, minutes: Int? = nil,
+        waiting wait: Duration = .zero, takingSnapshot: Bool = true
     ) async throws -> MachineLease {
         if let minutes, !MachineLease.minutes.contains(minutes) {
             throw ServiceError.invalidInput(
@@ -53,7 +53,7 @@ extension VirtualMachineSupervisor {
             }
             let acquisition: LeaseBook.Acquisition
             do {
-                acquisition = try leases.acquire(id, by: holder, minutes: minutes, at: .now)
+                acquisition = try leases.acquire(id, by: holder, lane: lane, minutes: minutes, at: .now)
             } catch {
                 switch error {
                 case .held(let lease):
@@ -73,7 +73,7 @@ extension VirtualMachineSupervisor {
             case .renewed(let lease):
                 return lease
             case .taken(let lease):
-                let start = Task { try await self.begin(lease, takingSnapshot: takingSnapshot) }
+                let start = Task { try await self.begin(lease, lane: lane, takingSnapshot: takingSnapshot) }
                 leaseStarts[id] = start
                 defer {
                     if leaseStarts[id] == start {
@@ -112,7 +112,7 @@ extension VirtualMachineSupervisor {
     }
 
     // A lease that ends or is paused while it starts does not act (ADR-0074 point 15).
-    private func begin(_ lease: MachineLease, takingSnapshot: Bool) async throws -> MachineLease {
+    private func begin(_ lease: MachineLease, lane: ControlLane, takingSnapshot: Bool) async throws -> MachineLease {
         let id = lease.machine
         watchSession(lease.holder.session)
         let machine = await library.machine(id: id)
@@ -145,7 +145,7 @@ extension VirtualMachineSupervisor {
         }
         try await refuseUnlessHeld(lease)
         let started = leases.lease(of: id) ?? lease
-        if let since = started.pausedSince {
+        if lane != .background, let since = started.pausedSince {
             throw ServiceError.controlPausedByPerson(machine: name(of: id), since: since, interruptedInput: false)
         }
         // A recorded machine's lease starts with a screen, before the request that took it acts (ADR-0101 point 5).
@@ -183,7 +183,7 @@ extension VirtualMachineSupervisor {
     private func sessionSnapshot(of machine: MachineConfiguration?, for lease: MachineLease, taking: Bool) async throws
         -> Bool
     {
-        guard let machine else { return false }
+        guard let machine, machine.takesAgentSessionSnapshots else { return false }
         let holder = lease.holder
         let snapshots = taking ? try await library.snapshots(of: machine) : (try? await library.snapshots(of: machine))
         let latest = snapshots?.last { $0.session != nil }?.session

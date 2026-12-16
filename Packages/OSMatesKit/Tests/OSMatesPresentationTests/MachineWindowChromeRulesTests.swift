@@ -57,16 +57,25 @@ import Testing
 @Suite(.serialized) struct FullScreenToolbarPreferenceTests {
     let suite = "com.osmates.tests.full-screen-toolbar.\(UUID().uuidString)"
 
-    @Test func showsTheToolbarInFullScreenUntilThePersonTurnsItOff() {
+    @Test func defaultsToPureFullScreenUntilThePersonTurnsToolbarOn() {
         defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
         let preference = FullScreenToolbarPreference(suite: suite)
-        #expect(preference.isOn)
+        #expect(!preference.isOn)
 
-        preference.isOn = false
+        preference.isOn = true
 
-        #expect(!FullScreenToolbarPreference(suite: suite).isOn)
-        preference.isOn.toggle()
         #expect(FullScreenToolbarPreference(suite: suite).isOn)
+        preference.isOn.toggle()
+        #expect(!FullScreenToolbarPreference(suite: suite).isOn)
+    }
+
+    @Test func fullScreenBannerDefaultsToHiddenAndPersists() {
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        let preference = FullScreenBannerPreference(suite: suite)
+        #expect(!preference.isOn)
+
+        preference.isOn = true
+        #expect(FullScreenBannerPreference(suite: suite).isOn)
     }
 }
 

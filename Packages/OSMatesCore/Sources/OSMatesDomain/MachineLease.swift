@@ -179,13 +179,14 @@ public struct LeaseBook: Hashable, Sendable {
     }
 
     // Takes a free or expired lease, or renews the holder's. Another session's live lease is refused with it, and so is
-    // the holder's own while the person has paused it.
+    // the holder's own for interactive UI while the person has paused it; background work renews without resuming UI.
     public mutating func acquire(
-        _ machine: VirtualMachineID, by holder: LeaseHolder, minutes: Int? = nil, at now: Date
+        _ machine: VirtualMachineID, by holder: LeaseHolder, lane: ControlLane = .interactiveUI,
+        minutes: Int? = nil, at now: Date
     ) throws(LeaseError) -> Acquisition {
         if var lease = leases[machine], !lease.hasExpired(at: now) {
             guard lease.holder.session == holder.session else { throw .held(lease) }
-            guard !lease.isPaused else { throw .paused(lease) }
+            guard !lease.isPaused || lane == .background else { throw .paused(lease) }
             lease.renewedAt = now
             if let minutes {
                 lease.length = minutes

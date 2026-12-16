@@ -23,6 +23,16 @@ public final class ControlAccessory: NSTitlebarAccessoryViewController {
     // The buttons the lease offers, in their order; the row shows what fits.
     private var offered: [NSButton] = []
     public private(set) var state: ControlState?
+    public var showsInFullScreen: Bool = true {
+        didSet {
+            view.needsLayout = true
+        }
+    }
+    public var autoResumeRemainingSeconds: Int? {
+        didSet {
+            updateResumeTitle()
+        }
+    }
 
     // One line beside default-size buttons, the height AppKit gives a bottom accessory.
     private static let height: CGFloat = 36
@@ -102,7 +112,16 @@ public final class ControlAccessory: NSTitlebarAccessoryViewController {
         row.setAccessibilityHelp(MachineWindowWords.controlSleep)
         offered = paused ? [resume, end] + (state.canUndo ? [undo] : []) : [take]
         recorded.isHidden = !state.recorded
+        updateResumeTitle()
         view.needsLayout = true
+    }
+
+    private func updateResumeTitle() {
+        if state?.isPaused == true, let remaining = autoResumeRemainingSeconds, remaining > 0 {
+            resume.title = "\(MachineAction.resumeAgent.title) (\(remaining)s)"
+        } else {
+            resume.title = MachineAction.resumeAgent.title
+        }
     }
 
     // The sentence takes the width the rest leaves; the Machine menu's commands go first when that is too little, then
@@ -135,7 +154,7 @@ public final class ControlAccessory: NSTitlebarAccessoryViewController {
         if abs(row.frame.height - height) >= 1 {
             row.setFrameSize(NSSize(width: row.frame.width, height: height))
         }
-        fullScreenMinHeight = height
+        fullScreenMinHeight = showsInFullScreen ? height : 0
     }
 
     private func sentenceWidth(beside buttons: [NSButton], word: Bool) -> CGFloat {

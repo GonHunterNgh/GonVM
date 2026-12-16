@@ -35,6 +35,7 @@ mod library;
 mod local_folder;
 mod locale;
 mod logon;
+mod metrics;
 mod network;
 #[cfg(target_os = "macos")]
 mod objc;

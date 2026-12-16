@@ -22,4 +22,9 @@ import Testing
         }
         _ = try PeerRequirements.process(signingIdentifier: DaemonContract.daemonIdentifier)
     }
+
+    @Test func requirementAlwaysIncludesSigningIdentifier() throws {
+        let req = try encoded("com.local.osmatefork.test")
+        #expect(req.contains("com.local.osmatefork.test"))
+    }
 }

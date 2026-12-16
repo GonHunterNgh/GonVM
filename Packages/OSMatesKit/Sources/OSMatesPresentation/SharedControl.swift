@@ -52,6 +52,7 @@ public struct SharedControl: Hashable, Sendable {
     }
 
     public private(set) var isWatching = false
+    public var policy: TakeoverPolicy
     // Presses that took the machine or made the window key: their drags and release go nowhere.
     private var swallowed: Set<MouseButton?> = []
     // The person's buttons the guest has down, and those of them the start of watching let go.
@@ -60,7 +61,9 @@ public struct SharedControl: Hashable, Sendable {
     private var scroll = Gesture()
     private var gesture = Gesture()
 
-    public init() {}
+    public init(policy: TakeoverPolicy = .instant) {
+        self.policy = policy
+    }
 
     // Returns the person's buttons the guest has down, for the window to let go; their releases then pass as nothing.
     public mutating func watchingBegan() -> Set<MouseButton> {
@@ -101,6 +104,9 @@ public struct SharedControl: Hashable, Sendable {
                 return .pass(counts: true)
             }
             swallowed.insert(button)
+            if policy == .explicit {
+                return !windowIsKey ? .activate : .drop
+            }
             return .takeControl(activates: !windowIsKey)
         case .drag(let button):
             if swallowed.contains(button) || isWatching { return .drop }
@@ -123,7 +129,8 @@ public struct SharedControl: Hashable, Sendable {
                 }
                 return .drop
             }
-            return Self.touch(isWatching, overDisplay: overDisplay, moves: moves, ends: momentum == .ended, &scroll)
+            return Self.touch(
+                isWatching, policy: policy, overDisplay: overDisplay, moves: moves, ends: momentum == .ended, &scroll)
         case .gesture(let overDisplay, let phase, let time):
             if gesture.starts(phase, .none, at: time) {
                 gesture.drops = false
@@ -135,19 +142,23 @@ public struct SharedControl: Hashable, Sendable {
                 }
                 return .drop
             }
-            return Self.touch(isWatching, overDisplay: overDisplay, moves: true, ends: phase == .ended, &gesture)
+            return Self.touch(
+                isWatching, policy: policy, overDisplay: overDisplay, moves: true, ends: phase == .ended, &gesture)
         }
     }
 
-    // Once a gesture: while watching it takes the machine and the rest of it goes nowhere; else it counts.
+    // Once a gesture: while watching it takes the machine (unless explicit takeover is active) and the rest of it goes
+    // nowhere; else it counts.
     private static func touch(
-        _ isWatching: Bool, overDisplay: Bool, moves: Bool, ends: Bool, _ gesture: inout Gesture
+        _ isWatching: Bool, policy: TakeoverPolicy, overDisplay: Bool, moves: Bool, ends: Bool,
+        _ gesture: inout Gesture
     ) -> Outcome {
         guard overDisplay else { return .pass(counts: false) }
         guard isWatching else {
             defer { gesture.counted = gesture.counted || moves }
             return .pass(counts: moves && !gesture.counted)
         }
+        guard policy == .instant else { return .drop }
         guard moves else { return .drop }
         gesture.drops = !ends
         return .takeControl(activates: false)

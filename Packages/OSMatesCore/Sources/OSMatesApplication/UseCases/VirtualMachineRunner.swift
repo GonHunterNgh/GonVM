@@ -2761,6 +2761,7 @@ extension VirtualMachineRunner: MachineControl {
     // While an agent drives, its pointer goes to the element the guest listed, as an action of the agent's that a stop
     // ends before the request; once the request is with the guest agent it completes there (ADR-0085).
     func approachElement(_ ref: String) async throws {
+        try refuseAgentInput()
         guard control.map({ !$0.isPaused }) == true, pointerPresenter != nil || !views.isEmpty,
             let listed = elementBoxes, let box = listed.boxes[ref]
         else { return }
@@ -2782,6 +2783,7 @@ extension VirtualMachineRunner: MachineControl {
         if let agentStop, control.map({ !$0.isPaused }) != true {
             throw agentStop.error
         }
+        try refuseAgentInput()
     }
 
     // The boxes are pixels of the display the guest shows, which a resize can change while the tree is read: it is

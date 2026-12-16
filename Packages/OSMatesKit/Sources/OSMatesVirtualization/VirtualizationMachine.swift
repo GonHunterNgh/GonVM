@@ -112,6 +112,8 @@ final class VirtualizationMachine: NSObject, RunningMachine {
     private let openGuestInput: VirtualizationEngine.GuestInputOpener?
     private var guestInputLink: Task<Void, Never>?
     private let openGuestDNSConnection: VirtualizationEngine.GuestDNSOpener?
+    private let configuredMemorySize: UInt64
+    private var memoryBalloon: MemoryBalloonController?
 
     // The machine pauses before its volume fills: `room` names its writable files, writable disks first, and the
     // reserve's base (ADR-0073). The console's pipe is read into its log.
@@ -178,6 +180,7 @@ final class VirtualizationMachine: NSObject, RunningMachine {
         self.guestAgent = guestAgent
         self.provisioning = provisioning
         self.startsInRecovery = startsInRecovery
+        configuredMemorySize = configuration.memorySize
         virtualMachine = VZVirtualMachine(configuration: configuration)
         memorySaving = Self.memorySaving(of: configuration, accelerated: accelerated != nil)
         diskChanges = DiskImageChanges(
@@ -554,6 +557,7 @@ final class VirtualizationMachine: NSObject, RunningMachine {
         reportHolds()
         watchMicrophoneAccess()
         openGuestInputs()
+        startMemoryBalloon()
     }
 
     // 15 s plus 15 s per GiB of the saved state. The guest renews its address on the new run's network (ADR-0078).
@@ -639,6 +643,7 @@ final class VirtualizationMachine: NSObject, RunningMachine {
         )
         link?.cycle(after: Self.linkDownInterval)
         watchMicrophoneAccess()
+        startMemoryBalloon()
         return RestoredMemory(savedAt: savedAt)
     }
 
@@ -890,6 +895,8 @@ final class VirtualizationMachine: NSObject, RunningMachine {
         monitor?.stop()
         liftEnd?.cancel()
         microphoneWatch?.cancel()
+        memoryBalloon?.stop()
+        memoryBalloon = nil
         let continuation = eventContinuation
         guard let console else {
             continuation.yield(event)
@@ -1495,6 +1502,15 @@ final class VirtualizationMachine: NSObject, RunningMachine {
                 guard !Task.isCancelled, let self, self.publishSound() else { return }
             }
         }
+    }
+
+    private func startMemoryBalloon() {
+        guard !hasEnded, memoryBalloon == nil,
+            let controller = MemoryBalloonController(
+                virtualMachine: virtualMachine, configuredMemorySize: configuredMemorySize)
+        else { return }
+        memoryBalloon = controller
+        controller.start()
     }
 
     // From the display stream of the worker's window, and while it gives none, a capture a second (ADR-0101 point 13).
