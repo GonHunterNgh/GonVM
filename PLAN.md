@@ -423,7 +423,7 @@ git commit -s -m "perf(gpu): pause ScanoutView CADisplayLink when occluded and a
 - Produces:
   - `VZVirtioTraditionalMemoryBalloonDeviceConfiguration` gắn tự động cho mọi Linux VM trên `Virtualization.framework`.
   - `MemoryBalloonPolicy.targetMemorySize(configured:pressure:)` — khi macOS báo `.warning`, giảm target về 70% RAM cấu hình (tối thiểu 1 GiB); khi `.critical`, giảm về 50% (tối thiểu 1 GiB); khi `.normal`, trả về 100%.
-  - `DiskCompactionPolicy.shouldAutoCompact(extentCount:threshold:)` (mặc định `threshold = 50_000`) chạy background compact an toàn khi VM vừa `stop` sạch.
+  - `DiskCompactionPolicy.shouldAutoCompact(extentCount:threshold:)` (mặc định `threshold = 50_000`) chạy background compact an toàn khi VM bật opt-in `autoCompactOnStop: true` và vừa `stop` sạch.
 
 - [ ] **Step 1: Viết failing tests cho `MemoryBalloonPolicy` và `DiskCompactionPolicy`**
 

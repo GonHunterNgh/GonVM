@@ -137,8 +137,11 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
     public var usbDevices: [USBDeviceKey]?
     // Whether osmatesd takes an automatic snapshot when an agent session begins; absent is on (true).
     public var autoSnapshotForAgents: Bool?
+    // Whether osmatesd compacts a fragmented disk automatically after a clean stop; absent is off (false).
+    public var autoCompactOnStop: Bool?
 
     public var takesAgentSessionSnapshots: Bool { autoSnapshotForAgents ?? true }
+    public var compactsDiskAfterStop: Bool { autoCompactOnStop ?? false }
 
     public init(
         id: VirtualMachineID = VirtualMachineID(),
@@ -201,7 +204,8 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
         credentials: [CredentialGrant]? = nil,
         templateSince: Date? = nil,
         usbDevices: [USBDeviceKey]? = nil,
-        autoSnapshotForAgents: Bool? = nil
+        autoSnapshotForAgents: Bool? = nil,
+        autoCompactOnStop: Bool? = nil
     ) {
         version = Self.currentVersion
         self.id = id
@@ -267,6 +271,7 @@ public struct MachineConfiguration: Codable, Hashable, Sendable, Identifiable, C
         self.templateSince = templateSince.map(Self.wholeSeconds)
         self.usbDevices = usbDevices
         self.autoSnapshotForAgents = autoSnapshotForAgents == true ? nil : autoSnapshotForAgents
+        self.autoCompactOnStop = autoCompactOnStop == false ? nil : autoCompactOnStop
         self.processor = processor ?? ProcessorModel.standard(for: self.engine)
     }
 

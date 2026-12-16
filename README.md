@@ -37,7 +37,7 @@ Run Windows 11 ARM64, Linux, and macOS virtual machines natively on Apple Silico
 - **`PerformanceProfile.debugLight`:** Caps Virgl/GPU budgets to **`512 MiB`** resource/mapped memory and **`16`** contexts (down from `1–8 GiB` / `64` contexts).
 - **Occlusion-Aware Display Pacing:** `ScanoutView` automatically pauses its `CADisplayLink` when the VM window is occluded or miniaturized, and lowers `preferredFrameRateRange` when unfocused.
 - **Linux Virtio Memory Ballooning:** Attaches `VZVirtioTraditionalMemoryBalloonDeviceConfiguration` and responds to macOS `DispatchSourceMemoryPressure` events via `MemoryBalloonController`.
-- **Disk & Snapshot Hygiene:** Automatic shutdown compaction (`DiskCompactionPolicy`, threshold `50,000` fragmented blocks) and `autoSnapshotForAgents: false` opt-out for fast-dev VMs.
+- **Disk & Snapshot Hygiene:** Opt-in automatic shutdown compaction (`autoCompactOnStop: true`, `DiskCompactionPolicy` threshold `50,000` fragmented blocks) and `autoSnapshotForAgents: false` opt-out for fast-dev VMs.
 
 ### 4. Real-Time MCP Streaming, Dirty-Rect Vision & Live Guest Metrics
 - **Long-Poll Incremental Logs:** `vm_logs` supports `offset` + `wait_seconds` (`0...30`) and returns `nextOffset` for low-latency log tailing without blind polling.
@@ -109,6 +109,7 @@ sh scripts/test/benchmark-fork.sh
 - [`reports/opencode_tester_log.md`](reports/opencode_tester_log.md) — Independent OpenCode QA verification log.
 - [`docs/architecture.md`](docs/architecture.md) — Core hypervisor, XPC, and guest agent architecture.
 - [`docs/threat-model.md`](docs/threat-model.md) — Trust boundaries and sandboxing limits.
+- Upstream engine notes: [Why OSMates](https://osmates.com/docs/why-osmates) and [Upstream Q&A](https://github.com/osmates/osmates/discussions/categories/q-a) (open GonVM-specific issues in [GonHunterNgh/GonVM](https://github.com/GonHunterNgh/GonVM/issues)).
 
 ---
 

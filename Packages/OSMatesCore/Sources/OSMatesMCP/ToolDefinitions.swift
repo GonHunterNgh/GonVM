@@ -100,16 +100,11 @@ extension VirtualMachineToolbox {
         MCPTool(
             name: "vm_info", title: "Describe a virtual machine",
             description: """
-                Describes a machine: its state, system, resources, origin, display and frame, its guest agent with \
-                the guest's system and addresses and, in macOS, whether OSMates Agent may use accessibility \
-                features, who is signed in at its screen and any prompt there, what it reaches past its disks with \
-                the guest's drive for each share, its snapshots, the space its disk takes on the Mac, a grown disk \
-                its guest has yet to fill, and a disk image in so many pieces that snapshots and clones hold it \
-                longer. Sound gives the mute, the microphone's state and macOS's \
-                answer, for Windows while it runs each stream's frames, peak and latency, without naming the Mac's \
-                devices, and for the others, running or suspended, thisRun, which holds until it stops; camera gives \
-                its state, which only the person turns on; while it runs unpaused, activity gives the guest's CPU \
-                over the last 5 seconds and its process's CPU and power on the Mac.
+                Describes a machine: state, system, resources, origin, display, frame, guest agent (OS, addresses, \
+                macOS accessibility), signed-in user and prompts, host reach and share drives, snapshots, disk space, \
+                pending volume growth and fragmentation. Sound gives mute, microphone, macOS permission, Windows \
+                stream frames/peak/latency or thisRun; camera gives its state; while running unpaused, activity gives \
+                5-second guest CPU and host CPU and power.
                 """,
             inputSchema: object(["vm": vm], required: ["vm"]), annotations: annotations(readOnly: true)),
         MCPTool(
@@ -446,14 +441,11 @@ extension VirtualMachineToolbox {
         MCPTool(
             name: "vm_resize", title: "Resize a virtual machine's display",
             description: """
-                Changes the size of a machine's display in pixels, and a Windows or Linux machine's scale, 1 for \
-                100% or 2 for 200%. A running Windows machine shows the size within a second at a user's desktop or \
-                its lock screen; at the login screen or a User Account Control prompt it waits for the desktop, and it \
-                draws at a new scale from the next sign-in. A Linux X11 desktop changes its mode and keeps one scale; \
-                GNOME, Plasma and Hyprland take both, for each display; a Linux console keeps its own, with bars \
-                around it; a macOS machine keeps the scale its window gave it. A stopped machine starts with the new \
-                display 0; one after it takes its window's size again at the next start. The result says whether the \
-                display shows it, or what it waits for. Coordinates are of the new size: take a new screenshot.
+                Resizes a machine's display in pixels, and a Windows or Linux machine's scale (1 for 100%, 2 for \
+                200%). Running Windows resizes at the desktop or lock screen (waiting at login or UAC) and applies a \
+                new scale at next sign-in. Linux X11 changes mode at one scale; GNOME, Plasma and Hyprland take both \
+                per display; Linux consoles add bars; macOS keeps its window's scale. Stopped machines apply display \
+                0 on next start. Reports whether applied or waiting; take a new screenshot for updated coordinates.
                 """,
             inputSchema: object(
                 [
@@ -485,41 +477,33 @@ extension VirtualMachineToolbox {
         MCPTool(
             name: "vm_logs", title: "Read a virtual machine's logs",
             description: """
-                Returns the end of a machine's log, or reads forward from offset: console (what the guest wrote to its \
-                serial console), worker (what OSMates logged while running it), events, or egress (what its filter \
-                decided while its network access was limited, also by the identifier of a machine since deleted, as \
-                vm_run's), at most 32 KiB.
+                Returns the end of a machine's log, or reads forward from offset: console (serial console), worker \
+                (what OSMates logged while running it), events, or egress (filter decisions while network access was \
+                limited, also by the identifier of a deleted machine), at most 32 KiB.
                 """,
             inputSchema: object(
                 [
                     "vm": vm, "source": string("Default console.", MachineLogSource.allCases.map(\.rawValue)),
-                    "offset": integer(
-                        "Start reading forward from this byte offset; omit to read the end.", 0...(1 << 53) - 1),
+                    "offset": integer("Byte offset to read forward from; omit for the end.", 0...(1 << 53) - 1),
                     "max_bytes": integer("Default 16384.", 1...maximumLog),
-                    "wait_seconds": integer(
-                        "Wait up to this many seconds for new bytes when reading from offset; default 0.", 0...30),
+                    "wait_seconds": integer("Seconds to wait for new bytes from offset; default 0.", 0...30),
                 ], required: ["vm"]),
             annotations: annotations(readOnly: true)),
         MCPTool(
-            name: "vm_metrics", title: "Read live resource metrics of a virtual machine",
-            description: """
-                Returns live CPU utilization, memory, root disk usage, and top processes from a running machine's \
-                guest agent without running a shell command.
-                """,
+            name: "vm_metrics", title: "Read virtual machine metrics",
+            description:
+                "Returns live CPU, memory, root disk usage, and top processes from a running machine's guest agent.",
             inputSchema: object(["vm": vm], required: ["vm"]),
             annotations: annotations(readOnly: true)),
         MCPTool(
             name: "vm_events", title: "List virtual machine events",
             description: """
-                Lists what happened to machines, oldest first, each with a number: creations starting, interrupted \
-                or ending in a machine, deletions, state changes, suspended among them, resumes from saved memory, \
-                discarded suspensions, the guest agent connecting, updating to the app's build, failing to update or \
-                no longer answering, an unresponsive guest, the login screen, sign-ins, locking, system prompts such \
-                as User Account Control, shares the guest does not see, the display showing a new size, after which \
-                coordinates are of that size, disk compaction and growth, the system volume growing or not, the disk \
-                image's piece count, destinations the network access refused, changes of that access, and USB \
-                attaches, detaches and refusals. At most 100 events a call: pass after to get only newer events, and \
-                wait_seconds to wait for one.
+                Lists machine events oldest first, each numbered: creations, deletions, state changes (including \
+                suspended, resumed and discarded suspensions), guest agent connections, updates and timeouts, \
+                unresponsive guests, login and lock screens, sign-ins, system prompts such as UAC, missing shares, \
+                display resizes, disk compaction, growth and piece counts, network refusals and changes, and USB \
+                attaches, detaches and refusals. Up to 100 events a call: pass after for newer events, and \
+                wait_seconds to wait.
                 """,
             inputSchema: object(
                 [

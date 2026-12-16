@@ -701,7 +701,7 @@ public actor VirtualMachineSupervisor {
                     await endGrantsAtStop(of: id)
                 }
                 await self.endViewsAtStop(of: id, name: after.name)
-                await countLayoutAfterStop(of: id)
+                await countLayoutAfterStop(of: id, cleanStop: after.state == .stopped)
             }
             handOnPlace()
         }
@@ -3455,7 +3455,8 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             }
             if autoCompact, let layout,
                 DiskCompactionPolicy.shouldAutoCompact(extentCount: layout.extents),
-                !machine.isTemplate, !isActive(machine.id), compacting[machine.id] == nil
+                !machine.isTemplate, !isActive(machine.id), !keptPlaces.contains(machine.id),
+                compacting[machine.id] == nil, (try? refuseWhileBusy(machine.id, name: machine.name)) != nil
             {
                 _ = try? await compactDisk(named: machine.id.description, job: JobID(), progress: { _ in })
             }
@@ -3478,9 +3479,9 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         layoutCounts[id] = nil
     }
 
-    private func countLayoutAfterStop(of id: VirtualMachineID) async {
+    private func countLayoutAfterStop(of id: VirtualMachineID, cleanStop: Bool) async {
         guard let machine = try? await library.machines().first(where: { $0.id == id }) else { return }
-        countLayout(of: machine, autoCompact: true)
+        countLayout(of: machine, autoCompact: cleanStop && machine.compactsDiskAfterStop)
     }
 
     // Throws once cancelled: a cancelled revert or delete neither waits out the stop nor goes on after it (ADR-0072).

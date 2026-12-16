@@ -73,6 +73,11 @@ public enum HostileGuest {
         agent.rosettaRefusal = .guestRequestFailed(hostile)
         agent.replaceClipboard(
             with: ClipboardContent(text: hostile, files: [hostile, multibyte]), origin: .guest, at: 2)
+        agent.setMetrics(
+            GuestMetrics(
+                cpuPercent: 42.5, memoryTotalBytes: 4 << 30, memoryAvailableBytes: 2 << 30,
+                diskTotalBytes: 64 << 30, diskFreeBytes: 32 << 30,
+                processes: [GuestProcessMetric(pid: 99, name: hostile, memoryBytes: 64 << 20, cpuPercent: 12.0)]))
     }
 
     // A run whose guest refused Rosetta, in its words (ADR-0134).

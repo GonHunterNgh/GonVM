@@ -38,7 +38,7 @@ BENCH_STAGED_ATOMIC_16MIB_MS=5.32 (3009.4 MiB/s, sha256_verified=true)
 | **GPU Resource Budget** (`GPULimits.forProfile`) | `1–8 GiB` resource/mapped, `64` contexts | `PerformanceProfile.debugLight` caps **`512 MiB`** resource/mapped & **`16`** contexts |
 | **Display Refresh Loop** (`ScanoutView`) | `CADisplayLink` ticks continuously while occluded/minimized | Pauses `CADisplayLink` on window occlusion/miniaturization; lowers `preferredFrameRateRange` when unfocused |
 | **Linux Guest Memory Reclaim** (`MemoryBalloonController`) | Static guest RAM allocation | Attaches `VZVirtioTraditionalMemoryBalloonDeviceConfiguration` + reacts to macOS `DispatchSourceMemoryPressure` |
-| **Disk Image Compaction** (`DiskCompactionPolicy`) | Manual compaction only | Auto-compact policy on clean shutdown once fragmented blocks exceed `50,000` (`defaultFragmentThreshold`) |
+| **Disk Image Compaction** (`DiskCompactionPolicy`) | Manual compaction only | Opt-in auto-compact (`autoCompactOnStop: true`) on clean shutdown once fragmented blocks exceed `50,000` (`defaultFragmentThreshold`) |
 | **Agent Session Snapshots** (`MachineConfiguration.autoSnapshotForAgents`) | Always takes APFS snapshot on every agent control session | Opt-out (`autoSnapshotForAgents: false`) for fast-dev VMs while preserving `true` default |
 
 ---

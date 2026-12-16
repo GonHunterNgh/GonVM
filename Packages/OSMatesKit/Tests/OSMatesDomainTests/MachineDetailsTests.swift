@@ -6,6 +6,7 @@ import Testing
 @Suite struct MachineDetailsTests {
     static let keptByOsmatesd: Set<String> = [
         "version", "generation", "agentAnsweredInLastRun", "guestNotice", "guestHostName", "seedHoldsPassword",
+        "autoSnapshotForAgents", "autoCompactOnStop",
     ]
     // The details always name the engine; config.json only one off the system's standard (ADR-0187).
     static let resolved = ["chosenEngine": "engine"]
@@ -59,6 +60,8 @@ import Testing
             pulledAt: date)
         machine.usbDevices = [USBDeviceKey(vendorID: 0x0781, productID: 0x5581, serial: "4C530001", name: "Ultra")]
         machine.appLaunchers = false
+        machine.autoSnapshotForAgents = false
+        machine.autoCompactOnStop = true
         return machine
     }
 

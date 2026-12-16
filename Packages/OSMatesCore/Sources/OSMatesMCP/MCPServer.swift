@@ -318,6 +318,8 @@ public protocol MCPToolbox: Sendable {
     func readResource(_ uri: String) async throws -> [MCPResourceContents]
     // Yields each of `uris` whose resource changes, until the stream's consumer stops.
     func changes(of uris: [String]) -> AsyncStream<String>
+    // Captures any initial baseline before returning the stream, so subscriptions acknowledged afterwards miss nothing.
+    func preparedChanges(of uris: [String]) async -> AsyncStream<String>
 
     // `.public` only for a result that is the same for every caller and holds none of the person's data.
     func cacheScope(of result: MCPCacheable) -> MCPCacheScope
@@ -328,6 +330,9 @@ public protocol MCPToolbox: Sendable {
 
 extension MCPToolbox {
     public var skills: [MCPSkill] { [] }
+    public func preparedChanges(of uris: [String]) async -> AsyncStream<String> {
+        changes(of: uris)
+    }
 }
 
 // RFC 5424 severity levels supported by MCP `logging/setLevel` and `notifications/message`.
@@ -1070,6 +1075,7 @@ public actor MCPServer {
     private func listen(_ params: JSONValue?, id: JSONValue) async {
         let uris = params?["notifications"]?["resourceSubscriptions"]?.arrayValue?.compactMap(\.stringValue) ?? []
         listening.insert(id)
+        let stream = await toolbox.preparedChanges(of: uris)
         await send(
             [
                 "jsonrpc": "2.0", "method": "notifications/subscriptions/acknowledged",
@@ -1078,7 +1084,7 @@ public actor MCPServer {
                     "notifications": ["resourceSubscriptions": .array(uris.map(JSONValue.string))],
                 ],
             ], .request(id))
-        for await uri in toolbox.changes(of: uris) {
+        for await uri in stream {
             guard !Task.isCancelled else { return }
             await send(
                 [

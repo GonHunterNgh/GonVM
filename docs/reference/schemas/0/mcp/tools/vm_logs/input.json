@@ -10,7 +10,7 @@
       "type": "integer"
     },
     "offset": {
-      "description": "Start reading forward from this byte offset; omit to read the end.",
+      "description": "Byte offset to read forward from; omit for the end.",
       "maximum": 9007199254740991,
       "minimum": 0,
       "type": "integer"
@@ -30,7 +30,7 @@
       "type": "string"
     },
     "wait_seconds": {
-      "description": "Wait up to this many seconds for new bytes when reading from offset; default 0.",
+      "description": "Seconds to wait for new bytes from offset; default 0.",
       "maximum": 30,
       "minimum": 0,
       "type": "integer"

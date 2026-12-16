@@ -331,4 +331,29 @@ extension VirtualMachineSupervisorTests {
         #expect(disk?.layout == DiskLayout(extents: 60_000, compactedSize: 50 << 30))
         #expect(disk?.isFragmented == false)
     }
+
+    @Test func autoCompactsAfterStopOnlyWhenConfigured() async throws {
+        let supervisor = makeSupervisor()
+        var machine = try await createMachine(in: supervisor)
+        await store.setDiskUsage(Self.windevDisk, of: machine.id)
+        await store.setLayout(Self.windevLayout, of: machine.id)
+
+        _ = try await runMachine(machine, in: supervisor)
+        try await supervisor.report(.stopped, detail: nil, for: machine.id)
+        try await eventually { await store.countings[machine.id] == 1 }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(await store.compactions.isEmpty, "default machines count layout without auto-compacting")
+
+        machine.autoCompactOnStop = true
+        try await store.update(machine)
+        _ = try await runMachine(machine, in: supervisor)
+        try await supervisor.report(.suspended, detail: nil, for: machine.id)
+        try await eventually { await store.countings[machine.id] == 2 }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(await store.compactions.isEmpty, "suspended machines keep their disk for saved memory")
+
+        _ = try await runMachine(machine, in: supervisor)
+        try await supervisor.report(.stopped, detail: nil, for: machine.id)
+        try await eventually { await store.compactions == [machine.id] }
+    }
 }
