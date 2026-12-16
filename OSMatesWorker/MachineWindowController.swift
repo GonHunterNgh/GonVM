@@ -67,7 +67,13 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     weak var allDisplays: AllDisplaysController?
     private let offersAllDisplays: Bool
     // View > Show Apps Only, which the worker runs for a Windows machine on the engine (ADR-0249 point 2).
-    weak var appsOnly: AppsOnlyController?
+    weak var appsOnly: AppsOnlyController? {
+        didSet {
+            appsOnly?.onPersonActivity = { [weak self] in
+                self?.notePersonActivityForAutoResume()
+            }
+        }
+    }
     private let offersAppsOnly: Bool
 
     // Unattended, the window opened without the person's request: the display area has the focus, not the display, and
@@ -141,9 +147,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         window.initialFirstResponder = capture.state.opensWithDisplayFocus ? container.focusView : container
         capture.changed = { [weak self] change in self?.captureChanged(change) }
         capture.personUsed = { [weak self, weak model] in
-            Task { @MainActor in
-                self?.notePersonActivityForAutoResume()
-            }
+            self?.notePersonActivityForAutoResume()
             guard let model else { return }
             Task { await model.personUsedWindow() }
         }
@@ -239,6 +243,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         updateSubtitle()
         capture?.machineChanged(takesInput: model.commands.takesInput)
         capture?.pasteIsTheMacs = model.clipboard?.takesMacPaste ?? false
+        capture?.controlIsTheMacs = model.commands.canResumeAgent || model.commands.canTakeControl
         capture?.capturesPointer = model.traits.capturesPointer
         container?.offersCapturePointer = model.traits.capturesPointer
         capture?.style = model.shortcuts
@@ -1268,6 +1273,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     // Takes the machine from an agent that drives it first, as the person's keys do (ADR-0085).
     @objc func sendKeys(_ sender: NSMenuItem) {
         guard let keys = sender.representedObject as? SendKeys else { return }
+        notePersonActivityForAutoResume()
         run(failure: String(localized: "The keys did not reach \(model.name)")) { model in
             await model.personUsedWindow()
             try await model.send(keys)
@@ -1369,6 +1375,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     // Inside the person's paste, the one read of the pasteboard macOS allows without asking (ADR-0045).
     @objc func paste(_ sender: Any?) {
         let read = pasteboard.readForPaste()
+        notePersonActivityForAutoResume()
         let model = model
         Task {
             await model.personUsedWindow()

@@ -110,10 +110,10 @@ pub fn read() -> Result<Metrics, RpcError> {
         .expect("the metrics lock is never poisoned");
     let baseline = guard.as_ref().or(local_first.as_ref());
     let (cpu_percent, processes) = build_from_samples(baseline, &curr);
-    // Update baseline whenever no anchor exists or CPU counters moved (including 32-bit wrap-around on macOS).
+    // Update baseline whenever no anchor exists or a newer sample's CPU counters moved (including 32-bit wrap-around on macOS).
     if guard
         .as_ref()
-        .is_none_or(|prev| curr.cpu_total != prev.cpu_total)
+        .is_none_or(|prev| curr.sampled_at >= prev.sampled_at && curr.cpu_total != prev.cpu_total)
     {
         let start_by_pid: HashMap<u32, u64> = curr
             .processes

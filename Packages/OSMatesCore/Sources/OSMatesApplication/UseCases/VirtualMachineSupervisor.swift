@@ -555,7 +555,15 @@ public actor VirtualMachineSupervisor {
         guard let (log, folder) = egressLogs else { return }
         let running = Set(records.filter { !$0.value.status.state.isFinal }.keys)
         let cutoff = now.addingTimeInterval(-TimeInterval(EgressLogs.kept / .seconds(1)))
-        _ = try? log.purge(in: folder, writtenBefore: cutoff, keeping: running)
+        let removed = (try? log.purge(in: folder, writtenBefore: cutoff, keeping: running)) ?? []
+        for url in removed {
+            let prefix = String(url.lastPathComponent.prefix { $0 != "." })
+            if let id = VirtualMachineID(prefix),
+                !FileManager.default.fileExists(atPath: EgressLogs.file(of: id, in: folder).path)
+            {
+                egressCursorHistory[id] = nil
+            }
+        }
     }
 
     // A machine's egress log, by its name or by its identifier once it is gone, as a deleted throwaway run's.
@@ -3063,23 +3071,31 @@ extension VirtualMachineSupervisor: VirtualMachineService {
 
     // MARK: - Disk images in pieces (ADR-0053)
 
-    // Only while the machine is stopped; nothing else of it waits meanwhile.
+    // Only while the machine is stopped; serialized with startup and settings changes on `turns`.
     public func compactDisk(named name: String, job: JobID, progress: @escaping @Sendable (Double) -> Void)
         async throws -> DiskCompaction
     {
-        let machine = try await library.machine(named: name)
-        try refuseWhileBusy(machine.id, name: machine.name)
-        try Self.refuseTemplate(machine)
-        if isActive(machine.id) {
-            throw ServiceError.compactingRunningMachine(machine.name)
+        let found = try await library.machine(named: name)
+        let turn = Turn(machine: found.id, kind: .settings)
+        await waitForTurn(turn)
+        let machine: MachineConfiguration
+        do {
+            machine = try await library.machine(named: name)
+            try refuseWhileBusy(machine.id, name: machine.name)
+            try Self.refuseTemplate(machine)
+            if isActive(machine.id) || waitingStatus(of: machine) != nil {
+                throw ServiceError.compactingRunningMachine(machine.name)
+            }
+            try await refuseHeldElsewhere(machine)
+            if templating.contains(machine.id) {
+                throw ServiceError.machineIsTemplate(machine.name)
+            }
+        } catch {
+            endTurn(turn)
+            throw error
         }
-        try await refuseHeldElsewhere(machine)
         compacting[machine.id] = job
-        let isTemplate = await library.machine(id: machine.id)?.isTemplate == true
-        if isTemplate || templating.contains(machine.id) {
-            compacting[machine.id] = nil
-            throw ServiceError.machineIsTemplate(machine.name)
-        }
+        endTurn(turn)
         append(.compactionStarted(job: job), for: machine.id, name: machine.name)
         defer {
             compacting[machine.id] = nil
@@ -3609,7 +3625,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
 
     private static func renderedEvents(for id: VirtualMachineID, in events: [VirtualMachineEvent]) -> String {
         events.filter { $0.machine == id }
-            .map { "\($0.date.formatted(.iso8601))  \($0.kind)" }.joined(separator: "\n")
+            .map { "\($0.date.formatted(.iso8601))  \($0.kind)\n" }.joined()
     }
 
     private func egressLogWithBase(of name: String) async throws -> (Data, UInt64) {
@@ -3632,20 +3648,14 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         guard !records.isEmpty else { throw ServiceError.noEgressLog(machine: name) }
         var base = egressCursorHistory[id]?.droppedBytes ?? 0
         if let previous = egressCursorHistory[id]?.records, !previous.isEmpty {
-            let droppedCount: Int
-            if let overlap = Self.prefixShift(from: previous, to: records) {
-                droppedCount = overlap
-            } else {
-                droppedCount = previous.count
-            }
+            let droppedCount = Self.prefixShift(from: previous, to: records) ?? previous.count
             if droppedCount > 0 {
-                let beforeLen = previous.map(\.summary).joined(separator: "\n").utf8.count
-                let survivingLen = previous.dropFirst(droppedCount).map(\.summary).joined(separator: "\n").utf8.count
-                base += UInt64(max(0, beforeLen - survivingLen))
+                let dropped = previous.prefix(droppedCount).reduce(0) { $0 + $1.summary.utf8.count + 1 }
+                base += UInt64(dropped)
             }
         }
         egressCursorHistory[id] = (records: records, droppedBytes: base)
-        let text = records.map(\.summary).joined(separator: "\n")
+        let text = records.map { $0.summary + "\n" }.joined()
         return (Data(text.utf8), base)
     }
 

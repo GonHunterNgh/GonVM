@@ -63,6 +63,8 @@ public struct KeyRouter<Token> {
     public var capturePointerIsTheMacs = false
     // ⌃⌘A is View > Show Apps Only or Show Desktop, on machines that offer it (ADR-0249 point 2).
     public var appsOnlyIsTheMacs = false
+    // ⌘⇧C is Machine > Take Control or Resume Agent while an agent holds the lease.
+    public var controlIsTheMacs = false
     // While the window holds the pointer for the relative mouse, Control goes at once and mouse motion spoils the
     // chord, so a game's Ctrl and Alt while the player looks around do not release.
     public var pointerIsHeld = false
@@ -318,6 +320,9 @@ public struct KeyRouter<Token> {
                 commandWaits && isControlAlone
             } else if appsOnlyIsTheMacs, Self.types(characters, "a") {
                 commandWaits && isControlAlone
+            } else if controlIsTheMacs, Self.types(characters, "c") {
+                commandWaits && waitingControl == nil && !personModifiers.isEmpty
+                    && personModifiers.allSatisfy { $0.modifier == .shift }
             } else {
                 false
             }

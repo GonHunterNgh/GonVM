@@ -14,7 +14,7 @@
 | **Screenshot Encode** (`2560×1440`, 20 iters) | `23.52 ms` (PNG roundtrip → JPEG) | **`3.19 ms`** (Direct `CGImage` → JPEG) | **`7.37×` faster**, identical `60,354` B output |
 | **`FrameDiffBox` Dirty-Rect Scan** (`3416×1972` BGRA, ~26.9 MiB/frame, 32×32 tiles) | Full-frame OCR / full-frame upload | **`1.11 ms`** (`160×96@(800,384)`, `0.228%` of screen) | Sub-2 ms change localization for `screen_wait` + cropped OCR |
 | **`OCRFrameCache` Bounded LRU Hit** (10,000 lookups, cap 16) | Vision OCR pass (~80–250 ms) | **`0.020 µs`** (`20 ns`, `10000/10000` hits) | Near-zero latency on repeated `screen_text` for same `FrameID` |
-| **Staged Atomic File Commit** (`16 MiB` in `32 × 512 KiB` chunks + atomic rename + SHA-256) | Direct overwrite (risk of partial files / Windows `os error 32`) | **`5.32 ms`** (`3,009.4 MiB/s`, `sha256_verified=true`) | Atomic rename visibility with zero partial target overwrites |
+| **Host Filesystem Staged Write + `os.replace` Micro-Benchmark** (`16 MiB` in `32 × 512 KiB` chunks; SHA-256 verified post-timer) | Direct overwrite (risk of partial files / Windows `os error 32`) | **`5.32 ms`** (`3,009.4 MiB/s`) | Atomic rename visibility on host APFS |
 
 Raw output from `scripts/test/benchmark-fork.sh`:
 ```text

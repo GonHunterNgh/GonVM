@@ -47,8 +47,8 @@ Run Windows 11 ARM64, Linux, and macOS virtual machines natively on Apple Silico
 
 ### 5. Atomic Staged File Transfers & Trusted Folders
 - Windows guest agent opens files with `FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE` to eliminate transient `os error 32` sharing violations under Windows Defender/Search Indexer.
-- Multi-chunk uploads stage to `.<name>.osmates-part` (`O_CREAT | O_EXCL` / `O_NOFOLLOW` on Unix) and swap atomically into place via `file/commit` (providing atomic rename visibility so partial uploads never overwrite the live target, without claiming fsync crash-durability; preserves existing Unix permissions when `mode` is omitted and falls back to direct writes on legacy v0.2.0 guests).
-- `TrustedWorkspaceFolders` (`OSMATES_TRUSTED_FOLDERS` env var or `TrustedTransferFolders` preference) skips per-folder prompts on machines that already hold `.hostTransfer` permission while rejecting protected OS paths.
+- Single-writer multi-chunk uploads stage to `.<name>.osmates-part` (`O_CREAT | O_EXCL` / `O_NOFOLLOW` on Unix, with `fchmod` on the open descriptor) and swap atomically via `file/commit` (providing atomic rename visibility without claiming fsync crash-durability; concurrent uploads to the same destination path are not serialized; preserves existing Unix permissions and ownership when `mode`/`owner` are omitted and falls back to direct writes on legacy v0.2.0 guests).
+- `TrustedWorkspaceFolders` (`OSMATES_TRUSTED_FOLDERS` env var or `TrustedTransferFolders` preference) skips per-folder prompts on machines that already hold `.hostTransfer` permission while rejecting paths that overlap OSMates-protected folders (`library.protectedFolders`, such as SSH keys, Keychains, and app data — not arbitrary non-overlapping OS paths like `/etc`).
 
 ---
 
@@ -61,7 +61,7 @@ Measured on **Apple M5 · 24 GiB Unified Memory · macOS 27.2.1 · Swift 6.4.2 (
 | **Screenshot Encode** (`2560×1440`, 20 iters) | `23.52 ms` (PNG roundtrip → JPEG) | **`3.19 ms`** (Direct `CGImage` → JPEG) | **`7.37×` faster** (identical `60,354` B) |
 | **`FrameDiffBox` Dirty-Rect Scan** (`3416×1972` BGRA, ~26.9 MiB/frame) | Full-frame OCR / upload | **`1.11 ms`** (`160×96@(800,384)`, `0.228%` screen) | Sub-2 ms change localization |
 | **`OCRFrameCache` Bounded LRU Hit** (10,000 lookups, cap 16) | Full Vision OCR pass | **`0.020 µs`** (`20 ns`, `10000/10000` hits) | Instant repeated `screen_text` |
-| **Staged Atomic Commit** (`16 MiB` / `32 × 512 KiB` chunks + SHA-256) | Direct overwrite (partial-file risk) | **`5.32 ms`** (`3,009.4 MiB/s`, SHA-256 verified) | Atomic rename visibility |
+| **Host Filesystem Staged Write + `os.replace` Micro-Benchmark** (`16 MiB` / `32 × 512 KiB`; SHA-256 verified post-timer) | Direct overwrite (partial-file risk) | **`5.32 ms`** (`3,009.4 MiB/s`) | Atomic rename visibility |
 
 ---
 
@@ -70,7 +70,7 @@ Measured on **Apple M5 · 24 GiB Unified Memory · macOS 27.2.1 · Swift 6.4.2 (
 GonVM includes local ad-hoc signing (`Configs/LocalFork.xcconfig`, `OSMatesWorker/OSMatesWorkerLocal.entitlements`) and framework bootstrapping so you can build, test, and benchmark locally without a paid Developer ID certificate.
 
 **Requirements:** Apple Silicon Mac, macOS 26.4+ (macOS 27 recommended), Xcode 27.1+, [rustup](https://rustup.rs), Homebrew.  
-*(If Xcode's `MetalToolchain` component is unavailable on your macOS/Xcode build, `bootstrap-local-frameworks.sh` extracts the open-source renderer dylibs from `/Applications/OSMates.app`, so install the upstream app once or build the renderer from source via `make frameworks`.)*
+*(When Xcode's `MetalToolchain` component is absent, `scripts/build/bootstrap-local-frameworks.sh` requires `/Applications/OSMates.app` installed once on the host Mac so it can package the prebuilt open-source renderer dylibs; if `MetalToolchain` is installed, you can alternatively build native dependencies directly from source via `make libtpms virgl dxmt`.)*
 
 ```sh
 git clone https://github.com/GonHunterNgh/GonVM.git

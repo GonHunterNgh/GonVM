@@ -127,6 +127,11 @@ final class InputCapture {
         set { shared.policy = newValue }
     }
 
+    var controlIsTheMacs: Bool {
+        get { router.controlIsTheMacs }
+        set { router.controlIsTheMacs = newValue }
+    }
+
     // An agent that starts to drive ends the pointer's hold first (ADR-0113).
     func watchAgent() {
         guard !shared.isWatching else { return }
@@ -317,13 +322,6 @@ final class InputCapture {
                 if event.type == .keyDown {
                     _ = NSApp.mainMenu?.performKeyEquivalent(with: event)
                 }
-                return nil
-            }
-            if !shared.isWatching, event.type == .keyDown,
-                event.modifierFlags.intersection(.deviceIndependentFlagsMask) == [.command, .shift],
-                event.charactersIgnoringModifiers?.lowercased() == "c",
-                NSApp.mainMenu?.performKeyEquivalent(with: event) == true
-            {
                 return nil
             }
             let key = MacKeyEvent(event)

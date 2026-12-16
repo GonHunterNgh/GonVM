@@ -822,7 +822,10 @@ final class AppsOnlyController {
         }
     }
 
+    var onPersonActivity: (() -> Void)?
+
     private func personUsed() {
+        onPersonActivity?()
         let model = model
         Task { await model.personUsedWindow() }
     }

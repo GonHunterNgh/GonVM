@@ -222,25 +222,51 @@ pub fn commit(params: CommitParams) -> Result<(), RpcError> {
     if params.mode.is_some_and(|mode| mode > 0o7777) {
         return Err(RpcError::invalid_params("mode must be at most 0o7777"));
     }
-    let staging_meta =
-        std::fs::symlink_metadata(&staging).map_err(|error| failure(&staging, "read", error))?;
-    if !staging_meta.file_type().is_file() {
-        return Err(RpcError::invalid_params(
-            "stagingPath must name a regular file",
-        ));
-    }
     #[cfg(unix)]
-    let effective_mode = params.mode.or_else(|| {
-        std::fs::metadata(&params.path)
-            .ok()
-            .map(|metadata| metadata.permissions().mode() & 0o7777)
-    });
-    #[cfg(unix)]
-    if let Some(mode) = effective_mode
-        && let Err(error) = std::fs::set_permissions(&staging, Permissions::from_mode(mode))
     {
-        let _ = std::fs::remove_file(&staging);
-        return Err(failure(&staging, "set the permissions of", error));
+        let staging_file = open_options()
+            .read(true)
+            .custom_flags(libc::O_NOFOLLOW)
+            .open(&staging)
+            .map_err(|error| {
+                if error.raw_os_error() == Some(libc::ELOOP) {
+                    RpcError::invalid_params("stagingPath must name a regular file")
+                } else {
+                    failure(&staging, "read", error)
+                }
+            })?;
+        let staging_meta = staging_file
+            .metadata()
+            .map_err(|error| failure(&staging, "read", error))?;
+        if !staging_meta.file_type().is_file() {
+            return Err(RpcError::invalid_params(
+                "stagingPath must name a regular file",
+            ));
+        }
+        let effective_mode = params.mode.or_else(|| {
+            std::fs::symlink_metadata(&params.path)
+                .ok()
+                .filter(|metadata| metadata.file_type().is_file())
+                .map(|metadata| metadata.permissions().mode() & 0o7777)
+        });
+        if let Some(mode) = effective_mode
+            && let Err(error) = staging_file.set_permissions(Permissions::from_mode(mode))
+        {
+            drop(staging_file);
+            let _ = std::fs::remove_file(&staging);
+            return Err(failure(&staging, "set the permissions of", error));
+        }
+        drop(staging_file);
+    }
+    #[cfg(windows)]
+    {
+        let staging_meta = std::fs::symlink_metadata(&staging)
+            .map_err(|error| failure(&staging, "read", error))?;
+        if !staging_meta.file_type().is_file() {
+            return Err(RpcError::invalid_params(
+                "stagingPath must name a regular file",
+            ));
+        }
     }
     if let Err(error) = replace_file(&staging, &params.path) {
         let _ = std::fs::remove_file(&staging);
@@ -363,6 +389,14 @@ fn create(params: &WriteParams, target: &str) -> Result<File, RpcError> {
         ),
         None => None,
     };
+    let inherited_owner = if params.staged.unwrap_or(false) && params.owner.is_none() {
+        std::fs::symlink_metadata(&params.path)
+            .ok()
+            .filter(|metadata| metadata.file_type().is_file())
+            .map(|metadata| (metadata.uid(), metadata.gid()))
+    } else {
+        None
+    };
     let mode = params.mode.unwrap_or(0o644);
     let file = if params.staged.unwrap_or(false) {
         // Unlink any pre-existing symlink or stale staging file without touching its target, then open O_CREAT|O_EXCL.
@@ -393,6 +427,17 @@ fn create(params: &WriteParams, target: &str) -> Result<File, RpcError> {
                 "change the owner of",
                 std::io::Error::last_os_error(),
             ));
+        }
+    } else if let Some((uid, gid)) = inherited_owner {
+        // Preserve the existing target's UID/GID when replacing via a new staged inode without an explicit `owner`.
+        // SAFETY: `geteuid`/`getegid` take no pointers; `file` is open.
+        if (uid, gid) != unsafe { (libc::geteuid(), libc::getegid()) }
+            && unsafe { libc::fchown(file.as_raw_fd(), uid, gid) } != 0
+        {
+            let error = std::io::Error::last_os_error();
+            drop(file);
+            let _ = std::fs::remove_file(target);
+            return Err(failure(target, "preserve the owner of", error));
         }
     }
     Ok(file)
