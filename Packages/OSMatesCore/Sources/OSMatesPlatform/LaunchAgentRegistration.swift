@@ -2,6 +2,11 @@ import Foundation
 import OSMatesApplication
 import ServiceManagement
 
+#if OSMATES_LOCAL_ADHOC
+    import Darwin
+    import OSMatesProcess
+#endif
+
 // One of the app's LaunchAgents: osmatesd's or the login job's. Only the app uses it: SMAppService looks the property
 // list up in the caller's bundle. For osmatesd's the app records the build that registered it, which an update
 // registers again (ADR-0093 point 9); the login job's records none (ADR-0123 point 7).
@@ -35,8 +40,57 @@ public struct LaunchAgentRegistration: LaunchAgentControl {
         SMAppService.agent(plistName: plistName)
     }
 
+    #if OSMATES_LOCAL_ADHOC
+        private var userAgentsDirectory: URL {
+            FileManager.default.homeDirectoryForCurrentUser.appending(
+                path: "Library/LaunchAgents", directoryHint: .isDirectory)
+        }
+
+        private var userAgentURL: URL {
+            userAgentsDirectory.appending(path: plistName)
+        }
+
+        private var jobLabel: String {
+            (plistName as NSString).deletingPathExtension
+        }
+
+        private static func runLaunchctl(_ arguments: [String]) -> (status: Int32, stderr: String) {
+            let process = Process()
+            process.executableURL = URL(filePath: "/bin/launchctl")
+            process.arguments = arguments
+            process.standardInput = FileHandle.nullDevice
+            process.standardOutput = FileHandle.nullDevice
+            let errorPipe = Pipe()
+            process.standardError = errorPipe
+            do {
+                try process.run()
+            } catch {
+                return (-1, error.localizedDescription)
+            }
+            let errorData = errorPipe.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            let message = String(decoding: errorData, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            return (process.terminationStatus, message)
+        }
+    #endif
+
     public var status: LaunchAgentStatus {
-        Self.status(of: service.status)
+        #if OSMATES_LOCAL_ADHOC
+            guard let data = try? Data(contentsOf: userAgentURL),
+                let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+            else {
+                return .notRegistered
+            }
+            let program = (plist["Program"] as? String) ?? (plist["ProgramArguments"] as? [String])?.first ?? ""
+            let bundlePrefix = bundleURL.resolvingSymlinksInPath().path(percentEncoded: false)
+            let normalizedPrefix = bundlePrefix.hasSuffix("/") ? bundlePrefix : bundlePrefix + "/"
+            guard program.hasPrefix(normalizedPrefix) else {
+                return .notRegistered
+            }
+            return Self.runLaunchctl(["print", "gui/\(getuid())/\(jobLabel)"]).status == 0 ? .enabled : .notRegistered
+        #else
+            Self.status(of: service.status)
+        #endif
     }
 
     // notFound is both an agent never registered, as on a clean account, and a property list the bundle lacks, which
@@ -72,15 +126,82 @@ public struct LaunchAgentRegistration: LaunchAgentControl {
         guard Self.hasPropertyList(plistName, in: bundleURL) else {
             throw LaunchAgentError.missingFromApp
         }
-        var failure: NSError?
-        do {
-            try service.register()
-        } catch {
-            failure = error as NSError
-        }
-        if let error = Self.error(registering: failure, then: status) {
-            throw error
-        }
+        #if OSMATES_LOCAL_ADHOC
+            // Clear any conflicting SMAppService BTM entry so launchd does not enforce an upstream Team ID LWCR.
+            let smStatus = service.status
+            if smStatus == .enabled || smStatus == .requiresApproval {
+                final class SemaphoreBox: @unchecked Sendable {
+                    let semaphore = DispatchSemaphore(value: 0)
+                }
+                let box = SemaphoreBox()
+                service.unregister { _ in box.semaphore.signal() }
+                _ = box.semaphore.wait(timeout: .now() + 3)
+            }
+
+            let sourceURL = bundleURL.appending(path: "\(Self.agentsFolder)/\(plistName)")
+            let data: Data
+            do {
+                data = try Data(contentsOf: sourceURL)
+            } catch {
+                throw LaunchAgentError.failed(error.localizedDescription)
+            }
+            guard
+                var plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+                let bundleProgram = plist["BundleProgram"] as? String, !bundleProgram.isEmpty
+            else {
+                throw LaunchAgentError.missingFromApp
+            }
+
+            let program = bundleURL.appending(path: bundleProgram).resolvingSymlinksInPath().path(percentEncoded: false)
+            plist.removeValue(forKey: "BundleProgram")
+            plist.removeValue(forKey: "AssociatedBundleIdentifiers")
+            if var arguments = plist["ProgramArguments"] as? [String], !arguments.isEmpty {
+                arguments[0] = program
+                plist["ProgramArguments"] = arguments
+            } else {
+                plist["Program"] = program
+            }
+
+            do {
+                try FileManager.default.createDirectory(at: userAgentsDirectory, withIntermediateDirectories: true)
+                let serialized = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+                try serialized.write(to: userAgentURL, options: .atomic)
+            } catch {
+                throw LaunchAgentError.failed(error.localizedDescription)
+            }
+
+            let domain = "gui/\(getuid())"
+            let target = "\(domain)/\(jobLabel)"
+            _ = Self.runLaunchctl(["bootout", target])
+
+            var lastError = ""
+            var bootstrapped = false
+            for attempt in 1...5 {
+                let result = Self.runLaunchctl(["bootstrap", domain, userAgentURL.path(percentEncoded: false)])
+                if result.status == 0 {
+                    bootstrapped = true
+                    break
+                }
+                lastError = result.stderr
+                if attempt < 5 {
+                    usleep(200_000)
+                    _ = Self.runLaunchctl(["bootout", target])
+                }
+            }
+            if !bootstrapped {
+                throw LaunchAgentError.failed(lastError.isEmpty ? "launchctl bootstrap failed" : lastError)
+            }
+        #else
+            var failure: NSError?
+            do {
+                try service.register()
+            } catch {
+                failure = error as NSError
+            }
+            if let error = Self.error(registering: failure, then: status) {
+                throw error
+            }
+        #endif
     }
 
     // A registration macOS made can still wait for the person, as one they turned off in Login Items does.
@@ -112,7 +233,14 @@ public struct LaunchAgentRegistration: LaunchAgentControl {
     }
 
     public func unregister() async throws {
-        try await service.unregister()
+        #if OSMATES_LOCAL_ADHOC
+            try? await service.unregister()
+            _ = try? await ChildProcess.run(
+                URL(filePath: "/bin/launchctl"), ["bootout", "gui/\(getuid())/\(jobLabel)"], within: .seconds(5))
+            try? FileManager.default.removeItem(at: userAgentURL)
+        #else
+            try await service.unregister()
+        #endif
     }
 
     public func openLoginItemsSettings() {
