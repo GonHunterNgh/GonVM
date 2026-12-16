@@ -10,6 +10,10 @@ enum PeerRequirements {
 
     static func requirement(signingIdentifier: String) throws -> ProcessCodeRequirement {
         #if OSMATES_LOCAL_ADHOC
+            // Local development builds (explicitly opted in via `Configs/LocalFork.xcconfig`, never compiled in
+            // `Shared.xcconfig` or Release builds) are ad-hoc signed without an Apple Developer Team Identifier.
+            // User-domain LaunchAgent XPC isolation restricts peers to the same UID; any same-UID binary signed with
+            // this signing identifier satisfies the local check.
             try ProcessCodeRequirement.allOf {
                 SigningIdentifier(signingIdentifier)
             }

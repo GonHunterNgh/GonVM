@@ -149,9 +149,9 @@ extension VirtualMachineService {
             return true
         case ServiceError.guestRequestFailed(let message):
             let lower = message.lowercased()
-            return lower.contains("staged") || lower.contains("unknown field")
-                || lower.contains("unknown method") || lower.contains("method not found")
-                || lower.contains("file/commit")
+            return lower.contains("unknown field")
+                || lower.contains("unknown method")
+                || lower.contains("method not found")
         default:
             return false
         }

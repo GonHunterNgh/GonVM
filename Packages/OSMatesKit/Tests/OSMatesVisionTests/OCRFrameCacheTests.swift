@@ -103,5 +103,10 @@ import Testing
             in: png, frame: frame1, region: DisplayRegion(x: 900, y: 0, width: 50, height: 50))
         #expect(empty.isEmpty)
         #expect(seenSizes.withLock { $0.count } == 2)
+
+        // Different captured pixels under the same sampled FrameID must NOT return stale cached OCR.
+        let alteredPng = try Self.blankPNG(width: 801, height: 400)
+        _ = try await recognizer.recognizeText(in: alteredPng, frame: frame1, region: region)
+        #expect(seenSizes.withLock { $0.count } == 3)
     }
 }

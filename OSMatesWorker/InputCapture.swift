@@ -319,14 +319,24 @@ final class InputCapture {
                 }
                 return nil
             }
-            if shared.isWatching, shared.policy == .explicit {
-                if event.type == .keyDown {
-                    _ = NSApp.mainMenu?.performKeyEquivalent(with: event)
-                }
+            if !shared.isWatching, event.type == .keyDown,
+                event.modifierFlags.intersection(.deviceIndependentFlagsMask) == [.command, .shift],
+                event.charactersIgnoringModifiers?.lowercased() == "c",
+                NSApp.mainMenu?.performKeyEquivalent(with: event) == true
+            {
                 return nil
             }
             let key = MacKeyEvent(event)
             let outcome = router.route(Self.routed(key), event, macModifiers: key.modifierKeys)
+            if shared.isWatching, shared.policy == .explicit {
+                if event.type == .keyDown {
+                    _ = NSApp.mainMenu?.performKeyEquivalent(with: event)
+                }
+                if outcome.releasesKeyboard {
+                    release()
+                }
+                return nil
+            }
             if outcome.isTouch {
                 touched()
             }

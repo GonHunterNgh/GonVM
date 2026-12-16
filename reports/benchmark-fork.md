@@ -14,7 +14,7 @@
 | **Screenshot Encode** (`2560×1440`, 20 iters) | `23.52 ms` (PNG roundtrip → JPEG) | **`3.19 ms`** (Direct `CGImage` → JPEG) | **`7.37×` faster**, identical `60,354` B output |
 | **`FrameDiffBox` Dirty-Rect Scan** (`3416×1972` BGRA, ~26.9 MiB/frame, 32×32 tiles) | Full-frame OCR / full-frame upload | **`1.11 ms`** (`160×96@(800,384)`, `0.228%` of screen) | Sub-2 ms change localization for `screen_wait` + cropped OCR |
 | **`OCRFrameCache` Bounded LRU Hit** (10,000 lookups, cap 16) | Vision OCR pass (~80–250 ms) | **`0.020 µs`** (`20 ns`, `10000/10000` hits) | Near-zero latency on repeated `screen_text` for same `FrameID` |
-| **Staged Atomic File Commit** (`16 MiB` in `32 × 512 KiB` chunks + atomic rename + SHA-256) | Direct overwrite (risk of partial files / Windows `os error 32`) | **`5.32 ms`** (`3,009.4 MiB/s`, `sha256_verified=true`) | Crash-safe atomic staging with zero partial artifacts |
+| **Staged Atomic File Commit** (`16 MiB` in `32 × 512 KiB` chunks + atomic rename + SHA-256) | Direct overwrite (risk of partial files / Windows `os error 32`) | **`5.32 ms`** (`3,009.4 MiB/s`, `sha256_verified=true`) | Atomic rename visibility with zero partial target overwrites |
 
 Raw output from `scripts/test/benchmark-fork.sh`:
 ```text
@@ -50,7 +50,7 @@ BENCH_STAGED_ATOMIC_16MIB_MS=5.32 (3009.4 MiB/s, sha256_verified=true)
 - **Auto-Resume Timer & Edge-to-Edge Fullscreen:** Configurable `AutoResumeTimer` countdown on the control accessory banner; `FullScreenToolbarPreference` & `FullScreenBannerPreference` default `false` for pure fullscreen VM display.
 - **Real-Time MCP Streaming & Metrics:**
   - `vm_logs` supports incremental `offset` + long-poll `wait_seconds` (`0...30`) returning `nextOffset`.
-  - Debounced (`250 ms`) `osmates://{vm}/screen` resource subscription with `notifications/message` emission.
+  - Debounced (`250 ms`) `osmates://{vm}/screen` resource subscription with `notifications/resources/updated` emission.
   - `screen_wait` emits `changedRegion` (`FrameDiffBox`) for targeted follow-up OCR/capture.
   - `vm_metrics` MCP tool + Rust `metrics/read` RPC exposes live CPU/RAM/disk/load metrics across macOS, Linux, and Windows guests.
 - **Reliable Transfers & Trusted Folders:** Windows `FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE` + atomic staged `file/commit` (with automatic fallback for legacy v0.2.0 guests) + `TrustedWorkspaceFolders` (`OSMATES_TRUSTED_FOLDERS` / `UserDefaults`) rejecting protected OS directories.

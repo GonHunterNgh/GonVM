@@ -307,6 +307,10 @@ public actor VirtualMachineSupervisor {
     var records: [VirtualMachineID: Record] = [:]
     var events: [VirtualMachineEvent] = []
     private var lastSequence: UInt64 = 0
+    // Cumulative UTF-8 bytes evicted from `events` per machine so `vm_logs` offsets stay monotonic.
+    private var droppedEventBytes: [VirtualMachineID: UInt64] = [:]
+    // Retained egress tail snapshots per machine so `vm_logs(source: .egress)` offsets stay monotonic across rotations.
+    private var egressCursorHistory: [VirtualMachineID: (records: [EgressRecord], droppedBytes: UInt64)] = [:]
     // What goes one at a time for a machine, with what waits its turn: its setting changes and starts, so that a start
     // reads the hardware a change recorded, and the edits of its snapshots' manifests.
     let turns = KeyedTurnQueue<Turn>()
@@ -712,7 +716,18 @@ public actor VirtualMachineSupervisor {
             sink.note(event)
         }
         if events.count > Self.retainedEvents {
-            events.removeFirst(events.count - Self.retainedEvents)
+            let excess = events.count - Self.retainedEvents
+            let affected = Set(events.prefix(excess).map(\.machine))
+            var beforeBytes: [VirtualMachineID: Int] = [:]
+            for machineID in affected {
+                beforeBytes[machineID] = Self.renderedEvents(for: machineID, in: events).utf8.count
+            }
+            events.removeFirst(excess)
+            for machineID in affected {
+                let after = Self.renderedEvents(for: machineID, in: events).utf8.count
+                let dropped = max(0, (beforeBytes[machineID] ?? 0) - after)
+                droppedEventBytes[machineID, default: 0] += UInt64(dropped)
+            }
         }
     }
 
@@ -3402,7 +3417,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
     // Up to a second of APFS's metadata on a Windows disk, so never on a request's path; a throwaway clone's disk is
     // gone before anyone asks. Never while a worker of any build holds the machine, which the task checks, as the
     // lock's holder can take a second to read (ADR-0124 point 3).
-    func countLayout(of machine: MachineConfiguration) {
+    func countLayout(of machine: MachineConfiguration, autoCompact: Bool = false) {
         guard !machine.isEphemeral, layoutCounts[machine.id] == nil else { return }
         let count = UUID()
         layoutCounts[machine.id] = count
@@ -3421,6 +3436,12 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             // The library asks for the info of a machine an event names.
             if let layout, layout != before {
                 append(.diskCounted(extents: layout.extents), for: machine.id, name: machine.name)
+            }
+            if autoCompact, let layout,
+                DiskCompactionPolicy.shouldAutoCompact(extentCount: layout.extents),
+                !machine.isTemplate, !isActive(machine.id), compacting[machine.id] == nil
+            {
+                _ = try? await compactDisk(named: machine.id.description, job: JobID(), progress: { _ in })
             }
         }
     }
@@ -3443,7 +3464,7 @@ extension VirtualMachineSupervisor: VirtualMachineService {
 
     private func countLayoutAfterStop(of id: VirtualMachineID) async {
         guard let machine = try? await library.machines().first(where: { $0.id == id }) else { return }
-        countLayout(of: machine)
+        countLayout(of: machine, autoCompact: true)
     }
 
     // Throws once cancelled: a cancelled revert or delete neither waits out the stop nor goes on after it (ADR-0072).
@@ -3566,8 +3587,8 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             let piece = library.console(of: spec, from: offset, limit: limit)
             return MachineLogPiece(offset: piece.offset, bytes: piece.bytes)
         case .egress:
-            let text = try await egressLog(of: name, limit: Self.maximumLog)
-            return Self.slice(Data(text.utf8), from: offset, limit: limit)
+            let (data, base) = try await egressLogWithBase(of: name)
+            return Self.slice(data, from: offset, base: base, limit: limit)
         case .worker:
             let (configuration, record) = try await lookUp(name)
             guard let id = configuration?.id ?? record?.status.id else { throw ServiceError.noSuchMachine(name) }
@@ -3581,16 +3602,73 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         case .events:
             let (configuration, record) = try await lookUp(name)
             guard let id = configuration?.id ?? record?.status.id else { throw ServiceError.noSuchMachine(name) }
-            let text = events.filter { $0.machine == id }
-                .map { "\($0.date.formatted(.iso8601))  \($0.kind)" }.joined(separator: "\n")
-            return Self.slice(Data(text.utf8), from: offset, limit: limit)
+            let text = Self.renderedEvents(for: id, in: events)
+            return Self.slice(Data(text.utf8), from: offset, base: droppedEventBytes[id, default: 0], limit: limit)
         }
     }
 
-    private static func slice(_ data: Data, from offset: UInt64, limit: Int) -> MachineLogPiece {
-        let start = UInt64(data.count) < offset ? 0 : Int(offset)
-        let end = min(data.count, start + limit)
-        return MachineLogPiece(offset: UInt64(start), bytes: Data(data[start..<end]))
+    private static func renderedEvents(for id: VirtualMachineID, in events: [VirtualMachineEvent]) -> String {
+        events.filter { $0.machine == id }
+            .map { "\($0.date.formatted(.iso8601))  \($0.kind)" }.joined(separator: "\n")
+    }
+
+    private func egressLogWithBase(of name: String) async throws -> (Data, UInt64) {
+        guard let (log, folder) = egressLogs else { throw ServiceError.noEgressLog(machine: name) }
+        let id: VirtualMachineID
+        if let (configuration, record) = try? await lookUp(name), let found = configuration?.id ?? record?.status.id {
+            id = found
+        } else if let parsed = VirtualMachineID(name) {
+            id = parsed
+        } else {
+            throw ServiceError.noSuchMachine(name)
+        }
+        let file = EgressLogs.file(of: id, in: folder)
+        let records: [EgressRecord]
+        do {
+            records = try log.tail(of: file, limit: 10_000)
+        } catch {
+            throw ServiceError.noEgressLog(machine: name)
+        }
+        guard !records.isEmpty else { throw ServiceError.noEgressLog(machine: name) }
+        var base = egressCursorHistory[id]?.droppedBytes ?? 0
+        if let previous = egressCursorHistory[id]?.records, !previous.isEmpty {
+            let droppedCount: Int
+            if let overlap = Self.prefixShift(from: previous, to: records) {
+                droppedCount = overlap
+            } else {
+                droppedCount = previous.count
+            }
+            if droppedCount > 0 {
+                let beforeLen = previous.map(\.summary).joined(separator: "\n").utf8.count
+                let survivingLen = previous.dropFirst(droppedCount).map(\.summary).joined(separator: "\n").utf8.count
+                base += UInt64(max(0, beforeLen - survivingLen))
+            }
+        }
+        egressCursorHistory[id] = (records: records, droppedBytes: base)
+        let text = records.map(\.summary).joined(separator: "\n")
+        return (Data(text.utf8), base)
+    }
+
+    // Returns how many leading records shifted off `previous` before `current` starts, or `nil` if the windows disjoint.
+    private static func prefixShift(from previous: [EgressRecord], to current: [EgressRecord]) -> Int? {
+        for shift in 0..<previous.count {
+            let remaining = previous.count - shift
+            let compareLength = min(remaining, current.count)
+            if compareLength > 0
+                && previous[shift..<(shift + compareLength)].elementsEqual(current.prefix(compareLength))
+            {
+                return shift
+            }
+        }
+        return nil
+    }
+
+    private static func slice(_ data: Data, from offset: UInt64, base: UInt64 = 0, limit: Int) -> MachineLogPiece {
+        let total = base + UInt64(data.count)
+        let effectiveOffset = (offset < base || offset > total) ? base : offset
+        let localStart = Int(effectiveOffset - base)
+        let localEnd = min(data.count, localStart + limit)
+        return MachineLogPiece(offset: effectiveOffset, bytes: Data(data[localStart..<localEnd]))
     }
 
     public static let maximumLog = 1 << 20

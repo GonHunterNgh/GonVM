@@ -1,5 +1,6 @@
 import CoreGraphics
 import CoreText
+import CryptoKit
 import Foundation
 import ImageIO
 import OSMatesApplication
@@ -38,7 +39,9 @@ public struct VisionTextRecognizer: TextRecognizer {
     public func recognizeText(in png: Data, frame: FrameID? = nil, region: DisplayRegion? = nil) async throws
         -> [ScreenText]
     {
-        let cacheKey = frame.map { OCRFrameCache.Key(frameID: $0, region: region) }
+        let cacheKey = frame.map {
+            OCRFrameCache.Key(frameID: $0, region: region, imageDigest: Data(SHA256.hash(data: png)))
+        }
         if let cacheKey, let cached = cache.value(for: cacheKey) {
             return cached
         }

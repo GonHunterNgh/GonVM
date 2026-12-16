@@ -916,6 +916,18 @@ import Testing
                 for: session, on: dev)
         }
 
+        // A machine without `.hostTransfer` permission cannot use trusted workspace folders to bypass authorization.
+        let ungrantedMachine = try await trustedSupervisor.createMachine(
+            MachineRequest(
+                name: "other", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30,
+                display: DisplaySpec(width: 1280, height: 800)))
+        let other = try await trustedSupervisor.facts(of: ungrantedMachine.name)
+        _ = try await world.ticket {
+            try await access.authorize(
+                .copy(.toMac, on: other, host: "/Users/me/WorkspaceEnv/build/app.tar", guest: "/tmp/app.tar"),
+                for: session, on: other)
+        }
+
         // `metrics/read` is observe-only and uses no UI control lane.
         let metricsOp = AgentOperation.classify(.readMetrics, on: dev)
         #expect(metricsOp == .observe(dev))

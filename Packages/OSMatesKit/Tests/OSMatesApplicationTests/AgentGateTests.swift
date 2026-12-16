@@ -1121,12 +1121,15 @@ extension AgentGateTests {
             .startProcess(GuestProcessRequest(["id"]), id: "0123456789abcdef", again: false), in: machine.id)
         _ = try await gate.guest(
             .writeFile(GuestFileWrite(path: "/tmp/a", offset: 0, data: Data([1]), truncates: true)), in: machine.id)
-        _ = try await gate.startJob(
+        world.files[file: "/Users/me/Downloads/a.txt"] = Data("hello-bg".utf8)
+        let transferJob = try await gate.startJob(
             .transfer(
                 FileTransfer(
                     machine: "dev", direction: .push,
                     paths: FileCopy(host: "/Users/me/Downloads/a.txt", guest: "/tmp/a.txt"))),
             media: nil)
+        let terminal = try await world.queue.job(transferJob.id, waiting: .seconds(5))
+        #expect(terminal.state == .succeeded)
 
         #expect(try await world.supervisor.info(of: "dev").control?.isPaused == true)
 

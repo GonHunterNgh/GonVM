@@ -408,9 +408,8 @@ public actor AgentAccess {
     }
 
     private func allows(_ copy: CopyQuestion, at path: ResolvedHostPath, _ held: Held) -> Bool {
-        if held.scopes.contains(.hostTransfer)
-            && covers(held.folders, path.existing, writing: copy.direction == .toMac)
-        {
+        guard held.scopes.contains(.hostTransfer) else { return false }
+        if covers(held.folders, path.existing, writing: copy.direction == .toMac) {
             return true
         }
         return isTrustedWorkspace(path)

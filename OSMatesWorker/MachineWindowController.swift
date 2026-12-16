@@ -46,6 +46,9 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     private var snapshotSheet: SnapshotSheet?
     // While an agent drives the machine (ADR-0077 point 12), and its pointer over the display (ADR-0085).
     private var controlAccessory: ControlAccessory?
+    private var autoResumeTimer = AutoResumeTimer(delaySeconds: 0)
+    private var autoResumeTask: Task<Void, Never>?
+    private var wasPausedControl = false
     private var viewedAccessory: ViewedAccessory?
     // While a macOS guest can use less than half of the machine's memory (ADR-0177).
     private var memoryAccessory: MemoryAccessory?
@@ -137,7 +140,10 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
             system: model.traits.system, attended: attended)
         window.initialFirstResponder = capture.state.opensWithDisplayFocus ? container.focusView : container
         capture.changed = { [weak self] change in self?.captureChanged(change) }
-        capture.personUsed = { [weak model] in
+        capture.personUsed = { [weak self, weak model] in
+            Task { @MainActor in
+                self?.notePersonActivityForAutoResume()
+            }
             guard let model else { return }
             Task { await model.personUsedWindow() }
         }
@@ -373,6 +379,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     // person closed without taking the focus.
     private func followControl(_ control: ControlState?) {
         guard let control else {
+            stopAutoResume()
             if let accessory = controlAccessory,
                 let index = machineWindow.titlebarAccessoryViewControllers.firstIndex(
                     of: accessory)
@@ -398,7 +405,54 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
                 show(activating: false)
             }
         }
+        syncAutoResume(for: control)
         followAgent(control)
+    }
+
+    private func syncAutoResume(for control: ControlState) {
+        guard control.isPaused else {
+            stopAutoResume()
+            return
+        }
+        guard !wasPausedControl else { return }
+        wasPausedControl = true
+        autoResumeTimer = AutoResumeTimer(delaySeconds: AutoResumePreference().seconds)
+        guard autoResumeTimer.isEnabled else {
+            controlAccessory?.autoResumeRemainingSeconds = nil
+            return
+        }
+        let now = ProcessInfo.processInfo.systemUptime
+        autoResumeTimer.paused(at: now)
+        controlAccessory?.autoResumeRemainingSeconds = autoResumeTimer.remainingSeconds(at: now)
+        autoResumeTask?.cancel()
+        autoResumeTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard let self, !Task.isCancelled else { return }
+                let now = ProcessInfo.processInfo.systemUptime
+                self.controlAccessory?.autoResumeRemainingSeconds = self.autoResumeTimer.remainingSeconds(at: now)
+                if self.autoResumeTimer.shouldResume(at: now) {
+                    self.stopAutoResume()
+                    self.resumeAgent(nil)
+                    return
+                }
+            }
+        }
+    }
+
+    private func notePersonActivityForAutoResume() {
+        guard autoResumeTimer.isEnabled else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        autoResumeTimer.activity(at: now)
+        controlAccessory?.autoResumeRemainingSeconds = autoResumeTimer.remainingSeconds(at: now)
+    }
+
+    private func stopAutoResume() {
+        wasPausedControl = false
+        autoResumeTask?.cancel()
+        autoResumeTask = nil
+        autoResumeTimer.reset()
+        controlAccessory?.autoResumeRemainingSeconds = nil
     }
 
     // While an agent drives the running machine nothing of the person's reaches the guest and their touch takes the
@@ -999,6 +1053,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     // A running machine's window only hides; a stopped one's ends its worker.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard !isStopped else {
+            stopAutoResume()
             NSApp.terminate(nil)
             return false
         }

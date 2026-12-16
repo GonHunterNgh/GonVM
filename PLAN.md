@@ -15,7 +15,7 @@
 ## Global Constraints
 
 - **Git & Clean Repo:** Toàn bộ công việc thực hiện trên nhánh `develop` (cấm commit thẳng vào `main`). Tuân thủ `LICENSE` (giữ nguyên bản quyền MIT) và `TRADEMARKS.md` (dùng tên/bundle ID/icon riêng cho bản fork nếu chia sẻ).
-- **Side-by-Side Isolation:** Bản fork sử dụng tiền tố bundle ID / Mach service / LaunchAgent riêng (mặc định `com.local.osmatefork.*` qua xcconfig override) để KHÔNG đụng hoặc ghi đè `/Applications/OSMates.app` và dữ liệu VM đang chạy.
+- **Side-by-Side Isolation (Pending Follow-up):** Bản local hiện giữ nguyên bundle ID / Mach service của upstream để giữ tương thích merge và MCP; cần dừng daemon của `/Applications/OSMates.app` trước khi chạy daemon ad-hoc local cho tới khi tách namespace độc lập (`com.gonhunter.GonVM.*`).
 - **Layer Purity (`ADR-0004`):** `OSMatesDomain` chỉ phụ thuộc `CMuslCrypt`; `OSMatesApplication` chỉ phụ thuộc `OSMatesDomain` — TUYỆT ĐỐI không import `AppKit`, `SwiftUI`, `Virtualization`, `XPC` vào Domain hoặc Application.
 - **Safety Guarantees:** Giữ nguyên `<guest-data>` boundary, giới hạn 32 KiB, `O_NOFOLLOW_ANY` khi đọc file host, và `stopAgent()` nhả sạch phím/chuột trước khi trả quyền.
 - **Test Gate Discipline:** Mỗi task đi kèm test đỏ → code tối thiểu → test xanh (`swift test` / `cargo test` theo Scoped Gate §5.1) trước khi commit.
@@ -70,10 +70,11 @@
 </plist>
 ```
 
-- [ ] **Step 2: Tạo `Configs/LocalFork.xcconfig` và include optional ở cuối `Configs/Shared.xcconfig`**
+- [ ] **Step 2: Tạo `Configs/LocalFork.xcconfig` (truyền tường minh qua `-xcconfig Configs/LocalFork.xcconfig`, KHÔNG include vào `Configs/Shared.xcconfig` để tránh ảnh hưởng Release builds)**
 
 ```xcconfig
-// Configs/LocalFork.xcconfig (untracked override hoặc local fork profile)
+// Configs/LocalFork.xcconfig (explicit opt-in profile for local ad-hoc builds)
+#include "Shared.xcconfig"
 DEVELOPMENT_TEAM =
 CODE_SIGN_STYLE = Manual
 CODE_SIGN_IDENTITY = -
@@ -81,7 +82,7 @@ ENABLE_HARDENED_RUNTIME = NO
 OSMATES_WORKER_ENTITLEMENTS = OSMatesWorker/OSMatesWorkerLocal.entitlements
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) OSMATES_LOCAL_ADHOC
 ```
-Và thêm `#include? "LocalFork.xcconfig"` ở cuối `Configs/Shared.xcconfig`.
+Truyền tường minh `-xcconfig Configs/LocalFork.xcconfig` trong `scripts/build/local-dev-build.sh` (tuyệt đối không include ngược vào `Configs/Shared.xcconfig`).
 
 - [ ] **Step 3: Viết test cho `PeerRequirements` & hỗ trợ `#if OSMATES_LOCAL_ADHOC`**
 

@@ -44,6 +44,8 @@ enum ProcCpuBasis {
     WallNs(u64),
 }
 
+type RawProcess = (u32, String, u64, Option<u64>, u64);
+
 struct RawSample {
     cpu_busy: u64,
     cpu_total: u64,
@@ -52,7 +54,7 @@ struct RawSample {
     memory_available_bytes: u64,
     disk_total_bytes: u64,
     disk_free_bytes: u64,
-    processes: Vec<(u32, String, u64, Option<u64>)>,
+    processes: Vec<RawProcess>,
     sampled_at: Instant,
 }
 
@@ -60,8 +62,10 @@ struct SampleState {
     cpu_busy: u64,
     cpu_total: u64,
     percent: Option<f64>,
-    processes: HashMap<u32, u64>,
-    process_percents: HashMap<u32, f64>,
+    // Maps PID -> (process start_tag, raw cumulative CPU counter).
+    processes: HashMap<u32, (u64, u64)>,
+    // Maps PID -> (process start_tag, last computed CPU percent).
+    process_percents: HashMap<u32, (u64, f64)>,
     sampled_at: Instant,
 }
 
@@ -88,7 +92,9 @@ pub fn read() -> Result<Metrics, RpcError> {
             processes: first
                 .processes
                 .iter()
-                .filter_map(|(pid, _, _, cpu)| cpu.map(|value| (*pid, value)))
+                .filter_map(|(pid, _, _, cpu, start_tag)| {
+                    cpu.map(|value| (*pid, (*start_tag, value)))
+                })
                 .collect(),
             process_percents: HashMap::new(),
             sampled_at: first.sampled_at,
@@ -104,13 +110,23 @@ pub fn read() -> Result<Metrics, RpcError> {
         .expect("the metrics lock is never poisoned");
     let baseline = guard.as_ref().or(local_first.as_ref());
     let (cpu_percent, processes) = build_from_samples(baseline, &curr);
+    // Update baseline whenever no anchor exists or CPU counters moved (including 32-bit wrap-around on macOS).
     if guard
         .as_ref()
-        .is_none_or(|prev| curr.cpu_total > prev.cpu_total)
+        .is_none_or(|prev| curr.cpu_total != prev.cpu_total)
     {
+        let start_by_pid: HashMap<u32, u64> = curr
+            .processes
+            .iter()
+            .map(|(pid, _, _, _, start_tag)| (*pid, *start_tag))
+            .collect();
         let process_percents = processes
             .iter()
-            .filter_map(|process| process.cpu_percent.map(|pct| (process.pid, pct)))
+            .filter_map(|process| {
+                let pct = process.cpu_percent?;
+                let start_tag = start_by_pid.get(&process.pid).copied().unwrap_or(0);
+                Some((process.pid, (start_tag, pct)))
+            })
             .collect();
         *guard = Some(SampleState {
             cpu_busy: curr.cpu_busy,
@@ -119,7 +135,9 @@ pub fn read() -> Result<Metrics, RpcError> {
             processes: curr
                 .processes
                 .iter()
-                .filter_map(|(pid, _, _, cpu)| cpu.map(|value| (*pid, value)))
+                .filter_map(|(pid, _, _, cpu, start_tag)| {
+                    cpu.map(|value| (*pid, (*start_tag, value)))
+                })
                 .collect(),
             process_percents,
             sampled_at: curr.sampled_at,
@@ -144,7 +162,7 @@ fn build_from_samples(
         let processes = top_processes(
             curr.processes
                 .iter()
-                .map(|(pid, name, memory_bytes, _)| ProcessMetric {
+                .map(|(pid, name, memory_bytes, _, _)| ProcessMetric {
                     pid: *pid,
                     name: name.clone(),
                     memory_bytes: *memory_bytes,
@@ -155,15 +173,38 @@ fn build_from_samples(
         return (None, processes);
     };
 
-    if curr.cpu_total <= prev.cpu_total {
+    if curr.cpu_total < prev.cpu_total {
+        // 32-bit counter wrap (e.g. macOS host_cpu_load_info): re-anchor without stale percentages.
         let processes = top_processes(
             curr.processes
                 .iter()
-                .map(|(pid, name, memory_bytes, _)| ProcessMetric {
+                .map(|(pid, name, memory_bytes, _, _)| ProcessMetric {
                     pid: *pid,
                     name: name.clone(),
                     memory_bytes: *memory_bytes,
-                    cpu_percent: prev.process_percents.get(pid).copied(),
+                    cpu_percent: None,
+                })
+                .collect(),
+        );
+        return (None, processes);
+    }
+
+    if curr.cpu_total == prev.cpu_total {
+        let processes = top_processes(
+            curr.processes
+                .iter()
+                .map(|(pid, name, memory_bytes, _, start_tag)| {
+                    let cached = prev
+                        .process_percents
+                        .get(pid)
+                        .filter(|(prev_start, _)| prev_start == start_tag)
+                        .map(|(_, pct)| *pct);
+                    ProcessMetric {
+                        pid: *pid,
+                        name: name.clone(),
+                        memory_bytes: *memory_bytes,
+                        cpu_percent: cached,
+                    }
                 })
                 .collect(),
         );
@@ -186,9 +227,11 @@ fn build_from_samples(
     let processes = top_processes(
         curr.processes
             .iter()
-            .map(|(pid, name, memory_bytes, cpu)| {
+            .map(|(pid, name, memory_bytes, cpu, start_tag)| {
                 let proc_cpu = match (cpu, prev.processes.get(pid)) {
-                    (Some(curr_val), Some(prev_val)) if curr_val >= prev_val && proc_denom > 0 => {
+                    (Some(curr_val), Some((prev_start, prev_val)))
+                        if prev_start == start_tag && curr_val >= prev_val && proc_denom > 0 =>
+                    {
                         percent(u128::from(curr_val - prev_val), proc_denom)
                     }
                     _ => None,
@@ -346,12 +389,12 @@ fn macos_memory() -> io::Result<(u64, u64)> {
     }
     let free = u64::from(stats.free_count);
     let inactive = u64::from(stats.inactive_count);
-    let purgeable = u64::from(stats.purgeable_count);
     let speculative = u64::from(stats.speculative_count);
+    // Estimate non-overlapping reclaimable memory: non-speculative free + inactive pages
+    // (XNU already accounts for volatile purgeable pages inside `inactive_count`).
     let available = free
         .saturating_sub(speculative)
         .saturating_add(inactive)
-        .saturating_add(purgeable)
         .saturating_mul(page_size)
         .min(total);
     Ok((total, available))
@@ -413,7 +456,7 @@ fn macos_proc_name(pid: libc::pid_t) -> String {
 }
 
 #[cfg(target_os = "macos")]
-fn macos_processes() -> Vec<(u32, String, u64, Option<u64>)> {
+fn macos_processes() -> Vec<RawProcess> {
     // SAFETY: null buffer queries the current process count.
     let count = unsafe { libc::proc_listallpids(ptr::null_mut(), 0) };
     if count <= 0 {
@@ -429,21 +472,21 @@ fn macos_processes() -> Vec<(u32, String, u64, Option<u64>)> {
     pids.truncate(actual as usize);
     let mut seen = HashSet::with_capacity(pids.len());
     let mut out = Vec::new();
-    let expected_size = size_of::<libc::proc_taskinfo>() as libc::c_int;
+    let expected_size = size_of::<libc::proc_taskallinfo>() as libc::c_int;
 
     for pid in pids {
         if pid <= 0 || !seen.insert(pid) {
             continue;
         }
-        // SAFETY: `proc_taskinfo` is plain data.
-        let mut task: libc::proc_taskinfo = unsafe { std::mem::zeroed() };
-        // SAFETY: `task` holds `expected_size` bytes.
+        // SAFETY: `proc_taskallinfo` is plain data.
+        let mut info: libc::proc_taskallinfo = unsafe { std::mem::zeroed() };
+        // SAFETY: `info` holds `expected_size` bytes.
         let read = unsafe {
             libc::proc_pidinfo(
                 pid,
-                libc::PROC_PIDTASKINFO,
+                libc::PROC_PIDTASKALLINFO,
                 0,
-                (&raw mut task).cast(),
+                (&raw mut info).cast(),
                 expected_size,
             )
         };
@@ -454,8 +497,23 @@ fn macos_processes() -> Vec<(u32, String, u64, Option<u64>)> {
         if name.is_empty() {
             continue;
         }
-        let cpu_ns = mach_ticks_to_ns(task.pti_total_user.saturating_add(task.pti_total_system));
-        out.push((pid as u32, name, task.pti_resident_size, Some(cpu_ns)));
+        let cpu_ns = mach_ticks_to_ns(
+            info.ptinfo
+                .pti_total_user
+                .saturating_add(info.ptinfo.pti_total_system),
+        );
+        let start_tag = info
+            .pbsd
+            .pbi_start_tvsec
+            .wrapping_mul(1_000_000)
+            .wrapping_add(info.pbsd.pbi_start_tvusec);
+        out.push((
+            pid as u32,
+            name,
+            info.ptinfo.pti_resident_size,
+            Some(cpu_ns),
+            start_tag,
+        ));
     }
     out
 }
@@ -536,7 +594,7 @@ pub fn parse_proc_stat_cpu(text: &str) -> Option<(u64, u64)> {
 }
 
 #[cfg(any(target_os = "linux", test))]
-pub fn parse_proc_pid_stat(text: &str) -> Option<(&str, u64, u64)> {
+pub fn parse_proc_pid_stat(text: &str) -> Option<(&str, u64, u64, u64)> {
     let open = text.find('(')?;
     let close = text.rfind(')')?;
     if close <= open {
@@ -546,15 +604,17 @@ pub fn parse_proc_pid_stat(text: &str) -> Option<(&str, u64, u64)> {
     let rest = text.get(close + 1..)?.trim_start();
     let fields: Vec<&str> = rest.split_whitespace().collect();
     // Fields after `(comm)` start at index 0 = state (field 3):
-    // utime = field 14 -> index 11, stime = field 15 -> index 12, rss = field 24 -> index 21.
+    // utime = field 14 -> index 11, stime = field 15 -> index 12,
+    // starttime = field 22 -> index 19, rss = field 24 -> index 21.
     let utime: u64 = fields.get(11)?.parse().ok()?;
     let stime: u64 = fields.get(12)?.parse().ok()?;
+    let starttime: u64 = fields.get(19)?.parse().ok()?;
     let rss_pages: u64 = fields.get(21)?.parse().ok()?;
-    Some((comm, utime.saturating_add(stime), rss_pages))
+    Some((comm, utime.saturating_add(stime), rss_pages, starttime))
 }
 
 #[cfg(target_os = "linux")]
-fn linux_processes() -> Vec<(u32, String, u64, Option<u64>)> {
+fn linux_processes() -> Vec<RawProcess> {
     // SAFETY: `sysconf(_SC_PAGESIZE)` takes no pointers.
     let page_size = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
     let page_size = u64::try_from(page_size).unwrap_or(4096).max(1);
@@ -575,7 +635,7 @@ fn linux_processes() -> Vec<(u32, String, u64, Option<u64>)> {
         let Ok(stat) = std::fs::read_to_string(proc_dir.join("stat")) else {
             continue;
         };
-        let Some((stat_comm, ticks, rss_pages)) = parse_proc_pid_stat(&stat) else {
+        let Some((stat_comm, ticks, rss_pages, starttime)) = parse_proc_pid_stat(&stat) else {
             continue;
         };
         let comm = std::fs::read_to_string(proc_dir.join("comm"))
@@ -586,7 +646,13 @@ fn linux_processes() -> Vec<(u32, String, u64, Option<u64>)> {
         if comm.is_empty() {
             continue;
         }
-        out.push((pid, comm, rss_pages.saturating_mul(page_size), Some(ticks)));
+        out.push((
+            pid,
+            comm,
+            rss_pages.saturating_mul(page_size),
+            Some(ticks),
+            starttime,
+        ));
     }
     out
 }
@@ -675,7 +741,7 @@ fn wide_text(text: &[u16]) -> String {
 }
 
 #[cfg(windows)]
-fn windows_processes() -> Vec<(u32, String, u64, Option<u64>)> {
+fn windows_processes() -> Vec<RawProcess> {
     use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
     use windows_sys::Win32::Foundation::{CloseHandle, FILETIME, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::System::Diagnostics::ToolHelp::{
@@ -706,6 +772,7 @@ fn windows_processes() -> Vec<(u32, String, u64, Option<u64>)> {
             if !name.is_empty() {
                 let mut memory_bytes = 0u64;
                 let mut cpu_100ns = None;
+                let mut start_tag = 0u64;
                 // SAFETY: `pid` is a process id; handle is wrapped in `OwnedHandle`.
                 let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
                 if !handle.is_null() {
@@ -745,10 +812,11 @@ fn windows_processes() -> Vec<(u32, String, u64, Option<u64>)> {
                         )
                     } != 0
                     {
+                        start_tag = filetime_u64(creation);
                         cpu_100ns = Some(filetime_u64(kernel).saturating_add(filetime_u64(user)));
                     }
                 }
-                out.push((pid, name, memory_bytes, cpu_100ns));
+                out.push((pid, name, memory_bytes, cpu_100ns, start_tag));
             }
         }
         // SAFETY: `snapshot` is open and `entry.dwSize` stays set.
@@ -975,8 +1043,9 @@ cpu0 500 25 150 4000 100 5 20 0 50 44
             disk_total_bytes: 2048,
             disk_free_bytes: 1024,
             processes: vec![
-                (10, "alpha".into(), 500, Some(50)),
-                (20, "reused".into(), 400, Some(80)),
+                (10, "alpha".into(), 500, Some(50), 1001),
+                (20, "reused".into(), 400, Some(80), 2001),
+                (30, "reused-higher".into(), 300, Some(10), 3001),
             ],
             sampled_at: t0,
         };
@@ -991,19 +1060,29 @@ cpu0 500 25 150 4000 100 5 20 0 50 44
             cpu_total: 200,
             sampled_at: t0,
             percent: Some(42.5),
-            processes: HashMap::from([(10, 50), (20, 80)]),
-            process_percents: HashMap::from([(10, 12.0)]),
+            processes: HashMap::from([(10, (1001, 50)), (20, (2001, 80)), (30, (3001, 10))]),
+            process_percents: HashMap::from([(10, (1001, 12.0)), (30, (3001, 5.0))]),
         };
 
-        // 2. Regression (`curr.cpu_total <= prev.cpu_total`) returns previous cached percentages.
-        let (reg_cpu, reg_procs) = build_from_samples(Some(&prev_state), &base);
-        assert_eq!(reg_cpu, Some(42.5));
+        // 2. Unchanged (`curr.cpu_total == prev.cpu_total`) returns cached percentages only for matching start_tag.
+        let (same_cpu, same_procs) = build_from_samples(Some(&prev_state), &base);
+        assert_eq!(same_cpu, Some(42.5));
         assert_eq!(
-            reg_procs.iter().find(|p| p.pid == 10).unwrap().cpu_percent,
+            same_procs.iter().find(|p| p.pid == 10).unwrap().cpu_percent,
             Some(12.0)
         );
 
-        // 3. Normal SystemTicks delta + PID reuse guard (`curr_val < prev_val` -> None).
+        // 2b. Counter wrap (`curr.cpu_total < prev.cpu_total`) returns None so baseline can re-anchor.
+        let wrapped = RawSample {
+            cpu_busy: 10,
+            cpu_total: 20,
+            ..base
+        };
+        let (wrap_cpu, wrap_procs) = build_from_samples(Some(&prev_state), &wrapped);
+        assert_eq!(wrap_cpu, None);
+        assert!(wrap_procs.iter().all(|p| p.cpu_percent.is_none()));
+
+        // 3. Normal SystemTicks delta + PID reuse guard (both lower ticks and higher ticks with new start_tag -> None).
         let curr_ticks = RawSample {
             cpu_busy: 150,
             cpu_total: 300,
@@ -1013,8 +1092,9 @@ cpu0 500 25 150 4000 100 5 20 0 50 44
             disk_total_bytes: 2048,
             disk_free_bytes: 1024,
             processes: vec![
-                (10, "alpha".into(), 500, Some(75)),  // +25 / 100 = 25.0%
-                (20, "reused".into(), 400, Some(10)), // 10 < 80 -> None (PID reuse)
+                (10, "alpha".into(), 500, Some(75), 1001), // +25 / 100 = 25.0%
+                (20, "reused".into(), 400, Some(10), 2001), // 10 < 80 -> None
+                (30, "reused-higher".into(), 300, Some(30), 3002), // different start_tag -> None
             ],
             sampled_at: t1,
         };
@@ -1028,6 +1108,10 @@ cpu0 500 25 150 4000 100 5 20 0 50 44
             sys_procs.iter().find(|p| p.pid == 20).unwrap().cpu_percent,
             None
         );
+        assert_eq!(
+            sys_procs.iter().find(|p| p.pid == 30).unwrap().cpu_percent,
+            None
+        );
 
         // 4. WallNs denominator on multi-core (1s * 2 CPUs = 2e9 ns; 5e8 ns -> 25.0%).
         let curr_wall = RawSample {
@@ -1038,7 +1122,7 @@ cpu0 500 25 150 4000 100 5 20 0 50 44
             memory_available_bytes: 512,
             disk_total_bytes: 2048,
             disk_free_bytes: 1024,
-            processes: vec![(10, "alpha".into(), 500, Some(50 + 500_000_000))],
+            processes: vec![(10, "alpha".into(), 500, Some(50 + 500_000_000), 1001)],
             sampled_at: t1,
         };
         let (_, wall_procs) = build_from_samples(Some(&prev_state), &curr_wall);
@@ -1064,7 +1148,7 @@ cpu0 500 25 150 4000 100 5 20 0 50 44
         let line = "4242 (Web (Content) #1) S 1 4242 4242 0 -1 4194304 10 0 0 0 150 50 0 0 20 0 4 0 12345 999999 512 18446744073709551615 0 0 0 0 0 0 0 0 0 0 0 0 17 0 0 0 0 0 0";
         assert_eq!(
             parse_proc_pid_stat(line),
-            Some(("Web (Content) #1", 200, 512))
+            Some(("Web (Content) #1", 200, 512, 12345))
         );
         assert_eq!(parse_proc_pid_stat("invalid"), None);
     }

@@ -41,14 +41,14 @@ Run Windows 11 ARM64, Linux, and macOS virtual machines natively on Apple Silico
 
 ### 4. Real-Time MCP Streaming, Dirty-Rect Vision & Live Guest Metrics
 - **Long-Poll Incremental Logs:** `vm_logs` supports `offset` + `wait_seconds` (`0...30`) and returns `nextOffset` for low-latency log tailing without blind polling.
-- **Debounced Screen Subscriptions:** Subscribe to `osmates://{vm}/screen` (`250 ms` debounce) with `notifications/message` push notifications.
+- **Debounced Screen Subscriptions:** Subscribe to `osmates://{vm}/screen` (`250 ms` debounce) with `notifications/resources/updated` push notifications.
 - **Fast Vision Pipeline:** Direct `CGImage` → JPEG encoding (eliminating PNG roundtrips), `32×32` `FrameDiffBox` dirty-rect detection exposed as `changedRegion` on `screen_wait`, crop-before-OCR with coordinate remapping, and a bounded LRU `OCRFrameCache`.
 - **Cross-Platform Live Metrics (`vm_metrics`):** Rust guest agent `metrics/read` RPC streams live CPU %, RAM, root disk usage, and top 10 processes on macOS, Linux, and Windows guests.
 
-### 5. Crash-Safe Atomic File Transfers & Trusted Folders
+### 5. Atomic Staged File Transfers & Trusted Folders
 - Windows guest agent opens files with `FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE` to eliminate transient `os error 32` sharing violations under Windows Defender/Search Indexer.
-- Multi-chunk uploads stage to `.<name>.osmates-part` and finalize atomically via `file/commit` (preserving existing Unix permissions when `mode` is omitted, with automatic fallback for legacy v0.2.0 guests).
-- `TrustedWorkspaceFolders` (`OSMATES_TRUSTED_FOLDERS` env var or `TrustedTransferFolders` preference) streamlines transfers while rejecting protected OS paths.
+- Multi-chunk uploads stage to `.<name>.osmates-part` (`O_CREAT | O_EXCL` / `O_NOFOLLOW` on Unix) and swap atomically into place via `file/commit` (providing atomic rename visibility so partial uploads never overwrite the live target, without claiming fsync crash-durability; preserves existing Unix permissions when `mode` is omitted and falls back to direct writes on legacy v0.2.0 guests).
+- `TrustedWorkspaceFolders` (`OSMATES_TRUSTED_FOLDERS` env var or `TrustedTransferFolders` preference) skips per-folder prompts on machines that already hold `.hostTransfer` permission while rejecting protected OS paths.
 
 ---
 
@@ -61,7 +61,7 @@ Measured on **Apple M5 · 24 GiB Unified Memory · macOS 27.2.1 · Swift 6.4.2 (
 | **Screenshot Encode** (`2560×1440`, 20 iters) | `23.52 ms` (PNG roundtrip → JPEG) | **`3.19 ms`** (Direct `CGImage` → JPEG) | **`7.37×` faster** (identical `60,354` B) |
 | **`FrameDiffBox` Dirty-Rect Scan** (`3416×1972` BGRA, ~26.9 MiB/frame) | Full-frame OCR / upload | **`1.11 ms`** (`160×96@(800,384)`, `0.228%` screen) | Sub-2 ms change localization |
 | **`OCRFrameCache` Bounded LRU Hit** (10,000 lookups, cap 16) | Full Vision OCR pass | **`0.020 µs`** (`20 ns`, `10000/10000` hits) | Instant repeated `screen_text` |
-| **Staged Atomic Commit** (`16 MiB` / `32 × 512 KiB` chunks + SHA-256) | Direct overwrite (partial-file risk) | **`5.32 ms`** (`3,009.4 MiB/s`, SHA-256 verified) | Crash-safe atomic swap |
+| **Staged Atomic Commit** (`16 MiB` / `32 × 512 KiB` chunks + SHA-256) | Direct overwrite (partial-file risk) | **`5.32 ms`** (`3,009.4 MiB/s`, SHA-256 verified) | Atomic rename visibility |
 
 ---
 
@@ -69,7 +69,8 @@ Measured on **Apple M5 · 24 GiB Unified Memory · macOS 27.2.1 · Swift 6.4.2 (
 
 GonVM includes local ad-hoc signing (`Configs/LocalFork.xcconfig`, `OSMatesWorker/OSMatesWorkerLocal.entitlements`) and framework bootstrapping so you can build, test, and benchmark locally without a paid Developer ID certificate.
 
-**Requirements:** Apple Silicon Mac, macOS 26.4+ (macOS 27 recommended), Xcode 27.1+, [rustup](https://rustup.rs), Homebrew.
+**Requirements:** Apple Silicon Mac, macOS 26.4+ (macOS 27 recommended), Xcode 27.1+, [rustup](https://rustup.rs), Homebrew.  
+*(If Xcode's `MetalToolchain` component is unavailable on your macOS/Xcode build, `bootstrap-local-frameworks.sh` extracts the open-source renderer dylibs from `/Applications/OSMates.app`, so install the upstream app once or build the renderer from source via `make frameworks`.)*
 
 ```sh
 git clone https://github.com/GonHunterNgh/GonVM.git
@@ -78,13 +79,16 @@ cd GonVM
 # 1. Install native build dependencies
 brew install autoconf automake libtool meson ninja cmake pkgconf llvm spirv-llvm-translator spirv-tools
 
-# 2. Bootstrap local XCFrameworks (libtpms + CVirgl + renderer)
+# 2. Bootstrap local XCFrameworks (libtpms + CVirgl + renderer dylibs)
 sh scripts/build/bootstrap-local-frameworks.sh
 
-# 3. Build CLI / worker locally (use --headless-cli in non-GUI terminals)
+# 3a. Full GUI app + worker ad-hoc build (run from an interactive macOS Terminal)
+sh scripts/build/local-dev-build.sh
+
+# 3b. CLI-only + 3-platform Rust guest agents (for headless terminals without xcodebuild)
 sh scripts/build/local-dev-build.sh --headless-cli
 
-# 4. Build 3-platform Rust guest agents (macOS .pkg, Linux musl, Windows ARM64)
+# 4. Build 3-platform Rust guest agents standalone (macOS .pkg, Linux musl, Windows ARM64)
 bash scripts/build/build-guest-agent.sh .build/agent
 
 # 5. Run unit tests & M5 micro-benchmarks

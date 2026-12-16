@@ -3,7 +3,7 @@ use std::fs::Permissions;
 use std::fs::{File, OpenOptions};
 use std::io::Read;
 #[cfg(unix)]
-use std::os::unix::fs::{FileExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{FileExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 #[cfg(unix)]
 use std::os::unix::io::AsRawFd;
 #[cfg(windows)]
@@ -169,12 +169,43 @@ pub fn write(params: WriteParams, data: &[u8]) -> Result<(), RpcError> {
         }
         create(&params, &target)?
     } else {
-        open_options()
-            .write(true)
-            .open(&target)
+        let mut opts = open_options();
+        opts.write(true);
+        #[cfg(unix)]
+        if params.staged.unwrap_or(false) {
+            opts.custom_flags(libc::O_NOFOLLOW);
+        }
+        opts.open(&target)
             .map_err(|error| failure(&target, "open", error))?
     };
     write_all_at(&file, data, params.offset).map_err(|error| failure(&target, "write", error))
+}
+
+fn refers_to_same_file(a: &str, b: &str) -> bool {
+    if a == b {
+        return true;
+    }
+    #[cfg(unix)]
+    if let Ok(meta_a) = std::fs::symlink_metadata(a) {
+        if let Ok(meta_b) = std::fs::symlink_metadata(b)
+            && meta_a.dev() == meta_b.dev()
+            && meta_a.ino() == meta_b.ino()
+        {
+            return true;
+        }
+        if let Ok(meta_b) = std::fs::metadata(b)
+            && meta_a.dev() == meta_b.dev()
+            && meta_a.ino() == meta_b.ino()
+        {
+            return true;
+        }
+    }
+    if let (Ok(canon_a), Ok(canon_b)) = (std::fs::canonicalize(a), std::fs::canonicalize(b))
+        && canon_a == canon_b
+    {
+        return true;
+    }
+    false
 }
 
 pub fn commit(params: CommitParams) -> Result<(), RpcError> {
@@ -183,13 +214,20 @@ pub fn commit(params: CommitParams) -> Result<(), RpcError> {
         .staging_path
         .unwrap_or_else(|| staging_path_for(&params.path));
     check(&staging)?;
-    if staging == params.path {
+    if refers_to_same_file(&staging, &params.path) {
         return Err(RpcError::invalid_params(
             "stagingPath must differ from path",
         ));
     }
     if params.mode.is_some_and(|mode| mode > 0o7777) {
         return Err(RpcError::invalid_params("mode must be at most 0o7777"));
+    }
+    let staging_meta =
+        std::fs::symlink_metadata(&staging).map_err(|error| failure(&staging, "read", error))?;
+    if !staging_meta.file_type().is_file() {
+        return Err(RpcError::invalid_params(
+            "stagingPath must name a regular file",
+        ));
     }
     #[cfg(unix)]
     let effective_mode = params.mode.or_else(|| {
@@ -326,13 +364,24 @@ fn create(params: &WriteParams, target: &str) -> Result<File, RpcError> {
         None => None,
     };
     let mode = params.mode.unwrap_or(0o644);
-    let file = open_options()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(mode)
-        .open(target)
-        .map_err(|error| failure(target, "create", error))?;
+    let file = if params.staged.unwrap_or(false) {
+        // Unlink any pre-existing symlink or stale staging file without touching its target, then open O_CREAT|O_EXCL.
+        let _ = std::fs::remove_file(target);
+        open_options()
+            .write(true)
+            .create_new(true)
+            .mode(mode)
+            .open(target)
+            .map_err(|error| failure(target, "create", error))?
+    } else {
+        open_options()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(mode)
+            .open(target)
+            .map_err(|error| failure(target, "create", error))?
+    };
     // The create mode is reduced by the umask, and an existing file keeps its own mode.
     file.set_permissions(Permissions::from_mode(mode))
         .map_err(|error| failure(target, "set the permissions of", error))?;
@@ -996,6 +1045,71 @@ mod staging_tests {
         let mode = std::fs::metadata(&target).unwrap().permissions().mode() & 0o7777;
         assert_eq!(mode, 0o600);
         assert_eq!(std::fs::read(&target).unwrap(), b"new-secret");
+        let _ = std::fs::remove_file(&target);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn commit_rejects_aliased_same_file_without_modifying_target() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let target = temp_path("alias-target.bin");
+        let _ = std::fs::remove_file(&target);
+        std::fs::write(&target, b"keep-me").unwrap();
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+        let parent = std::path::Path::new(&target).parent().unwrap();
+        let name = std::path::Path::new(&target)
+            .file_name()
+            .unwrap()
+            .to_str()
+            .unwrap();
+        let aliased = format!("{}/./{name}", parent.display());
+
+        let error = commit(CommitParams {
+            path: target.clone(),
+            staging_path: Some(aliased),
+            mode: Some(0o600),
+        })
+        .unwrap_err();
+        assert_eq!(error.code, RpcError::INVALID_PARAMS);
+        assert_eq!(std::fs::read(&target).unwrap(), b"keep-me");
+        let mode = std::fs::metadata(&target).unwrap().permissions().mode() & 0o7777;
+        assert_eq!(mode, 0o644);
+        let _ = std::fs::remove_file(&target);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn staged_write_unlinks_preexisting_symlink_without_touching_target() {
+        let target = temp_path("symlink-target.bin");
+        let staging = staging_path_for(&target);
+        let _ = std::fs::remove_file(&target);
+        let _ = std::fs::remove_file(&staging);
+        std::fs::write(&target, b"untouched").unwrap();
+        std::os::unix::fs::symlink(&target, &staging).unwrap();
+
+        write(
+            WriteParams {
+                path: target.clone(),
+                offset: 0,
+                truncate: true,
+                mode: None,
+                owner: None,
+                staged: Some(true),
+            },
+            b"staged-bytes",
+        )
+        .unwrap();
+
+        assert_eq!(std::fs::read(&target).unwrap(), b"untouched");
+        assert!(
+            !std::fs::symlink_metadata(&staging)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        let _ = std::fs::remove_file(&staging);
         let _ = std::fs::remove_file(&target);
     }
 }

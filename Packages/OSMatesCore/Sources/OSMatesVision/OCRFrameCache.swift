@@ -8,10 +8,12 @@ public final class OCRFrameCache: Sendable {
     public struct Key: Hashable, Sendable {
         public var frameID: FrameID
         public var region: DisplayRegion?
+        public var imageDigest: Data?
 
-        public init(frameID: FrameID, region: DisplayRegion? = nil) {
+        public init(frameID: FrameID, region: DisplayRegion? = nil, imageDigest: Data? = nil) {
             self.frameID = frameID
             self.region = region
+            self.imageDigest = imageDigest
         }
     }
 

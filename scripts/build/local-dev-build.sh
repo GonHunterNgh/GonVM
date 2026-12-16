@@ -97,6 +97,9 @@ xcodebuild -project OSMates.xcodeproj -scheme OSMates -configuration "$CONFIGURA
     CODE_SIGNING_ALLOWED=NO \
     EXCLUDED_ARCHS="x86_64 arm64e.x1" build
 
+# Sync localized strings before sealing bundles so codesign --verify --deep --strict stays valid.
+scripts/build/sync-strings.sh "$DERIVED_DATA" "$CONFIGURATION"
+
 sign_bin() {
     codesign --force --sign - --timestamp=none "$@"
 }
@@ -130,5 +133,4 @@ fi
 
 sign_bin --identifier com.osmates.OSMates --entitlements OSMates/OSMates.entitlements "$APP"
 
-scripts/build/sync-strings.sh "$DERIVED_DATA" "$CONFIGURATION"
 echo "local-dev-build: built and ad-hoc signed $APP"
