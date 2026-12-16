@@ -1,0 +1,53 @@
+#cloud-config
+# KDE Plasma row on Fedora 44: Plasma on Wayland under Plasma Login Manager, or SDDM where it is missing, signed
+# in by itself as the test's account `osmates`, without lock, blanking, sleep or Plasma Welcome, then a reboot into it.
+# cloud-init's output also reaches the console, which the test keeps when the session does not come.
+output: {all: "| tee -a /var/log/cloud-init-output.log /dev/hvc0"}
+write_files:
+  # Qt and Firefox register on the accessibility bus only while IsEnabled is true, as the Xfce image sets it.
+  - path: /etc/xdg/autostart/osmates-accessibility.desktop
+    content: |
+      [Desktop Entry]
+      Type=Application
+      Name=OSMates accessibility bus
+      Exec=busctl --user set-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled b true
+      NoDisplay=true
+  - path: /etc/xdg/kscreenlockerrc
+    content: |
+      [Daemon]
+      Autolock=false
+      LockOnResume=false
+      Timeout=0
+  - path: /etc/xdg/powerdevilrc
+    content: |
+      [AC][SuspendAndShutdown]
+      AutoSuspendAction=0
+      PowerButtonAction=8
+
+      [AC][Display]
+      DimDisplayWhenIdle=false
+      TurnOffDisplayWhenIdle=false
+  - path: /usr/local/sbin/osmates-autologin
+    permissions: '0755'
+    content: |
+      #!/bin/sh
+      set -eu
+      if systemctl cat plasmalogin.service > /dev/null 2>&1; then
+          manager=plasmalogin
+      else
+          manager=sddm
+      fi
+      mkdir -p "/etc/$manager.conf.d"
+      printf '[Autologin]\nUser=osmates\nSession=plasma.desktop\n\n[Users]\nMinimumUid=500\n' \
+          > "/etc/$manager.conf.d/osmates.conf"
+      systemctl enable "$manager.service"
+runcmd:
+  - [dnf, -y, group, install, kde-desktop]
+  - [dnf, -y, install, zenity]
+  - [dnf, -y, remove, plasma-welcome]
+  - [/usr/local/sbin/osmates-autologin]
+  - [systemctl, mask, sleep.target, suspend.target, hibernate.target, hybrid-sleep.target, suspend-then-hibernate.target]
+  - [systemctl, set-default, graphical.target]
+power_state:
+  mode: reboot
+  condition: true

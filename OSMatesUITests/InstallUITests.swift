@@ -1,0 +1,144 @@
+import OSMatesDomain
+import XCTest
+
+// Installs through the app from files in ~/Downloads, chosen in the open panel, once per item: Windows takes about
+// 25 minutes and macOS about 10. `OSMATES_WINDOWS_ISO` and `OSMATES_MACOS_IPSW` name the files. The app's and the
+// workers' Downloads decisions are reset first, and each install ends with the privacy log, which must show no
+// request from osmatesd or a worker (ADR-0047).
+final class InstallUITests: UITestCase {
+    private var app: XCUIApplication!
+    private var made: [String] = []
+    private var started = Date.now
+
+    override func setUp() async throws {
+        try XCTSkipIf(
+            Self.file("OSMATES_WINDOWS_ISO") == nil && Self.macOSIPSW == nil,
+            "Installs run once per item, with OSMATES_WINDOWS_ISO or OSMATES_MACOS_IPSW set.")
+        executionTimeAllowance = 2 * 60 * 60
+        try UITestSupport.resetDownloadsDecisions()
+        started = Date.now
+        app = await UITestSupport.launch()
+    }
+
+    // `make uitest` passes the variable on empty when it is not set.
+    private static func file(_ variable: String) -> String? {
+        ProcessInfo.processInfo.environment[variable].flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    // `latest` is the integration suite's newest image, not a file in ~/Downloads.
+    private static var macOSIPSW: String? {
+        file("OSMATES_MACOS_IPSW").flatMap { $0 == "latest" ? nil : $0 }
+    }
+
+    override func tearDown() async throws {
+        for name in made {
+            UITestSupport.remove(name)
+        }
+        await app?.terminate()
+    }
+
+    @MainActor
+    private func install(_ choice: String, file: String, password: String) throws -> String {
+        let machine = UITestSupport.uniqueName(choice == "windows" ? "uiwin" : "uimac")
+        made.append(machine)
+        CreatorUITestSupport.open(app)
+        CreatorUITestSupport.choose(choice, in: app)
+        CreatorUITestSupport.name(machine, in: app)
+
+        let sheet = app.sheets.firstMatch
+        UITestSupport.reveal(app.buttons["creator.chooseFile"], in: sheet)
+        app.buttons["creator.chooseFile"].click()
+        try UITestSupport.choose(URL(filePath: file), in: app)
+
+        // osmatesd learns the file's size through the descriptor the app hands it; it checks an IPSW once copied.
+        let info = app.descendants(matching: .any)["creator.fileInfo"]
+        XCTAssertTrue(info.waitForExistence(timeout: 30))
+        XCTAssertTrue(UITestSupport.text(of: info).contains("copied first"), UITestSupport.text(of: info))
+        CreatorUITestSupport.password(password, in: app)
+        CreatorUITestSupport.create(machine, in: app, timeout: 60)
+        expectTheCreation()
+        return machine
+    }
+
+    // The library selects the creation: its step and how far it is, what it was asked for, and Stop Creating…
+    // (ADR-0155 point 9).
+    @MainActor
+    private func expectTheCreation() {
+        let progress = app.descendants(matching: .any)["creation.progress"].firstMatch
+        XCTAssertTrue(progress.waitForExistence(timeout: 30), "the creation's detail")
+        XCTAssertTrue(app.buttons["creation.stop"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["creation.file"].firstMatch.exists, "its installation file")
+    }
+
+    // Once made, the machine's Overview says it is stopped, and its inspector names its system.
+    @MainActor
+    private func expectTheMachine(_ machine: String, system: String) {
+        app.row(machine).click()
+        let status = app.descendants(matching: .any)["overview.status"].firstMatch
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 10) { UITestSupport.text(of: status) == "Stopped" })
+        let info = MachineOverviewUITestSupport.inspectorSystem(in: app)
+        XCTAssertTrue(UITestSupport.text(of: info).contains(system), UITestSupport.text(of: info))
+    }
+
+    @MainActor
+    func testInstallsWindowsFromAnISOInDownloads() throws {
+        let iso = Self.file("OSMATES_WINDOWS_ISO")
+        try XCTSkipIf(iso == nil, "OSMATES_WINDOWS_ISO names Microsoft's ISO image in ~/Downloads.")
+        let machine = try install("windows", file: iso ?? "", password: "Osmates-UI-1")
+
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 3600) { UITestSupport.status(of: machine)?.state == .stopped })
+        XCTAssertEqual(try UITestSupport.privacyRequests(since: started), [])
+        expectTheMachine(machine, system: "Windows")
+        try UITestSupport.osmates("vm", "start", machine, "--wait", "agent")
+        XCTAssertTrue(try UITestSupport.osmates("vm", "sign-in", machine).hasPrefix("Verified"))
+    }
+
+    @MainActor
+    func testInstallsMacOSFromAnIPSWInDownloads() throws {
+        let ipsw = Self.macOSIPSW
+        try XCTSkipIf(ipsw == nil, "OSMATES_MACOS_IPSW names an IPSW in ~/Downloads.")
+        let machine = try install("macos-file", file: ipsw ?? "", password: "osmates-ui")
+
+        XCTAssertTrue(UITestSupport.waitUntil(timeout: 2700) { UITestSupport.status(of: machine)?.state == .stopped })
+        XCTAssertEqual(try UITestSupport.privacyRequests(since: started), [])
+        expectTheMachine(machine, system: "macOS")
+    }
+
+    // The ISO dragged from a Finder window onto the creator's file row is read as one chosen in the open panel:
+    // its build, Arm64, the editions OSMates names and its language, with this Mac's region, keyboards and zone. The
+    // Education choice starts the creation (ADR-0115).
+    @MainActor
+    func testDropsAnISOOnTheFileRow() throws {
+        let iso = Self.file("OSMATES_WINDOWS_ISO")
+        try XCTSkipIf(iso == nil, "OSMATES_WINDOWS_ISO names Microsoft's ISO image in ~/Downloads.")
+        let file = URL(filePath: iso ?? "")
+        let machine = UITestSupport.uniqueName("uidrop")
+        made.append(machine)
+        CreatorUITestSupport.open(app)
+        CreatorUITestSupport.choose("windows", in: app)
+        CreatorUITestSupport.name(machine, in: app)
+        XCTAssertTrue(app.links["creator.downloadWindows"].exists || app.buttons["creator.downloadWindows"].exists)
+
+        let target = app.descendants(matching: .any)["creator.fileRow"].firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 5))
+        try UITestSupport.drag(file, to: target)
+
+        let info = app.descendants(matching: .any)["creator.fileInfo"]
+        XCTAssertTrue(info.waitForExistence(timeout: 30))
+        for words in ["26300.9457", "Arm64", "Windows 11 Pro", "Windows 11 Home", "English"] {
+            XCTAssertTrue(UITestSupport.text(of: info).contains(words), "\(words) in \(UITestSupport.text(of: info))")
+        }
+        XCTAssertTrue(app.descendants(matching: .any)["creator.region"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["creator.timeZone"].exists)
+        let edition = app.popUpButtons["creator.edition"]
+        XCTAssertTrue(edition.waitForExistence(timeout: 5))
+        UITestSupport.reveal(edition, in: app.sheets.firstMatch)
+        edition.click()
+        edition.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", "Windows 11 Education")).firstMatch
+            .click()
+        CreatorUITestSupport.password("Osmates-UI-1", in: app)
+        CreatorUITestSupport.create(machine, in: app, timeout: 60)
+        expectTheCreation()
+        XCTAssertEqual(try UITestSupport.privacyRequests(since: started), [])
+    }
+}

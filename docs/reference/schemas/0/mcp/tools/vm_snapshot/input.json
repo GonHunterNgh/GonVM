@@ -1,0 +1,33 @@
+{
+  "$id": "https://osmates.com/schemas/0/mcp/tools/vm_snapshot/input.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "force": {
+      "description": "Go ahead even if it may stall Windows; default false.",
+      "type": "boolean"
+    },
+    "include_memory": {
+      "description": "Save memory too, so that reverting resumes the machine; default false.",
+      "type": "boolean"
+    },
+    "name": {
+      "description": "Defaults to the time.",
+      "type": "string"
+    },
+    "vm": {
+      "description": "Name, host name or ID.",
+      "type": "string"
+    },
+    "wait_seconds": {
+      "description": "Seconds to wait before answering with a job; default 20.",
+      "maximum": 30,
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "vm"
+  ],
+  "type": "object"
+}

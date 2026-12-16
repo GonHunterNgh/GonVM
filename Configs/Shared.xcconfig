@@ -1,0 +1,34 @@
+// Settings shared by every target. The project file keeps Xcode's per-configuration defaults (optimisation,
+// debug information); target-specific settings live on each target.
+
+DEVELOPMENT_TEAM = D7HJ5TFYCU
+CODE_SIGN_STYLE = Automatic
+ENABLE_HARDENED_RUNTIME = YES
+
+MACOSX_DEPLOYMENT_TARGET = 26.4
+// macOS 26 also runs on Intel Macs, and Virtualization's and Hypervisor's Arm guests need Apple silicon. `make` and the
+// release's archive pass their own on the command line, which replaces this one, with x86_64 in it too (ADR-0221).
+EXCLUDED_ARCHS = x86_64
+// The release version, which a release's tag repeats (ADR-0083).
+MARKETING_VERSION = 0.6.0
+// Sparkle compares CFBundleVersion, so it is the release version too.
+CURRENT_PROJECT_VERSION = $(MARKETING_VERSION)
+// Sparkle's channel of the release, empty for the default one; a beta's tag sets it (ADR-0092).
+OSMATES_RELEASE_CHANNEL =
+// The release commit's date in UTC, empty for no build but a release's: Pro's year of updates covers a release by it
+// (ADR-0164).
+OSMATES_RELEASE_DATE =
+// Where the app sends the reports the person turns on, empty for no build but a release's: `make release` sets it.
+// Without it the app's switches stay off (ADR-0126).
+OSMATES_REPORTS_URL =
+// The worker's provisioning profile, empty, Xcode's default, for every build but a release's archive, which names its
+// Developer ID profile (ADR-0191).
+OSMATES_WORKER_PROFILE =
+// Only the official archive sets these: macOS won't launch an app with associated domains no profile allows (ADR-0212).
+OSMATES_APP_PROFILE =
+OSMATES_APP_ENTITLEMENTS = OSMates/OSMates.entitlements
+// The app's and the worker's About panels show it.
+OSMATES_COPYRIGHT = Copyright © 2026 Nguyen Thoai (GonHunterNgh). Released under the MIT License.
+
+SWIFT_VERSION = 6.0
+SWIFT_APPROACHABLE_CONCURRENCY = YES

@@ -1,0 +1,34 @@
+{
+  "$id": "https://osmates.com/schemas/0/mcp/tools/vm_workspace_push/input.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "guest_path": {
+      "description": "An absolute path in the guest that does not exist or is an empty folder; default the account's home and the folder's name.",
+      "type": "string"
+    },
+    "host_path": {
+      "description": "An absolute path of a folder on this Mac.",
+      "type": "string"
+    },
+    "replace": {
+      "description": "Forget the machine's workspace first; default false.",
+      "type": "boolean"
+    },
+    "vm": {
+      "description": "Name, host name or ID.",
+      "type": "string"
+    },
+    "wait_seconds": {
+      "description": "Seconds to wait before answering with a job; default 20.",
+      "maximum": 30,
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "vm",
+    "host_path"
+  ],
+  "type": "object"
+}

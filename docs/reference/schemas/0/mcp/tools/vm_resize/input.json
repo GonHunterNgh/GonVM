@@ -1,0 +1,41 @@
+{
+  "$id": "https://osmates.com/schemas/0/mcp/tools/vm_resize/input.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "display": {
+      "description": "Which display, from 0 (default). A Linux machine can have up to 4, and on Apple Virtualization that needs 3D acceleration.",
+      "maximum": 3,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "height": {
+      "description": "Pixels; for Linux and on the OSMates engine at most 4095, even for Linux at scale 2; for Windows 8184; on the OSMates engine at least 480, and for Windows at least 720 times the scale.",
+      "maximum": 8192,
+      "minimum": 320,
+      "type": "integer"
+    },
+    "scale": {
+      "description": "Windows and Linux: 1 for 100%, 2 for 200%; default the machine's.",
+      "maximum": 2,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "vm": {
+      "description": "Name, host name or ID.",
+      "type": "string"
+    },
+    "width": {
+      "description": "Pixels, a multiple of 8 for Linux and on the OSMates engine, at most 4088 there; for Windows 8184, and 16777216 pixels in all; on the OSMates engine at least 640, and for Windows at least 1024 times the scale.",
+      "maximum": 8192,
+      "minimum": 320,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "vm",
+    "width",
+    "height"
+  ],
+  "type": "object"
+}

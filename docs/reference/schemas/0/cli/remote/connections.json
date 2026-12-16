@@ -1,0 +1,71 @@
+{
+  "$defs": {
+    "CloudGrantID": {
+      "type": "string"
+    },
+    "RemoteConnection": {
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "attached": {
+          "type": "boolean"
+        },
+        "client": {
+          "type": "string"
+        },
+        "device": {
+          "$ref": "#/$defs/RemoteDeviceID"
+        },
+        "era": {
+          "$ref": "#/$defs/RemoteEra"
+        },
+        "grant": {
+          "$ref": "#/$defs/CloudGrantID"
+        },
+        "reportedName": {
+          "type": "string"
+        },
+        "session": {
+          "type": "string"
+        },
+        "startedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "token": {
+          "$ref": "#/$defs/RemoteTokenID"
+        }
+      },
+      "required": [
+        "address",
+        "attached",
+        "client",
+        "era",
+        "session",
+        "startedAt"
+      ],
+      "type": "object"
+    },
+    "RemoteDeviceID": {
+      "type": "string"
+    },
+    "RemoteEra": {
+      "enum": [
+        "modern",
+        "legacy",
+        "stdio"
+      ],
+      "type": "string"
+    },
+    "RemoteTokenID": {
+      "type": "string"
+    }
+  },
+  "$id": "https://osmates.com/schemas/0/cli/remote/connections.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "$ref": "#/$defs/RemoteConnection"
+  },
+  "type": "array"
+}

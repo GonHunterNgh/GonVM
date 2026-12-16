@@ -1,0 +1,80 @@
+name: Bug report
+description: Something in GonVM doesn't work the way it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search [existing reports](https://github.com/GonHunterNgh/GonVM/issues) for the same problem first.
+
+        Found a security problem? Follow the [security policy](https://github.com/GonHunterNgh/GonVM/security/policy).
+        Issues are public.
+  - type: input
+    id: version
+    attributes:
+      label: GonVM version
+      description: GonVM > About GonVM, or `osmates --version`.
+      placeholder: "0.6.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: build
+    attributes:
+      label: Build
+      options:
+        - GonVM release build
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      description: Apple menu > About This Mac.
+      placeholder: "27.1"
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Mac model and chip
+      description: Apple menu > About This Mac.
+      placeholder: "MacBook Air 13-inch, M4, 2025"
+    validations:
+      required: true
+  - type: input
+    id: guest
+    attributes:
+      label: Guest system
+      description: If a machine is involved, the system it runs and its version.
+      placeholder: "Windows 11 Pro 25H2"
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Logs and screenshots
+      description: >-
+        Optional. Attach logs, a diagnostics archive or screenshots that show the problem.
+        Help > Collect Diagnostics… in the app, or `osmates diagnostics`, saves a zip of logs and reports.
+        Hide personal details is on by default. Review files for private information before attaching them.

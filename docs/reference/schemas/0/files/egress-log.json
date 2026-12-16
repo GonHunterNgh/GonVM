@@ -1,0 +1,452 @@
+{
+  "$defs": {
+    "Milliseconds": {
+      "type": "integer"
+    }
+  },
+  "$id": "https://osmates.com/schemas/0/files/egress-log.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "properties": {
+        "answers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "decision": {
+          "enum": [
+            "allowed",
+            "refused"
+          ],
+          "type": "string"
+        },
+        "machine": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "queryType": {
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "open",
+            "rule",
+            "no_rule",
+            "unresolved",
+            "name_mismatch",
+            "address_mismatch",
+            "no_server_name",
+            "not_inspectable",
+            "rebinding",
+            "blocked_mode",
+            "policy_changed",
+            "local_name",
+            "spoofed",
+            "limit",
+            "link",
+            "detached",
+            "loopback",
+            "host",
+            "credential",
+            "grant_ended",
+            "refused_request",
+            "upstream"
+          ],
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "time": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "ttl": {
+          "type": "integer"
+        },
+        "type": {
+          "enum": [
+            "dns"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision",
+        "machine",
+        "name",
+        "queryType",
+        "reason",
+        "seq",
+        "time",
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "decision": {
+          "enum": [
+            "allowed",
+            "refused"
+          ],
+          "type": "string"
+        },
+        "machine": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "nameSource": {
+          "enum": [
+            "dns",
+            "server_name",
+            "request"
+          ],
+          "type": "string"
+        },
+        "port": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reason": {
+          "enum": [
+            "open",
+            "rule",
+            "no_rule",
+            "unresolved",
+            "name_mismatch",
+            "address_mismatch",
+            "no_server_name",
+            "not_inspectable",
+            "rebinding",
+            "blocked_mode",
+            "policy_changed",
+            "local_name",
+            "spoofed",
+            "limit",
+            "link",
+            "detached",
+            "loopback",
+            "host",
+            "credential",
+            "grant_ended",
+            "refused_request",
+            "upstream"
+          ],
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "time": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "transport": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "connection"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "address",
+        "decision",
+        "machine",
+        "reason",
+        "seq",
+        "source",
+        "time",
+        "transport",
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "bytesIn": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "bytesOut": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "duration": {
+          "$ref": "#/$defs/Milliseconds"
+        },
+        "machine": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "port": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "time": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "transport": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "end"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "address",
+        "bytesIn",
+        "bytesOut",
+        "duration",
+        "machine",
+        "seq",
+        "time",
+        "transport",
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "machine": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "open",
+            "allowlist",
+            "blocked"
+          ],
+          "type": "string"
+        },
+        "path": {
+          "enum": [
+            "direct",
+            "filtered",
+            "detached"
+          ],
+          "type": "string"
+        },
+        "rules": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "time": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "policy"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "machine",
+        "mode",
+        "rules",
+        "seq",
+        "time",
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "machine": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "suppressed": {
+          "type": "integer"
+        },
+        "time": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "suppressed"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "machine",
+        "seq",
+        "suppressed",
+        "time",
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "bytesIn": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "bytesOut": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "credentials": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "decision": {
+          "enum": [
+            "allowed",
+            "refused"
+          ],
+          "type": "string"
+        },
+        "machine": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "misplaced": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "port": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reason": {
+          "enum": [
+            "open",
+            "rule",
+            "no_rule",
+            "unresolved",
+            "name_mismatch",
+            "address_mismatch",
+            "no_server_name",
+            "not_inspectable",
+            "rebinding",
+            "blocked_mode",
+            "policy_changed",
+            "local_name",
+            "spoofed",
+            "limit",
+            "link",
+            "detached",
+            "loopback",
+            "host",
+            "credential",
+            "grant_ended",
+            "refused_request",
+            "upstream"
+          ],
+          "type": "string"
+        },
+        "redactions": {
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status": {
+          "type": "integer"
+        },
+        "target": {
+          "type": "string"
+        },
+        "time": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "transport": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "credential"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "bytesIn",
+        "bytesOut",
+        "credentials",
+        "decision",
+        "machine",
+        "method",
+        "name",
+        "port",
+        "reason",
+        "redactions",
+        "seq",
+        "status",
+        "target",
+        "time",
+        "transport",
+        "type"
+      ],
+      "type": "object"
+    }
+  ]
+}

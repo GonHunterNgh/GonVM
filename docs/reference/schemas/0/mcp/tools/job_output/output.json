@@ -1,0 +1,63 @@
+{
+  "$id": "https://osmates.com/schemas/0/mcp/tools/job_output/output.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "data": {
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "encoding": {
+          "enum": [
+            "base64"
+          ],
+          "type": "string"
+        },
+        "guestData": {
+          "type": "string"
+        },
+        "shown": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bytes",
+        "guestData",
+        "shown"
+      ],
+      "type": "object"
+    },
+    "end": {
+      "type": "boolean"
+    },
+    "job": {
+      "type": "string"
+    },
+    "nextOffset": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "offset": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "stream": {
+      "enum": [
+        "stdout",
+        "stderr"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "data",
+    "end",
+    "job",
+    "nextOffset",
+    "offset",
+    "stream"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,228 @@
+{
+  "$defs": {
+    "DisplaySpec": {
+      "properties": {
+        "height": {
+          "type": "integer"
+        },
+        "pixelsPerInch": {
+          "type": "integer"
+        },
+        "scale": {
+          "type": "integer"
+        },
+        "width": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "height",
+        "scale",
+        "width"
+      ],
+      "type": "object"
+    },
+    "GuestOperatingSystem": {
+      "enum": [
+        "linux",
+        "macOS",
+        "windows",
+        "freeBSD"
+      ],
+      "type": "string"
+    },
+    "LinuxDesktop": {
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/LinuxDesktop.Kind"
+        },
+        "packages": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "packagesDownload": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        },
+        "setUpTime": {
+          "$ref": "#/$defs/Milliseconds"
+        },
+        "title": {
+          "type": "string"
+        },
+        "withoutPackages": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "packages",
+        "packagesDownload",
+        "session",
+        "setUpTime",
+        "title",
+        "withoutPackages"
+      ],
+      "type": "object"
+    },
+    "LinuxDesktop.Kind": {
+      "enum": [
+        "xfce",
+        "gnome"
+      ],
+      "type": "string"
+    },
+    "LinuxInstaller": {
+      "enum": [
+        "omarchy",
+        "ubuntuServer",
+        "fedoraServer",
+        "fedoraWorkstation",
+        "centOSStream",
+        "openSUSELeap"
+      ],
+      "type": "string"
+    },
+    "MachineResources": {
+      "properties": {
+        "cpuCount": {
+          "type": "integer"
+        },
+        "diskSize": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "memorySize": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cpuCount",
+        "diskSize",
+        "memorySize"
+      ],
+      "type": "object"
+    },
+    "MachineSource": {
+      "enum": [
+        "cloudImage",
+        "restoreImage",
+        "installationMedia",
+        "diskImage",
+        "otherApp",
+        "installerDisc"
+      ],
+      "type": "string"
+    },
+    "MachineTemplate": {
+      "properties": {
+        "acceleratedGraphics": {
+          "type": "boolean"
+        },
+        "becomesTemplate": {
+          "type": "boolean"
+        },
+        "defaults": {
+          "$ref": "#/$defs/MachineResources"
+        },
+        "desktop": {
+          "$ref": "#/$defs/LinuxDesktop"
+        },
+        "display": {
+          "$ref": "#/$defs/DisplaySpec"
+        },
+        "downloadSize": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "engine": {
+          "$ref": "#/$defs/VirtualMachineEngineKind"
+        },
+        "id": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "installedSize": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "installer": {
+          "$ref": "#/$defs/LinuxInstaller"
+        },
+        "localeLanguages": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "minimums": {
+          "$ref": "#/$defs/MachineResources"
+        },
+        "setsUpXcode": {
+          "type": "boolean"
+        },
+        "sound": {
+          "type": "boolean"
+        },
+        "source": {
+          "$ref": "#/$defs/MachineSource"
+        },
+        "system": {
+          "$ref": "#/$defs/GuestOperatingSystem"
+        },
+        "title": {
+          "type": "string"
+        },
+        "unpackedSize": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "acceleratedGraphics",
+        "becomesTemplate",
+        "defaults",
+        "downloadSize",
+        "engine",
+        "id",
+        "image",
+        "installedSize",
+        "minimums",
+        "setsUpXcode",
+        "sound",
+        "source",
+        "system",
+        "title",
+        "unpackedSize"
+      ],
+      "type": "object"
+    },
+    "Milliseconds": {
+      "type": "integer"
+    },
+    "VirtualMachineEngineKind": {
+      "enum": [
+        "virtualization",
+        "hypervisor"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "https://osmates.com/schemas/0/cli/vm/images.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "$ref": "#/$defs/MachineTemplate"
+  },
+  "type": "array"
+}

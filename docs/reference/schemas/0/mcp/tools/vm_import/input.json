@@ -1,0 +1,65 @@
+{
+  "$id": "https://osmates.com/schemas/0/mcp/tools/vm_import/input.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "check": {
+      "description": "Read it and create nothing; default false.",
+      "type": "boolean"
+    },
+    "cpus": {
+      "description": "Default: its settings', at least 4 for macOS, within this Mac's.",
+      "maximum": 32,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "memory_gib": {
+      "description": "Default: its settings', within this Mac's.",
+      "maximum": 256,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "name": {
+      "description": "Default: from its settings or folder name.",
+      "type": "string"
+    },
+    "new_identity": {
+      "description": "Windows a new system UUID, Linux a new MAC address, macOS a new machine identifier. Default false.",
+      "type": "boolean"
+    },
+    "other_disks": {
+      "description": "Its other disks come along as disk 2 and on. Default true.",
+      "type": "boolean"
+    },
+    "password": {
+      "description": "The Windows or macOS account's password, kept in the Keychain for vm_sign_in.",
+      "type": "string"
+    },
+    "path": {
+      "description": "The machine's folder or disk file, an absolute path on this Mac: VMDK with a VMX file, a .hdd folder, a config.plist bundle, or a folder with HardwareModel, MachineIdentifier, AuxiliaryStorage and Disk.img.",
+      "type": "string"
+    },
+    "resume": {
+      "description": "Run the interrupted import of name again from path; default false.",
+      "type": "boolean"
+    },
+    "system_uuid": {
+      "description": "Windows: the UUID Prepare for OSMates printed, when its settings do not give it.",
+      "type": "string"
+    },
+    "user": {
+      "description": "Linux and macOS: its account in the guest. Default: the first one signed in.",
+      "type": "string"
+    },
+    "wait_seconds": {
+      "description": "Seconds to wait before answering with a job; default 20.",
+      "maximum": 30,
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "path"
+  ],
+  "type": "object"
+}

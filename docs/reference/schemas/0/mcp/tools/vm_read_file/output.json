@@ -1,0 +1,55 @@
+{
+  "$id": "https://osmates.com/schemas/0/mcp/tools/vm_read_file/output.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "complete": {
+      "type": "boolean"
+    },
+    "content": {
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "encoding": {
+          "enum": [
+            "base64"
+          ],
+          "type": "string"
+        },
+        "guestData": {
+          "type": "string"
+        },
+        "shown": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bytes",
+        "guestData",
+        "shown"
+      ],
+      "type": "object"
+    },
+    "nextOffset": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "offset": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "path": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "complete",
+    "content",
+    "nextOffset",
+    "offset",
+    "path"
+  ],
+  "type": "object"
+}

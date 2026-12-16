@@ -1,0 +1,54 @@
+{
+  "$id": "https://osmates.com/schemas/0/mcp/tools/vm_clone/input.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bind_to_session": {
+      "description": "Stop the clone when this MCP session ends; default false.",
+      "type": "boolean"
+    },
+    "egress_mode": {
+      "description": "The source's rules, or a sandbox's, under a narrower mode; default the source's network access, or a sandbox's.",
+      "enum": [
+        "allowlist",
+        "blocked"
+      ],
+      "type": "string"
+    },
+    "ephemeral": {
+      "description": "Delete the clone once it stops; default false.",
+      "type": "boolean"
+    },
+    "force": {
+      "description": "Go ahead even if it may stall Windows; default false.",
+      "type": "boolean"
+    },
+    "keep_identifier": {
+      "description": "Keep a macOS source's machine identifier, so Xcode's provisioning UDID stays; only one machine with it runs at a time. Default false.",
+      "type": "boolean"
+    },
+    "name": {
+      "description": "The clone's name.",
+      "type": "string"
+    },
+    "preset": {
+      "description": "Settings the clone takes together. agent-sandbox: ephemeral, no shares, the clipboard off, the screen kept on and unlocked, and a network never open: the source's allowlist without rules that reach this Mac or a local network, or package registries, GitHub and model APIs for an open source.",
+      "enum": [
+        "agent-sandbox"
+      ],
+      "type": "string"
+    },
+    "snapshot": {
+      "description": "A snapshot of it to clone instead of its current state.",
+      "type": "string"
+    },
+    "source": {
+      "description": "The machine to clone; default the template for agents.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "type": "object"
+}

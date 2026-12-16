@@ -1,0 +1,15 @@
+{
+  "$id": "https://osmates.com/schemas/0/mcp/tools/vm_metrics/input.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "vm": {
+      "description": "Name, host name or ID.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "vm"
+  ],
+  "type": "object"
+}

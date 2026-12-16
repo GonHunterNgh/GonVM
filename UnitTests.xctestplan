@@ -1,0 +1,283 @@
+{
+  "configurations" : [
+    {
+      "id" : "7F11B918-5E2A-4CBF-B437-EB26E4589DEC",
+      "name" : "Configuration 1",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "codeCoverage" : false
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesAPITests",
+        "name" : "OSMatesAPITests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesAccessoriesTests",
+        "name" : "OSMatesAccessoriesTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesApplicationTests",
+        "name" : "OSMatesApplicationTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesAudioTests",
+        "name" : "OSMatesAudioTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesClientsTests",
+        "name" : "OSMatesClientsTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesACPTests",
+        "name" : "OSMatesACPTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesDomainTests",
+        "name" : "OSMatesDomainTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesFUSETests",
+        "name" : "OSMatesFUSETests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesGPUTests",
+        "name" : "OSMatesGPUTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesGuestAgentTests",
+        "name" : "OSMatesGuestAgentTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesHypervisorTests",
+        "name" : "OSMatesHypervisorTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesImagesTests",
+        "name" : "OSMatesImagesTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesInterfaceTests",
+        "name" : "OSMatesInterfaceTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesMCPTests",
+        "name" : "OSMatesMCPTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesPlatformTests",
+        "name" : "OSMatesPlatformTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesProcessTests",
+        "name" : "OSMatesProcessTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesPresentationTests",
+        "name" : "OSMatesPresentationTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesRemoteTests",
+        "name" : "OSMatesRemoteTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesReportsTests",
+        "name" : "OSMatesReportsTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesSBOMTests",
+        "name" : "OSMatesSBOMTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesScanoutTests",
+        "name" : "OSMatesScanoutTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesSeamlessTests",
+        "name" : "OSMatesSeamlessTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesSSHTests",
+        "name" : "OSMatesSSHTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesStorageTests",
+        "name" : "OSMatesStorageTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesTPMTests",
+        "name" : "OSMatesTPMTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesTestingTests",
+        "name" : "OSMatesTestingTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesThirdPartyTests",
+        "name" : "OSMatesThirdPartyTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesVideoTests",
+        "name" : "OSMatesVideoTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesVirtualizationTests",
+        "name" : "OSMatesVirtualizationTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesVisionTests",
+        "name" : "OSMatesVisionTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesLanguageModelTests",
+        "name" : "OSMatesLanguageModelTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesVmnetTests",
+        "name" : "OSMatesVmnetTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesEgressTests",
+        "name" : "OSMatesEgressTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesCredentialProxyTests",
+        "name" : "OSMatesCredentialProxyTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesSecurityKeyTests",
+        "name" : "OSMatesSecurityKeyTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesXPCTests",
+        "name" : "OSMatesXPCTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "OSMatesIntegrationSupportTests",
+        "name" : "OSMatesIntegrationSupportTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Packages\/OSMatesKit",
+        "identifier" : "RepositoryChecks",
+        "name" : "RepositoryChecks"
+      }
+    }
+  ],
+  "version" : 1
+}

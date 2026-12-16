@@ -1,0 +1,419 @@
+{
+  "$defs": {
+    "AccessibilityChange.Kind": {
+      "enum": [
+        "added",
+        "changed"
+      ],
+      "type": "string"
+    },
+    "AccessibilityReadMode": {
+      "enum": [
+        "full",
+        "interactive",
+        "skeleton"
+      ],
+      "type": "string"
+    },
+    "AccessibilityRole": {
+      "enum": [
+        "button",
+        "checkbox",
+        "columnheader",
+        "combobox",
+        "dialog",
+        "document",
+        "generic",
+        "grid",
+        "group",
+        "heading",
+        "img",
+        "link",
+        "list",
+        "listitem",
+        "menu",
+        "menubar",
+        "menuitem",
+        "progressbar",
+        "radio",
+        "row",
+        "scrollbar",
+        "separator",
+        "slider",
+        "spinbutton",
+        "status",
+        "switch",
+        "tab",
+        "table",
+        "tablist",
+        "text",
+        "textbox",
+        "thumb",
+        "titlebar",
+        "toolbar",
+        "tooltip",
+        "tree",
+        "treeitem",
+        "window"
+      ],
+      "type": "string"
+    },
+    "AccessibilityScope": {
+      "enum": [
+        "focused",
+        "screen",
+        "element"
+      ],
+      "type": "string"
+    },
+    "AccessibilityState": {
+      "enum": [
+        "focused",
+        "focusable",
+        "disabled",
+        "offscreen",
+        "selected",
+        "checked",
+        "mixed",
+        "expanded",
+        "collapsed",
+        "readOnly",
+        "password",
+        "unresponsive",
+        "denied",
+        "blocked"
+      ],
+      "type": "string"
+    },
+    "Milliseconds": {
+      "type": "integer"
+    }
+  },
+  "$id": "https://osmates.com/schemas/0/mcp/tools/screen_elements/output.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "coordinateSpace": {
+      "enum": [
+        "display",
+        "screenshot",
+        "normalized_1000"
+      ],
+      "type": "string"
+    },
+    "elapsed": {
+      "$ref": "#/$defs/Milliseconds"
+    },
+    "elements": {
+      "properties": {
+        "guestData": {
+          "items": {
+            "properties": {
+              "actions": {
+                "items": {
+                  "enum": [
+                    "invoke",
+                    "toggle",
+                    "expand",
+                    "collapse",
+                    "select",
+                    "set_value",
+                    "focus",
+                    "scroll_into_view"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "app": {
+                "type": "string"
+              },
+              "before": {
+                "properties": {
+                  "actions": {
+                    "items": {
+                      "enum": [
+                        "invoke",
+                        "toggle",
+                        "expand",
+                        "collapse",
+                        "select",
+                        "set_value",
+                        "focus",
+                        "scroll_into_view"
+                      ],
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "app": {
+                    "type": "string"
+                  },
+                  "box": {
+                    "items": {
+                      "type": "integer"
+                    },
+                    "maxItems": 4,
+                    "minItems": 4,
+                    "type": "array"
+                  },
+                  "children": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "cut": {
+                    "type": "boolean"
+                  },
+                  "states": {
+                    "items": {
+                      "$ref": "#/$defs/AccessibilityState"
+                    },
+                    "type": "array"
+                  },
+                  "value": {
+                    "type": "string"
+                  },
+                  "valueCut": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "box": {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 4,
+                "minItems": 4,
+                "type": "array"
+              },
+              "change": {
+                "$ref": "#/$defs/AccessibilityChange.Kind"
+              },
+              "children": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "cut": {
+                "type": "boolean"
+              },
+              "depth": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "fields": {
+                "items": {
+                  "enum": [
+                    "value",
+                    "valueCut",
+                    "box",
+                    "states",
+                    "actions",
+                    "app",
+                    "cut",
+                    "children"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "native": {
+                "type": "string"
+              },
+              "ref": {
+                "type": "string"
+              },
+              "role": {
+                "$ref": "#/$defs/AccessibilityRole"
+              },
+              "states": {
+                "items": {
+                  "$ref": "#/$defs/AccessibilityState"
+                },
+                "type": "array"
+              },
+              "value": {
+                "type": "string"
+              },
+              "valueCut": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "actions",
+              "depth",
+              "name",
+              "native",
+              "ref",
+              "role",
+              "states"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "guestData"
+      ],
+      "type": "object"
+    },
+    "frameId": {
+      "type": "string"
+    },
+    "listed": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "mode": {
+      "$ref": "#/$defs/AccessibilityReadMode"
+    },
+    "readId": {
+      "type": "string"
+    },
+    "removed": {
+      "properties": {
+        "guestData": {
+          "items": {
+            "properties": {
+              "actions": {
+                "items": {
+                  "enum": [
+                    "invoke",
+                    "toggle",
+                    "expand",
+                    "collapse",
+                    "select",
+                    "set_value",
+                    "focus",
+                    "scroll_into_view"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "app": {
+                "type": "string"
+              },
+              "box": {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 4,
+                "minItems": 4,
+                "type": "array"
+              },
+              "children": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "cut": {
+                "type": "boolean"
+              },
+              "depth": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "inside": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "native": {
+                "type": "string"
+              },
+              "ref": {
+                "type": "string"
+              },
+              "role": {
+                "$ref": "#/$defs/AccessibilityRole"
+              },
+              "states": {
+                "items": {
+                  "$ref": "#/$defs/AccessibilityState"
+                },
+                "type": "array"
+              },
+              "value": {
+                "type": "string"
+              },
+              "valueCut": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "actions",
+              "depth",
+              "inside",
+              "name",
+              "native",
+              "ref",
+              "role",
+              "states"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "guestData"
+      ],
+      "type": "object"
+    },
+    "scope": {
+      "$ref": "#/$defs/AccessibilityScope"
+    },
+    "since": {
+      "type": "string"
+    },
+    "sinceTruncated": {
+      "enum": [
+        "depth",
+        "elements",
+        "time",
+        "size"
+      ],
+      "type": "string"
+    },
+    "truncated": {
+      "enum": [
+        "budget",
+        "depth",
+        "elements",
+        "time",
+        "size"
+      ],
+      "type": "string"
+    },
+    "unchanged": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "walked": {
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "coordinateSpace",
+    "elapsed",
+    "elements",
+    "frameId",
+    "listed",
+    "mode",
+    "scope",
+    "walked"
+  ],
+  "type": "object"
+}

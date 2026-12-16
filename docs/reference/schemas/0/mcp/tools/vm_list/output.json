@@ -1,0 +1,1951 @@
+{
+  "$defs": {
+    "ClipboardSharing": {
+      "enum": [
+        "off",
+        "to-guest",
+        "to-mac",
+        "both"
+      ],
+      "type": "string"
+    },
+    "ControlSummary": {
+      "properties": {
+        "holder": {
+          "type": "string"
+        },
+        "isPaused": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "holder",
+        "isPaused",
+        "name"
+      ],
+      "type": "object"
+    },
+    "CreationInterruption": {
+      "oneOf": [
+        {
+          "properties": {
+            "installationFileNeeded": {
+              "properties": {
+                "file": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "file"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "installationFileNeeded"
+          ],
+          "type": "object"
+        },
+        {
+          "enum": [
+            "installerStopped"
+          ],
+          "type": "string"
+        },
+        {
+          "enum": [
+            "setUpStopped"
+          ],
+          "type": "string"
+        },
+        {
+          "properties": {
+            "failed": {
+              "properties": {
+                "error": {
+                  "$ref": "#/$defs/Explanation"
+                }
+              },
+              "required": [
+                "error"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "failed"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CreationPhase": {
+      "enum": [
+        "download",
+        "copy",
+        "install",
+        "setUp",
+        "xcode"
+      ],
+      "type": "string"
+    },
+    "CreationStart": {
+      "properties": {
+        "opensWindow": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "opensWindow"
+      ],
+      "type": "object"
+    },
+    "CreationState": {
+      "oneOf": [
+        {
+          "properties": {
+            "inProgress": {
+              "properties": {
+                "job": {
+                  "$ref": "#/$defs/JobID"
+                },
+                "step": {
+                  "$ref": "#/$defs/CreationStep"
+                }
+              },
+              "required": [
+                "step"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "inProgress"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "interrupted": {
+              "properties": {
+                "interruption": {
+                  "$ref": "#/$defs/CreationInterruption"
+                }
+              },
+              "required": [
+                "interruption"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "interrupted"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CreationStatus": {
+      "properties": {
+        "creation": {
+          "$ref": "#/$defs/MachineCreation"
+        },
+        "pauseReason": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/CreationState"
+        }
+      },
+      "required": [
+        "creation",
+        "state"
+      ],
+      "type": "object"
+    },
+    "CreationStep": {
+      "oneOf": [
+        {
+          "enum": [
+            "preparing"
+          ],
+          "type": "string"
+        },
+        {
+          "properties": {
+            "downloading": {
+              "properties": {
+                "received": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "total": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "received"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "downloading"
+          ],
+          "type": "object"
+        },
+        {
+          "enum": [
+            "verifying"
+          ],
+          "type": "string"
+        },
+        {
+          "enum": [
+            "unpacking"
+          ],
+          "type": "string"
+        },
+        {
+          "properties": {
+            "copyingInstallationFile": {
+              "properties": {
+                "copied": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "total": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "copied",
+                "total"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "copyingInstallationFile"
+          ],
+          "type": "object"
+        },
+        {
+          "enum": [
+            "waitingForMacOS"
+          ],
+          "type": "string"
+        },
+        {
+          "properties": {
+            "installingMacOS": {
+              "properties": {
+                "fraction": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "fraction"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "installingMacOS"
+          ],
+          "type": "object"
+        },
+        {
+          "enum": [
+            "installingWindows"
+          ],
+          "type": "string"
+        },
+        {
+          "properties": {
+            "installingDesktop": {
+              "properties": {
+                "fraction": {
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "installingDesktop"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "installingLinux": {
+              "properties": {
+                "installer": {
+                  "$ref": "#/$defs/LinuxInstaller"
+                }
+              },
+              "required": [
+                "installer"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "installingLinux"
+          ],
+          "type": "object"
+        },
+        {
+          "enum": [
+            "settingUpTemplate"
+          ],
+          "type": "string"
+        },
+        {
+          "enum": [
+            "startingMacOS"
+          ],
+          "type": "string"
+        },
+        {
+          "enum": [
+            "installingGuestAgent"
+          ],
+          "type": "string"
+        },
+        {
+          "enum": [
+            "copyingXcode"
+          ],
+          "type": "string"
+        },
+        {
+          "enum": [
+            "settingUpXcode"
+          ],
+          "type": "string"
+        },
+        {
+          "enum": [
+            "downloadingSimulator"
+          ],
+          "type": "string"
+        },
+        {
+          "enum": [
+            "readingMachine"
+          ],
+          "type": "string"
+        },
+        {
+          "properties": {
+            "convertingDisk": {
+              "properties": {
+                "total": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "written": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "total",
+                "written"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "convertingDisk"
+          ],
+          "type": "object"
+        },
+        {
+          "enum": [
+            "finishing"
+          ],
+          "type": "string"
+        },
+        {
+          "enum": [
+            "stopping"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "DigestAlgorithm": {
+      "enum": [
+        "sha256",
+        "sha512"
+      ],
+      "type": "string"
+    },
+    "DisplaySpec": {
+      "properties": {
+        "height": {
+          "type": "integer"
+        },
+        "pixelsPerInch": {
+          "type": "integer"
+        },
+        "scale": {
+          "type": "integer"
+        },
+        "width": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "height",
+        "scale",
+        "width"
+      ],
+      "type": "object"
+    },
+    "EgressMode": {
+      "enum": [
+        "open",
+        "allowlist",
+        "blocked"
+      ],
+      "type": "string"
+    },
+    "EgressPolicy": {
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/EgressMode"
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/EgressRule"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "mode",
+        "rules"
+      ],
+      "type": "object"
+    },
+    "EgressRule": {
+      "type": "string"
+    },
+    "Explanation": {
+      "$ref": "#/$defs/MCPRecovery.ErrorObject"
+    },
+    "FileDigest": {
+      "properties": {
+        "algorithm": {
+          "$ref": "#/$defs/DigestAlgorithm"
+        },
+        "hex": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "algorithm",
+        "hex"
+      ],
+      "type": "object"
+    },
+    "FrameworkSound": {
+      "properties": {
+        "plays": {
+          "type": "boolean"
+        },
+        "records": {
+          "type": "boolean"
+        },
+        "source": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "plays",
+        "records"
+      ],
+      "type": "object"
+    },
+    "GuestOperatingSystem": {
+      "enum": [
+        "linux",
+        "macOS",
+        "windows",
+        "freeBSD"
+      ],
+      "type": "string"
+    },
+    "GuestUserData": {
+      "properties": {
+        "content": {
+          "contentEncoding": "base64",
+          "type": "string"
+        },
+        "wasCompressed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "content",
+        "wasCompressed"
+      ],
+      "type": "object"
+    },
+    "ImageChecksum": {
+      "oneOf": [
+        {
+          "properties": {
+            "digest": {
+              "properties": {
+                "digest": {
+                  "$ref": "#/$defs/FileDigest"
+                }
+              },
+              "required": [
+                "digest"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "digest"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "list": {
+              "properties": {
+                "url": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "url"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "list"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ImportController": {
+      "enum": [
+        "nvme",
+        "sata",
+        "scsi",
+        "ide",
+        "virtio"
+      ],
+      "type": "string"
+    },
+    "ImportFormat": {
+      "enum": [
+        "vmdkSparse",
+        "vmdkFlat",
+        "vmdkSplitSparse",
+        "vmdkSplitFlat",
+        "vmdkStream",
+        "vmdkVMFS",
+        "hddExpanding",
+        "hddPlain",
+        "qcow2",
+        "raw",
+        "asif"
+      ],
+      "type": "string"
+    },
+    "ImportIdentity": {
+      "oneOf": [
+        {
+          "enum": [
+            "keep"
+          ],
+          "type": "string"
+        },
+        {
+          "properties": {
+            "systemUUID": {
+              "properties": {
+                "uuid": {
+                  "format": "uuid",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "uuid"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "systemUUID"
+          ],
+          "type": "object"
+        },
+        {
+          "enum": [
+            "new"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "ImportLayout": {
+      "enum": [
+        "vmx",
+        "machinePlist",
+        "hddFolder",
+        "vmBundle",
+        "disk"
+      ],
+      "type": "string"
+    },
+    "ImportSurvey": {
+      "properties": {
+        "boot": {
+          "$ref": "#/$defs/ImportedBoot"
+        },
+        "cpuCount": {
+          "type": "integer"
+        },
+        "disk": {
+          "$ref": "#/$defs/ImportedDisk"
+        },
+        "layout": {
+          "$ref": "#/$defs/ImportLayout"
+        },
+        "leftBehind": {
+          "items": {
+            "$ref": "#/$defs/LeftBehind"
+          },
+          "type": "array"
+        },
+        "macAddress": {
+          "$ref": "#/$defs/MACAddress"
+        },
+        "memorySize": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "otherDisks": {
+          "items": {
+            "$ref": "#/$defs/ImportedDisk"
+          },
+          "type": "array"
+        },
+        "platformDigest": {
+          "type": "string"
+        },
+        "savedStates": {
+          "type": "integer"
+        },
+        "settingsEncrypted": {
+          "type": "boolean"
+        },
+        "sourceName": {
+          "type": "string"
+        },
+        "suggestedName": {
+          "type": "string"
+        },
+        "system": {
+          "$ref": "#/$defs/GuestOperatingSystem"
+        },
+        "systemUUID": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "uuidOrigin": {
+          "$ref": "#/$defs/UUIDOrigin"
+        }
+      },
+      "required": [
+        "disk",
+        "layout",
+        "leftBehind",
+        "otherDisks",
+        "savedStates",
+        "settingsEncrypted",
+        "sourceName",
+        "suggestedName",
+        "system"
+      ],
+      "type": "object"
+    },
+    "ImportedBoot": {
+      "oneOf": [
+        {
+          "properties": {
+            "windows": {
+              "properties": {
+                "boot": {
+                  "$ref": "#/$defs/WindowsBoot"
+                }
+              },
+              "required": [
+                "boot"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "windows"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "linux": {
+              "properties": {
+                "boot": {
+                  "$ref": "#/$defs/LinuxBoot"
+                }
+              },
+              "required": [
+                "boot"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "linux"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "macOS": {
+              "properties": {
+                "boot": {
+                  "$ref": "#/$defs/MacBoot"
+                }
+              },
+              "required": [
+                "boot"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "macOS"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ImportedDisk": {
+      "properties": {
+        "controller": {
+          "$ref": "#/$defs/ImportController"
+        },
+        "estimate": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "file": {
+          "type": "string"
+        },
+        "format": {
+          "$ref": "#/$defs/ImportFormat"
+        },
+        "snapshotsBelow": {
+          "type": "integer"
+        },
+        "sparseOnly": {
+          "type": "boolean"
+        },
+        "virtualSize": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "estimate",
+        "file",
+        "format",
+        "snapshotsBelow",
+        "sparseOnly"
+      ],
+      "type": "object"
+    },
+    "InstallationFileRecord": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "size": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "size"
+      ],
+      "type": "object"
+    },
+    "JSONValue": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JSONValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JSONValue"
+          },
+          "type": "object"
+        }
+      ]
+    },
+    "JobID": {
+      "type": "string"
+    },
+    "LeftBehind": {
+      "oneOf": [
+        {
+          "properties": {
+            "tpm": {
+              "properties": {
+                "known": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "known"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "tpm"
+          ],
+          "type": "object"
+        },
+        {
+          "enum": [
+            "firmwareVariables"
+          ],
+          "type": "string"
+        },
+        {
+          "properties": {
+            "snapshots": {
+              "properties": {
+                "count": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "count"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "snapshots"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "savedStates": {
+              "properties": {
+                "count": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "count"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "savedStates"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "otherDisks": {
+              "properties": {
+                "names": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "names"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "otherDisks"
+          ],
+          "type": "object"
+        },
+        {
+          "enum": [
+            "guestTools"
+          ],
+          "type": "string"
+        },
+        {
+          "enum": [
+            "appSettings"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "LinuxBoot": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "firstLBA": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "partition": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "partitionGUID": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "sectors": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "description",
+        "firstLBA",
+        "sectors"
+      ],
+      "type": "object"
+    },
+    "LinuxInstaller": {
+      "enum": [
+        "omarchy",
+        "ubuntuServer",
+        "fedoraServer",
+        "fedoraWorkstation",
+        "centOSStream",
+        "openSUSELeap"
+      ],
+      "type": "string"
+    },
+    "LinuxLocale": {
+      "properties": {
+        "keyboardSource": {
+          "$ref": "#/$defs/LinuxLocale.KeyboardSource"
+        },
+        "keyboards": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "locale": {
+          "type": "string"
+        },
+        "localeSource": {
+          "$ref": "#/$defs/LinuxLocale.LocaleSource"
+        },
+        "timeZone": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "keyboardSource",
+        "keyboards",
+        "localeSource",
+        "timeZone"
+      ],
+      "type": "object"
+    },
+    "LinuxLocale.KeyboardSource": {
+      "enum": [
+        "chosen",
+        "mac",
+        "agent"
+      ],
+      "type": "string"
+    },
+    "LinuxLocale.LocaleSource": {
+      "enum": [
+        "chosen",
+        "mac",
+        "macLanguage"
+      ],
+      "type": "string"
+    },
+    "LocaleChoices": {
+      "properties": {
+        "keyboards": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "languages": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "region": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "MACAddress": {
+      "type": "string"
+    },
+    "MCPRecovery.Call": {
+      "properties": {
+        "arguments": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JSONValue"
+          },
+          "type": "object"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "arguments",
+        "tool"
+      ],
+      "type": "object"
+    },
+    "MCPRecovery.ErrorObject": {
+      "properties": {
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/MCPRecovery.ErrorObject.Action"
+          },
+          "type": "array"
+        },
+        "code": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ProblemKind"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "actions",
+        "kind",
+        "message"
+      ],
+      "type": "object"
+    },
+    "MCPRecovery.ErrorObject.Action": {
+      "properties": {
+        "calls": {
+          "items": {
+            "$ref": "#/$defs/MCPRecovery.Call"
+          },
+          "type": "array"
+        },
+        "destructive": {
+          "type": "boolean"
+        },
+        "needs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "calls",
+        "destructive",
+        "needs",
+        "purpose"
+      ],
+      "type": "object"
+    },
+    "MacBoot": {
+      "properties": {
+        "blocks": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "container": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "firstLBA": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "hasRecovery": {
+          "type": "boolean"
+        },
+        "partitionGUID": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "blocks",
+        "container",
+        "firstLBA",
+        "hasRecovery",
+        "partitionGUID"
+      ],
+      "type": "object"
+    },
+    "MacOSLocale": {
+      "properties": {
+        "keyboardLayouts": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "languages": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "notSet": {
+          "$ref": "#/$defs/MacOSLocale.NotSet"
+        },
+        "region": {
+          "type": "string"
+        },
+        "systemLanguage": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "keyboardLayouts",
+        "languages",
+        "region",
+        "systemLanguage",
+        "timeZone"
+      ],
+      "type": "object"
+    },
+    "MacOSLocale.NotSet": {
+      "properties": {
+        "keyboardLayouts": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "systemLanguage": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "keyboardLayouts"
+      ],
+      "type": "object"
+    },
+    "MachineCreation": {
+      "properties": {
+        "failure": {
+          "$ref": "#/$defs/Explanation"
+        },
+        "id": {
+          "$ref": "#/$defs/VirtualMachineID"
+        },
+        "imageDigest": {
+          "$ref": "#/$defs/FileDigest"
+        },
+        "importSurvey": {
+          "$ref": "#/$defs/ImportSurvey"
+        },
+        "installationFile": {
+          "$ref": "#/$defs/InstallationFileRecord"
+        },
+        "linuxLocale": {
+          "$ref": "#/$defs/LinuxLocale"
+        },
+        "macOSLocale": {
+          "$ref": "#/$defs/MacOSLocale"
+        },
+        "mediaStaged": {
+          "type": "boolean"
+        },
+        "phase": {
+          "$ref": "#/$defs/CreationPhase"
+        },
+        "request": {
+          "$ref": "#/$defs/MachineRequest"
+        },
+        "restoreImage": {
+          "$ref": "#/$defs/RestoreImage"
+        },
+        "startedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "windowsSetup": {
+          "$ref": "#/$defs/WindowsSetup"
+        }
+      },
+      "required": [
+        "id",
+        "mediaStaged",
+        "phase",
+        "request",
+        "startedAt"
+      ],
+      "type": "object"
+    },
+    "MachineRequest": {
+      "properties": {
+        "acceleratedGraphics": {
+          "type": "boolean"
+        },
+        "authorizedKeys": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "checksum": {
+          "$ref": "#/$defs/ImageChecksum"
+        },
+        "clipboard": {
+          "$ref": "#/$defs/ClipboardSharing"
+        },
+        "cpuCount": {
+          "type": "integer"
+        },
+        "creator": {
+          "type": "string"
+        },
+        "disc": {
+          "format": "uri",
+          "type": "string"
+        },
+        "diskSize": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "display": {
+          "$ref": "#/$defs/DisplaySpec"
+        },
+        "egress": {
+          "$ref": "#/$defs/EgressPolicy"
+        },
+        "enablesRemoteLogin": {
+          "type": "boolean"
+        },
+        "engine": {
+          "$ref": "#/$defs/VirtualMachineEngineKind"
+        },
+        "hostName": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "imageURL": {
+          "format": "uri",
+          "type": "string"
+        },
+        "importIdentity": {
+          "$ref": "#/$defs/ImportIdentity"
+        },
+        "importOtherDisks": {
+          "type": "boolean"
+        },
+        "installationFileName": {
+          "type": "string"
+        },
+        "locale": {
+          "$ref": "#/$defs/LocaleChoices"
+        },
+        "memorySize": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string"
+        },
+        "productKey": {
+          "type": "string"
+        },
+        "secureBoot": {
+          "type": "boolean"
+        },
+        "shares": {
+          "items": {
+            "$ref": "#/$defs/SharedFolder"
+          },
+          "type": "array"
+        },
+        "start": {
+          "$ref": "#/$defs/CreationStart"
+        },
+        "user": {
+          "type": "string"
+        },
+        "userData": {
+          "$ref": "#/$defs/GuestUserData"
+        },
+        "volume": {
+          "type": "string"
+        },
+        "windows": {
+          "$ref": "#/$defs/WindowsChoices"
+        },
+        "xcode": {
+          "$ref": "#/$defs/XcodeRequest"
+        }
+      },
+      "required": [
+        "authorizedKeys",
+        "cpuCount",
+        "diskSize",
+        "enablesRemoteLogin",
+        "image",
+        "memorySize",
+        "name"
+      ],
+      "type": "object"
+    },
+    "PauseReason": {
+      "oneOf": [
+        {
+          "enum": [
+            "person"
+          ],
+          "type": "string"
+        },
+        {
+          "properties": {
+            "volumeFull": {
+              "properties": {
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "volumeFull"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "volumeLow": {
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "resumesAt": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "path",
+                "resumesAt"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "volumeLow"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "tpmStateUnsaved": {
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "reason"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "tpmStateUnsaved"
+          ],
+          "type": "object"
+        },
+        {
+          "enum": [
+            "hostAsleep"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "ProblemKind": {
+      "enum": [
+        "failed",
+        "temporary",
+        "wrongInput"
+      ],
+      "type": "string"
+    },
+    "RestoreImage": {
+      "properties": {
+        "build": {
+          "type": "string"
+        },
+        "minimumCPUCount": {
+          "type": "integer"
+        },
+        "minimumMemorySize": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "url": {
+          "format": "uri",
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "build",
+        "minimumCPUCount",
+        "minimumMemorySize",
+        "url",
+        "version"
+      ],
+      "type": "object"
+    },
+    "SavedNetworkPath": {
+      "enum": [
+        "direct",
+        "detached",
+        "filtered"
+      ],
+      "type": "string"
+    },
+    "SharedFolder": {
+      "properties": {
+        "events": {
+          "type": "boolean"
+        },
+        "folder": {
+          "format": "uri",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "readOnly": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "events",
+        "folder",
+        "name",
+        "readOnly"
+      ],
+      "type": "object"
+    },
+    "ShutdownWait": {
+      "properties": {
+        "percent": {
+          "type": "integer"
+        },
+        "since": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "work": {
+          "$ref": "#/$defs/ShutdownWait.Work"
+        }
+      },
+      "required": [
+        "since",
+        "work"
+      ],
+      "type": "object"
+    },
+    "ShutdownWait.Work": {
+      "enum": [
+        "shuttingDown",
+        "installingUpdates"
+      ],
+      "type": "string"
+    },
+    "StartWait": {
+      "properties": {
+        "place": {
+          "type": "integer"
+        },
+        "running": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "since": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "place",
+        "running",
+        "since"
+      ],
+      "type": "object"
+    },
+    "Suspension": {
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "discController": {
+          "type": "boolean"
+        },
+        "flushed": {
+          "type": "boolean"
+        },
+        "frameworkSound": {
+          "$ref": "#/$defs/FrameworkSound"
+        },
+        "guestTools": {
+          "type": "boolean"
+        },
+        "hostBuild": {
+          "type": "string"
+        },
+        "networkPath": {
+          "$ref": "#/$defs/SavedNetworkPath"
+        },
+        "rosetta": {
+          "type": "boolean"
+        },
+        "savedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "withoutNetwork": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "bytes",
+        "flushed",
+        "networkPath",
+        "savedAt",
+        "withoutNetwork"
+      ],
+      "type": "object"
+    },
+    "TemplateMachine": {
+      "properties": {
+        "diskSize": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "engine": {
+          "$ref": "#/$defs/VirtualMachineEngineKind"
+        },
+        "id": {
+          "$ref": "#/$defs/VirtualMachineID"
+        },
+        "machines": {
+          "items": {
+            "$ref": "#/$defs/TemplateMachine.Made"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "operatingSystem": {
+          "$ref": "#/$defs/GuestOperatingSystem"
+        },
+        "since": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "diskSize",
+        "engine",
+        "id",
+        "machines",
+        "name",
+        "operatingSystem",
+        "since"
+      ],
+      "type": "object"
+    },
+    "TemplateMachine.Made": {
+      "properties": {
+        "current": {
+          "type": "boolean"
+        },
+        "id": {
+          "$ref": "#/$defs/VirtualMachineID"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "current",
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "UUIDOrigin": {
+      "enum": [
+        "vmx",
+        "settingsPlist"
+      ],
+      "type": "string"
+    },
+    "VirtualMachineEngineKind": {
+      "enum": [
+        "virtualization",
+        "hypervisor"
+      ],
+      "type": "string"
+    },
+    "VirtualMachineID": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "VirtualMachineState": {
+      "enum": [
+        "starting",
+        "running",
+        "paused",
+        "stopping",
+        "stopped",
+        "failed",
+        "suspended",
+        "offline"
+      ],
+      "type": "string"
+    },
+    "VirtualMachineStatus": {
+      "properties": {
+        "canSuspend": {
+          "type": "boolean"
+        },
+        "control": {
+          "$ref": "#/$defs/ControlSummary"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "display": {
+          "$ref": "#/$defs/DisplaySpec"
+        },
+        "failure": {
+          "$ref": "#/$defs/Explanation"
+        },
+        "hostName": {
+          "type": "string"
+        },
+        "id": {
+          "$ref": "#/$defs/VirtualMachineID"
+        },
+        "name": {
+          "type": "string"
+        },
+        "pauseReason": {
+          "$ref": "#/$defs/PauseReason"
+        },
+        "shutdownWait": {
+          "$ref": "#/$defs/ShutdownWait"
+        },
+        "startWait": {
+          "$ref": "#/$defs/StartWait"
+        },
+        "state": {
+          "$ref": "#/$defs/VirtualMachineState"
+        },
+        "suspension": {
+          "$ref": "#/$defs/Suspension"
+        },
+        "updatedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "workerBuild": {
+          "type": "string"
+        },
+        "workerProcessIdentifier": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "canSuspend",
+        "id",
+        "name",
+        "state",
+        "updatedAt"
+      ],
+      "type": "object"
+    },
+    "WindowsBoot": {
+      "properties": {
+        "bitLockerPartitions": {
+          "items": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "firstLBA": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "hasRemovableLoader": {
+          "type": "boolean"
+        },
+        "machine": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "partition": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "partitionGUID": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "sectors": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bitLockerPartitions",
+        "firstLBA",
+        "hasRemovableLoader",
+        "machine",
+        "partition",
+        "partitionGUID",
+        "sectors"
+      ],
+      "type": "object"
+    },
+    "WindowsChoices": {
+      "properties": {
+        "edition": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "WindowsSetup": {
+      "properties": {
+        "build": {
+          "type": "string"
+        },
+        "edition": {
+          "type": "string"
+        },
+        "imageEditionID": {
+          "type": "string"
+        },
+        "imageIndex": {
+          "type": "integer"
+        },
+        "keyboardSource": {
+          "$ref": "#/$defs/WindowsSetup.KeyboardSource"
+        },
+        "keyboards": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "language": {
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "regionSource": {
+          "$ref": "#/$defs/WindowsSetup.RegionSource"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "timeZoneSource": {
+          "$ref": "#/$defs/WindowsSetup.TimeZoneSource"
+        },
+        "upgradeKey": {
+          "type": "string"
+        },
+        "usesProductKey": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "edition",
+        "imageEditionID",
+        "imageIndex",
+        "keyboardSource",
+        "keyboards",
+        "language",
+        "region",
+        "regionSource",
+        "timeZone",
+        "timeZoneSource",
+        "usesProductKey"
+      ],
+      "type": "object"
+    },
+    "WindowsSetup.KeyboardSource": {
+      "enum": [
+        "chosen",
+        "mac",
+        "agent"
+      ],
+      "type": "string"
+    },
+    "WindowsSetup.RegionSource": {
+      "enum": [
+        "chosen",
+        "macLocale",
+        "macRegion",
+        "displayLanguage"
+      ],
+      "type": "string"
+    },
+    "WindowsSetup.TimeZoneSource": {
+      "enum": [
+        "chosen",
+        "mac",
+        "unmapped"
+      ],
+      "type": "string"
+    },
+    "XcodeRequest": {
+      "properties": {
+        "agreesToLicense": {
+          "type": "boolean"
+        },
+        "app": {
+          "format": "uri",
+          "type": "string"
+        }
+      },
+      "required": [
+        "agreesToLicense",
+        "app"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://osmates.com/schemas/0/mcp/tools/vm_list/output.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "creations": {
+      "items": {
+        "$ref": "#/$defs/CreationStatus"
+      },
+      "type": "array"
+    },
+    "machines": {
+      "items": {
+        "$ref": "#/$defs/VirtualMachineStatus"
+      },
+      "type": "array"
+    },
+    "templates": {
+      "items": {
+        "$ref": "#/$defs/TemplateMachine"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "creations",
+    "machines",
+    "templates"
+  ],
+  "type": "object"
+}

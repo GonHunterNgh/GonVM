@@ -1,0 +1,9732 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ %@" : {
+      "comment" : "A creation's step and how far it is, as Downloading 34%",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "%@ (Display %lld)" : {
+
+    },
+    "%@ (Read Only)" : {
+
+    },
+    "%@ (unverified)" : {
+
+    },
+    "%@ Network Activity" : {
+
+    },
+    "%@ Settings" : {
+      "comment" : "A machine's Settings window, by its name"
+    },
+    "%@ Windows sees the same PC, which its activation follows." : {
+
+    },
+    "%@ already uses these tools." : {
+
+    },
+    "%@ also holds %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ also holds %2$@."
+          }
+        }
+      }
+    },
+    "%@ asks for permission on “%@”…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ asks for permission on “%2$@”…"
+          }
+        }
+      }
+    },
+    "%@ asks for permission…" : {
+
+    },
+    "%@ beta" : {
+
+    },
+    "%@ by %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ by %2$@"
+          }
+        }
+      }
+    },
+    "%@ cannot be written: %@. It continues by itself once it can. Force Stop is in the Machine menu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ cannot be written: %2$@. It continues by itself once it can. Force Stop is in the Machine menu."
+          }
+        }
+      }
+    },
+    "%@ can’t be changed, so add these lines to it yourself:" : {
+
+    },
+    "%@ desktop that signs in by itself, for agents and you" : {
+
+    },
+    "%@ doesn’t take reports from its Macs." : {
+
+    },
+    "%@ downloaded while “%@” was away is on your startup disk." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ downloaded while “%2$@” was away is on your startup disk."
+          }
+        }
+      }
+    },
+    "%@ from an ISO File" : {
+
+    },
+    "%@ from an ISO File…" : {
+
+    },
+    "%@ has no entry for OSMates." : {
+
+    },
+    "%@ header" : {
+
+    },
+    "%@ header after “%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ header after “%2$@”"
+          }
+        }
+      }
+    },
+    "%@ holds only a placeholder, in %@. Its network access must allow each of the credential’s hosts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ holds only a placeholder, in %2$@. Its network access must allow each of the credential’s hosts."
+          }
+        }
+      }
+    },
+    "%@ holds only a placeholder. Its network access must allow each of the credential’s hosts." : {
+
+    },
+    "%@ in OSMates %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ in OSMates %2$@"
+          }
+        }
+      }
+    },
+    "%@ is asking to use a machine." : {
+
+    },
+    "%@ is for an OSMates that is no longer at %@. Turn this on to use this copy." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is for an OSMates that is no longer at %2$@. Turn this on to use this copy."
+          }
+        }
+      }
+    },
+    "%@ is not a link OSMates made, so OSMates leaves it alone." : {
+
+    },
+    "%@ is paused" : {
+
+    },
+    "%@ is using it" : {
+
+    },
+    "%@ is using this machine." : {
+
+    },
+    "%@ of %@" : {
+      "comment" : "Bytes a creation's step has done, of its total",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "%@ query parameter" : {
+
+    },
+    "%@ receives one report a day from this Mac: the app, the Mac, the managed keys in force, how the last daily audit export went, the number of temporary machines and each other machine’s system, version, source and settings. A report never holds a machine’s name, a path or what a guest wrote." : {
+
+    },
+    "%@ records could not be written from %@ to %@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ records could not be written from %2$@ to %3$@: %4$@"
+          }
+        }
+      }
+    },
+    "%@ runs OSMates %@ at %@. Turn this on to use this copy." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ runs OSMates %2$@ at %3$@. Turn this on to use this copy."
+          }
+        }
+      }
+    },
+    "%@ runs this copy. If you move OSMates, open it once and it fixes the link." : {
+
+    },
+    "%@ to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "%@ tools" : {
+
+    },
+    "%@ was not exported" : {
+
+    },
+    "%@ was not found in the folders its installers use. Connect %@ from Terminal, where your PATH finds it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ was not found in the folders its installers use. Connect %2$@ from Terminal, where your PATH finds it."
+          }
+        }
+      }
+    },
+    "%@ × %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ × %2$@"
+          }
+        }
+      }
+    },
+    "%@ × %@ at %lld%%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ × %2$@ at %3$lld%%"
+          }
+        }
+      }
+    },
+    "%@, %@" : {
+      "comment" : "A host and where in a request to it the credential goes\nA machine in Shortcuts: its system and its state, as Windows, Running",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "%@, %@ on this Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@ on this Mac"
+          }
+        }
+      }
+    },
+    "%@, a %@ disk" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, a %2$@ disk"
+          }
+        }
+      }
+    },
+    "%@, a %@ disk that starts arm64 UEFI" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, a %2$@ disk that starts arm64 UEFI"
+          }
+        }
+      }
+    },
+    "%@, a %@ disk, %lld machines made from it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, a %2$@ disk, %#@machines@"
+          },
+          "substitutions" : {
+            "machines" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg machine made from it"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg machines made from it"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@, clones keep it" : {
+      "comment" : "A grant's end, then this"
+    },
+    "%@, copied first." : {
+
+    },
+    "%@, copied first. OSMates checks that this Mac can run it before it installs." : {
+
+    },
+    "%@, copied into the machine, as Apple Virtualization can’t read it on another volume. Ejecting it frees that room." : {
+
+    },
+    "%@, digest %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, digest %2$@"
+          }
+        }
+      }
+    },
+    "%@, from Pro" : {
+
+    },
+    "%@, from gzip" : {
+
+    },
+    "%@, not copied: the machine reads it where it is." : {
+
+    },
+    "%@, on the command line" : {
+
+    },
+    "%@, published by %@, digest %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, published by %2$@, digest %3$@"
+          }
+        }
+      }
+    },
+    "%@, to the Mac, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, to the Mac, %2$@"
+          }
+        }
+      }
+    },
+    "%@, to the machine, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, to the machine, %2$@"
+          }
+        }
+      }
+    },
+    "%@, with your product key" : {
+
+    },
+    "%@. %@" : {
+      "comment" : "A clause without its period, then a sentence",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@. %2$@"
+          }
+        }
+      }
+    },
+    "%@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "%@; OSMates checks that it starts once it is unpacked." : {
+
+    },
+    "%@’s copy of OSMates’ tools, which it makes again." : {
+
+    },
+    "%@’s current build" : {
+
+    },
+    "%@’s session began at %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@’s session began at %2$@."
+          }
+        }
+      }
+    },
+    "%lld CPUs" : {
+      "comment" : "A machine's processors, as VoiceOver reads them",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld CPU"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld CPUs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld CPUs, %@ memory, %@ disk" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld CPUs, %2$@ memory, %3$@ disk"
+          }
+        }
+      }
+    },
+    "%lld CPUs, %@ memory, up to %@ of disk" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld CPUs, %2$@ memory, up to %3$@ of disk"
+          }
+        }
+      }
+    },
+    "%lld Problems Found" : {
+
+    },
+    "%lld lines of the recording could not be read." : {
+
+    },
+    "%lld machines" : {
+      "comment" : "How many machines a paired Mac has",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld machine"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld machines"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld more waiting" : {
+
+    },
+    "%lld of %lld Macs in use." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld Macs in use."
+          }
+        }
+      }
+    },
+    "%lld of each kind" : {
+
+    },
+    "%lld processors and %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld processors and %2$@"
+          }
+        }
+      }
+    },
+    "%lld questions are waiting…" : {
+
+    },
+    "%lld snapshots" : {
+
+    },
+    "%lld steps and %lld files are in %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld steps and %2$lld files are in %3$@."
+          }
+        }
+      }
+    },
+    "%lld unchanged lines" : {
+
+    },
+    "%lld waiting" : {
+      "comment" : "Questions of agents that wait for an answer"
+    },
+    "(what the guest said is left out)" : {
+
+    },
+    ".osmates" : {
+
+    },
+    "1 Hour" : {
+
+    },
+    "1 Problem Found" : {
+
+    },
+    "24 Hours" : {
+
+    },
+    "24 Hours counts from now. A session that runs keeps only what is ticked." : {
+
+    },
+    "30 Days" : {
+
+    },
+    "3D Acceleration" : {
+
+    },
+    "3D acceleration" : {
+
+    },
+    "3D acceleration is off: this image has no display that draws in 3D." : {
+
+    },
+    "6 digits" : {
+
+    },
+    "7 Days" : {
+
+    },
+    "8 Hours" : {
+
+    },
+    "A FIDO2 security key for passkeys in Windows and Linux. Each time a site uses it, OSMates asks you on this Mac, with Touch ID or your password." : {
+
+    },
+    "A Jinja template" : {
+
+    },
+    "A MIME document" : {
+
+    },
+    "A URL and a checksum are for a disk image's URL." : {
+
+    },
+    "A USB camera in Windows and Linux that shows what the Mac’s camera sees. macOS asks once whether OSMates may use the camera." : {
+
+    },
+    "A Windows machine to test my installer" : {
+
+    },
+    "A Windows machine’s host name has at most %lld characters." : {
+
+    },
+    "A Windows machine’s host name needs a letter or a hyphen." : {
+
+    },
+    "A Windows or Linux machine is best prepared in its app first. Choose the machine to see its steps." : {
+
+    },
+    "A Windows, Linux or macOS machine another Mac app made, from its folder or a disk" : {
+
+    },
+    "A client over HTTP with a token you made" : {
+
+    },
+    "A client sends its token as “Authorization: Bearer” and the token. Each client asks you before it uses a machine." : {
+
+    },
+    "A connected agent can create machines and use them. The first time it uses a machine, OSMates asks you in a separate window." : {
+
+    },
+    "A credential is granted for the host" : {
+
+    },
+    "A desktop for me" : {
+
+    },
+    "A desktop for you, and machines your agents can use." : {
+
+    },
+    "A device goes to OSMates once you choose it in the Virtual Machine Accessories menu. An attached device is remembered and attached again whenever it comes back." : {
+
+    },
+    "A disk can’t be made smaller. Reverting to a snapshot taken before brings back %@. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A disk can’t be made smaller. Reverting to a snapshot taken before brings back %1$@. %2$@"
+          }
+        }
+      }
+    },
+    "A disk of “%@” is being exported. Try again once it’s done." : {
+
+    },
+    "A file changed meanwhile, so nothing was written to it. This is the change now." : {
+
+    },
+    "A folder or disk file of another app's Windows, Linux or macOS machine" : {
+
+    },
+    "A host name has 1 to 63 lowercase letters, digits and hyphens, and doesn’t start or end with a hyphen." : {
+
+    },
+    "A limit was reached" : {
+
+    },
+    "A machine being created has this name. Choose a different name." : {
+
+    },
+    "A machine being created is named “%@”." : {
+
+    },
+    "A machine from another app keeps its own system, account and disks." : {
+
+    },
+    "A machine made with the agent sandbox preset never keeps it." : {
+
+    },
+    "A machine’s window stopped responding for %@ seconds" : {
+
+    },
+    "A message didn’t fit the view. Open the view again; if it happens again, update OSMates on both Macs." : {
+
+    },
+    "A move to “%@” didn’t finish." : {
+
+    },
+    "A name allows TCP 80 and 443, an address range every port. Add ports after a colon." : {
+
+    },
+    "A name can’t be a machine identifier." : {
+
+    },
+    "A name can’t have a slash or a colon." : {
+
+    },
+    "A name can’t have control or invisible characters." : {
+
+    },
+    "A name has at most %lld characters." : {
+
+    },
+    "A new machine gets EDK2 %@." : {
+
+    },
+    "A new machine's disk has at most %@." : {
+
+    },
+    "A paired Mac" : {
+
+    },
+    "A phone or computer in your Tailscale tailnet opens this Mac’s tailnet name, signs in with a passkey, views and drives the machines and answers questions. The tailnet must issue HTTPS certificates." : {
+
+    },
+    "A program in the machine" : {
+
+    },
+    "A program in the machine asked" : {
+
+    },
+    "A program in the machine, as “%@”" : {
+
+    },
+    "A release dated between the end of the year before, %@, and this day runs as Free. Renewing doesn’t change that." : {
+
+    },
+    "A renewal costs %@ and gives Pro to releases dated from the day you pay." : {
+
+    },
+    "A renewal gives Pro to releases dated from the day you pay." : {
+
+    },
+    "A restore image you downloaded" : {
+
+    },
+    "A rule allows it" : {
+
+    },
+    "A script" : {
+
+    },
+    "A seat in %@" : {
+
+    },
+    "A small Linux machine agents copy for each task. It downloads about %@." : {
+
+    },
+    "A small Linux machine agents copy for each task. It shares the Debian download." : {
+
+    },
+    "A system UUID is Windows'; this machine keeps its identity or takes a new one." : {
+
+    },
+    "A template doesn’t start; its clones do." : {
+
+    },
+    "A template never changes. Turn it back into a machine first." : {
+
+    },
+    "A temporary machine takes no automatic snapshots." : {
+
+    },
+    "A time counts from now." : {
+
+    },
+    "A year from OSMates %@" : {
+
+    },
+    "API keys" : {
+
+    },
+    "About %@" : {
+
+    },
+    "Access Limit" : {
+
+    },
+    "Accessibility" : {
+
+    },
+    "Account" : {
+
+    },
+    "Account Settings…" : {
+
+    },
+    "Act on a control" : {
+
+    },
+    "Action" : {
+
+    },
+    "Activate Without Internet" : {
+
+    },
+    "Activate Without Internet…" : {
+
+    },
+    "Activate this Mac with a file made for it on your TablePro Account" : {
+
+    },
+    "Activate this Mac with a file made for it on your TablePro Account at %@" : {
+
+    },
+    "Activated without internet until %@." : {
+
+    },
+    "Activity" : {
+
+    },
+    "Activity Can’t Be Read" : {
+
+    },
+    "Add" : {
+
+    },
+    "Add %@ to the PATH" : {
+
+    },
+    "Add Apps to the Applications Folder" : {
+
+    },
+    "Add Credential…" : {
+
+    },
+    "Add Destination" : {
+
+    },
+    "Add Folder…" : {
+
+    },
+    "Add Host" : {
+
+    },
+    "Add Key…" : {
+
+    },
+    "Add Shared Folder" : {
+
+    },
+    "Add a Credential" : {
+
+    },
+    "Add a Passkey" : {
+
+    },
+    "Add a Passkey…" : {
+
+    },
+    "Add a credential" : {
+
+    },
+    "Add a credential in the library’s Credentials first." : {
+
+    },
+    "Add a passkey" : {
+
+    },
+    "Add a rule that lets the selected destination through" : {
+
+    },
+    "Add a runner pool" : {
+
+    },
+    "Add a token or password for a service. A machine you grant it to holds only a placeholder." : {
+
+    },
+    "Add a token or password, which stays in your Keychain" : {
+
+    },
+    "Add to the PATH" : {
+
+    },
+    "Added: %@" : {
+
+    },
+    "Adding the Rule" : {
+
+    },
+    "Adding…" : {
+
+    },
+    "Address" : {
+
+    },
+    "Addresses" : {
+
+    },
+    "Adds" : {
+
+    },
+    "Adds two lines to the end of %@, after copying it to %@. Turn this off to remove exactly those lines." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Adds two lines to the end of %1$@, after copying it to %2$@. Turn this off to remove exactly those lines."
+          }
+        }
+      }
+    },
+    "Advanced" : {
+
+    },
+    "After ^[%lld day](inflect: true)" : {
+
+    },
+    "After a restart: %@" : {
+
+    },
+    "After an update, the keychain asks before OSMates uses this Mac’s key. Choose Allow…, then Always Allow in the keychain’s dialog: your paired Macs stay paired." : {
+
+    },
+    "Agent" : {
+
+    },
+    "Agent Apps" : {
+
+    },
+    "Agent Sandbox" : {
+
+    },
+    "Agent Session" : {
+
+    },
+    "Agent activity" : {
+
+    },
+    "Agent for “%@”" : {
+
+    },
+    "Agents" : {
+
+    },
+    "Agents now start copies of Debian 13 for Agents." : {
+
+    },
+    "Agents start a copy of this small Linux machine for each task, so they never run code on your Mac. OSMates makes it now, once." : {
+
+    },
+    "All" : {
+
+    },
+    "All Displays" : {
+      "comment" : "A toolbar item's label: full screen on every screen"
+    },
+    "All Machines" : {
+
+    },
+    "All Sessions" : {
+
+    },
+    "All of the account’s Macs are in use, so this Mac runs Free. Machines that run keep running, and removing one of the account’s Macs turns its plan on here." : {
+
+    },
+    "Allow" : {
+
+    },
+    "Allow %@ on %@…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow %1$@ on %2$@…"
+          }
+        }
+      }
+    },
+    "Allow %@ to %@?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow %1$@ to %2$@?"
+          }
+        }
+      }
+    },
+    "Allow %@ to copy a file from this Mac to “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow %1$@ to copy a file from this Mac to “%2$@”?"
+          }
+        }
+      }
+    },
+    "Allow %@ to copy a file from “%@” to this Mac?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow %1$@ to copy a file from “%2$@” to this Mac?"
+          }
+        }
+      }
+    },
+    "Allow %@ to create machines?" : {
+
+    },
+    "Allow %@ to delete “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow %1$@ to delete “%2$@”?"
+          }
+        }
+      }
+    },
+    "Allow %@ to forward this Mac's ports to “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow %1$@ to forward this Mac's ports to “%2$@”?"
+          }
+        }
+      }
+    },
+    "Allow %@ to let “%@” reach %@?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow %1$@ to let “%2$@” reach %3$@?"
+          }
+        }
+      }
+    },
+    "Allow %@ to read a file on this Mac?" : {
+
+    },
+    "Allow %@ to use “%@” again?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow %1$@ to use “%2$@” again?"
+          }
+        }
+      }
+    },
+    "Allow %@ to use “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow %1$@ to use “%2$@”?"
+          }
+        }
+      }
+    },
+    "Allow Funnel for this Mac in your tailnet’s access controls" : {
+
+    },
+    "Allow OSMates Agent in the machine’s %@. Its clones keep it." : {
+
+    },
+    "Allow OSMates in System Settings" : {
+
+    },
+    "Allow OSMates in System Settings > General > Login Items & Extensions. Your machines come back once it runs." : {
+
+    },
+    "Allow Once" : {
+
+    },
+    "Allow a paired Mac’s key" : {
+
+    },
+    "Allow adds the destination to the machine’s allowed destinations, which you can remove in its Network settings. The agent can’t add one itself." : {
+
+    },
+    "Allow an Agent" : {
+
+    },
+    "Allow an Agent…" : {
+
+    },
+    "Allow an agent" : {
+
+    },
+    "Allow an agent’s program to use a machine before it asks" : {
+
+    },
+    "Allow every port of %@?" : {
+
+    },
+    "Allow on Another Machine…" : {
+
+    },
+    "Allow the selected row’s agent elsewhere, or revoke everything it may do" : {
+
+    },
+    "Allow “%@” to use OSMates?" : {
+
+    },
+    "Allowed" : {
+
+    },
+    "Allowed Destinations" : {
+
+    },
+    "Allowed Destinations Only" : {
+
+    },
+    "Allowed Destinations Only, ^[%lld rule](inflect: true)" : {
+
+    },
+    "Allow…" : {
+
+    },
+    "Also remove this Mac from the account" : {
+
+    },
+    "Also set up %@" : {
+
+    },
+    "Alt+Print Screen" : {
+
+    },
+    "Alt+Tab" : {
+
+    },
+    "Always" : {
+
+    },
+    "Always Allow" : {
+
+    },
+    "An agent" : {
+
+    },
+    "An agent made it." : {
+
+    },
+    "An agent sandbox shares no clipboard with this Mac." : {
+
+    },
+    "An agent sandbox shares no folders, clipboard or dragged files with this Mac." : {
+
+    },
+    "An agent sandbox’s network access is never open." : {
+
+    },
+    "An arm64 cloud image in qcow2, RAW or ASIF" : {
+
+    },
+    "An image without cloud-init needs a display to sign in." : {
+
+    },
+    "An unidentified program" : {
+
+    },
+    "Another OSMates Runs the Service" : {
+
+    },
+    "Another machine has this name. Choose a different name." : {
+
+    },
+    "Another machine is named “%@”." : {
+
+    },
+    "Another of your devices shows this machine’s screen and can use its keyboard and pointer." : {
+
+    },
+    "Another snapshot of “%@” has this name." : {
+
+    },
+    "Answer %@: %@…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Answer %1$@: %2$@…"
+          }
+        }
+      }
+    },
+    "Answer a question" : {
+
+    },
+    "Answer…" : {
+
+    },
+    "Any arm64 ISO, installed by you in the machine's window" : {
+
+    },
+    "Apple Intelligence didn’t draft this. Describe the machine in other words." : {
+
+    },
+    "Apple Intelligence doesn’t take this language here. Describe the machine in another one." : {
+
+    },
+    "Apple Intelligence drafts it on this Mac. You check the form, then click Create." : {
+
+    },
+    "Apple Intelligence stopped before the draft was done. Choose a system below, or try again later." : {
+
+    },
+    "Apple Virtualization" : {
+
+    },
+    "Apple Virtualization gives a macOS machine one display." : {
+
+    },
+    "Apple Virtualization holds the machine’s memory in a process of its own, which Activity Monitor lists by the machine’s name." : {
+
+    },
+    "Apple Virtualization shows one display for Linux without 3D acceleration, which needs macOS 27 or later. The OSMates engine shows up to 4." : {
+
+    },
+    "Apple Virtualization shows one display for Linux without 3D acceleration. With 3D acceleration on, it shows up to 4." : {
+
+    },
+    "Apple did not answer" : {
+
+    },
+    "Apple didn’t answer." : {
+
+    },
+    "Applying…" : {
+
+    },
+    "Apps Only" : {
+      "comment" : "A toolbar item's label: the guest's apps in Mac windows of their own, without its desktop"
+    },
+    "Ask" : {
+
+    },
+    "Ask Your Agent" : {
+
+    },
+    "Ask an Administrator to Trust It…" : {
+
+    },
+    "Ask the account service now rather than at the next daily check" : {
+
+    },
+    "Ask the machine’s system to shut down" : {
+
+    },
+    "Ask your own coding agent to work on the machine" : {
+
+    },
+    "Ask “%@”" : {
+
+    },
+    "Asked" : {
+
+    },
+    "Asked For" : {
+
+    },
+    "Asked With" : {
+
+    },
+    "Asked for by %@ in the machine" : {
+
+    },
+    "Asking Apple for the newest macOS…" : {
+
+    },
+    "Asking Apple for the size…" : {
+
+    },
+    "Asking the background service…" : {
+
+    },
+    "Asks again first" : {
+
+    },
+    "At %lld%%, the window shows it at half that many points." : {
+
+    },
+    "Attach" : {
+
+    },
+    "Attach a USB device" : {
+
+    },
+    "Attach and detach this Mac's USB devices" : {
+
+    },
+    "Attach “%@”" : {
+
+    },
+    "Attach “%@” to “%@”?" : {
+      "comment" : "A device with isochronous endpoints, by its name, and the machine",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Attach “%1$@” to “%2$@”?"
+          }
+        }
+      }
+    },
+    "Audit export" : {
+
+    },
+    "Audit trail exported" : {
+
+    },
+    "Authorization" : {
+
+    },
+    "Automatic" : {
+
+    },
+    "Automatic Snapshots" : {
+
+    },
+    "Automatic Snapshots…" : {
+
+    },
+    "Automatic snapshots use about %@. An agent’s session always begins with a snapshot of the disks, and the last 3 are kept. Keep also counts the snapshots agents take, and those taken before a machine’s first start on a new version of OSMates." : {
+
+    },
+    "Automatic turns it on when the image’s boot loader is signed with a key the firmware has started images with, as Debian’s and Ubuntu’s are. The firmware then starts only signed boot loaders, and most distributions load only signed kernel modules." : {
+
+    },
+    "Available" : {
+
+    },
+    "Back" : {
+
+    },
+    "Back up machines with Time Machine" : {
+
+    },
+    "Background Service" : {
+
+    },
+    "Background Service Didn’t Start" : {
+
+    },
+    "Background Service Is Off" : {
+
+    },
+    "Background Service Is On" : {
+
+    },
+    "Background Service Isn’t Responding" : {
+
+    },
+    "Backups" : {
+
+    },
+    "Basic Authentication Password" : {
+
+    },
+    "Basic Display" : {
+
+    },
+    "Basic authentication password" : {
+
+    },
+    "Before %@’s session, %@ to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Before %1$@’s session, %2$@ to %3$@"
+          }
+        }
+      }
+    },
+    "Before %@’s session, since %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Before %1$@’s session, since %2$@"
+          }
+        }
+      }
+    },
+    "Before OSMates 1.0, a copy without account sign-in runs everything." : {
+
+    },
+    "Before Revert" : {
+
+    },
+    "Before Reverting" : {
+
+    },
+    "Before the Value" : {
+
+    },
+    "Beta testers: please send crash reports, so every crash you run into can be fixed." : {
+
+    },
+    "Betas come before a release, to try what it changes." : {
+
+    },
+    "Between “%@” and this Mac that is about a sixth of the usual speed, and downloads use more of the Mac’s processor." : {
+
+    },
+    "BitLocker" : {
+
+    },
+    "Blocked" : {
+
+    },
+    "Both" : {
+      "comment" : "The welcome's goal: a desktop and agents"
+    },
+    "Both Ways" : {
+
+    },
+    "Break (Ctrl+Pause)" : {
+
+    },
+    "Bring Its Other Disks" : {
+
+    },
+    "Build" : {
+
+    },
+    "Build %@, Arm64: %@; %@. %@, copied first." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Build %1$@, Arm64: %2$@; %3$@. %4$@, copied first."
+          }
+        }
+      }
+    },
+    "Built into OSMates" : {
+
+    },
+    "Built into the guest agent for FreeBSD" : {
+
+    },
+    "Built into the guest agent for Linux" : {
+
+    },
+    "Built into the guest agent for Windows" : {
+
+    },
+    "Built into the guest agent for macOS" : {
+
+    },
+    "CLI" : {
+
+    },
+    "CPU name" : {
+
+    },
+    "CPU time this machine takes on the Mac, as Activity Monitor counts it: a whole core is 100 percent." : {
+
+    },
+    "CPUs" : {
+
+    },
+    "CPUs changed from %lld to %lld to fit this Mac and the system." : {
+
+    },
+    "Call" : {
+
+    },
+    "Camera" : {
+
+    },
+    "Can suspend changed" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Cancel Start" : {
+
+    },
+    "Cancel a job" : {
+
+    },
+    "Cancelled" : {
+
+    },
+    "Cancelling" : {
+
+    },
+    "Can’t Reach %@" : {
+
+    },
+    "Can’t Read Reports" : {
+
+    },
+    "Can’t Read the Account’s Macs" : {
+
+    },
+    "Can’t be reached" : {
+
+    },
+    "Can’t be trusted: %@" : {
+      "comment" : "The guest's own reason follows"
+    },
+    "Can’t listen: %@" : {
+
+    },
+    "Capture Keyboard" : {
+
+    },
+    "Capture or release the keyboard. Choose I/O > Release Keyboard to release it." : {
+
+    },
+    "Capture or release the keyboard. Press ⌃⌥ to release it." : {
+
+    },
+    "Capture the Screen" : {
+
+    },
+    "Capture the screen" : {
+
+    },
+    "Change" : {
+
+    },
+    "Change %@’s Tools" : {
+
+    },
+    "Change Anyway" : {
+
+    },
+    "Change Disc…" : {
+
+    },
+    "Change Remote settings" : {
+
+    },
+    "Change a credential" : {
+
+    },
+    "Change a setting" : {
+
+    },
+    "Change a snapshot" : {
+
+    },
+    "Change an agent’s access limit" : {
+
+    },
+    "Change backups of machines" : {
+
+    },
+    "Change connections later in Settings > Agents. Agents that only run shell commands use the osmates command, which you turn on in Settings > Command Line." : {
+
+    },
+    "Change it, and add other destinations, in the machine’s settings." : {
+
+    },
+    "Change port forwards" : {
+
+    },
+    "Change the credential authority’s trust" : {
+
+    },
+    "Change the daily audit export" : {
+
+    },
+    "Change the image repositories" : {
+
+    },
+    "Change the machine’s host name" : {
+
+    },
+    "Change the machine’s settings" : {
+
+    },
+    "Change what the agent may do on the machine" : {
+
+    },
+    "Change “%@”" : {
+
+    },
+    "Change “%@”…" : {
+
+    },
+    "Change, revoke everywhere or remove the selected credential" : {
+
+    },
+    "Changed" : {
+
+    },
+    "Changed %@. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Changed %1$@. %2$@"
+          }
+        }
+      }
+    },
+    "Changed a shared file this Mac runs" : {
+
+    },
+    "Changed more shared files this Mac runs" : {
+
+    },
+    "Changes apply at once." : {
+
+    },
+    "Changes apply from the machine’s next start." : {
+
+    },
+    "Change…" : {
+
+    },
+    "Changing where it goes takes its value again." : {
+
+    },
+    "Changing “%@”" : {
+
+    },
+    "Check Now" : {
+
+    },
+    "Check a file" : {
+
+    },
+    "Check each setting. Nothing is created until you click Create." : {
+
+    },
+    "Check for updates automatically" : {
+
+    },
+    "Check that it is the vendor’s." : {
+
+    },
+    "Check that no record of the trail was changed or removed" : {
+
+    },
+    "Check that the program runs in Terminal, or choose another one." : {
+
+    },
+    "Check who is signed in" : {
+
+    },
+    "Checking every record of the trail…" : {
+
+    },
+    "Checking for macOS updates…" : {
+
+    },
+    "Checking the Code" : {
+
+    },
+    "Checking the file…" : {
+
+    },
+    "Checking the image…" : {
+
+    },
+    "Checking the video…" : {
+
+    },
+    "Checking “%@”…" : {
+
+    },
+    "Checksum" : {
+
+    },
+    "Choices" : {
+
+    },
+    "Choose Another System" : {
+
+    },
+    "Choose Folder…" : {
+
+    },
+    "Choose I/O > Capture Pointer (⌃⌘P) for games that read the mouse." : {
+
+    },
+    "Choose I/O > Release Keyboard to release the keyboard" : {
+
+    },
+    "Choose I/O > Release Pointer to release the pointer" : {
+
+    },
+    "Choose ISO…" : {
+
+    },
+    "Choose Program…" : {
+
+    },
+    "Choose Program… allows a program that hasn’t asked yet. OSMates reads its signature when you allow it." : {
+
+    },
+    "Choose Your Desktop" : {
+
+    },
+    "Choose a Folder for “%@”" : {
+
+    },
+    "Choose a System" : {
+
+    },
+    "Choose a device for OSMates in the Virtual Machine Accessories menu in the menu bar." : {
+
+    },
+    "Choose a device for OSMates in the Virtual Machine Accessories menu, in the menu bar while a machine runs." : {
+
+    },
+    "Choose a disk image OSMates can read." : {
+
+    },
+    "Choose a folder for “%@”, or remove it." : {
+
+    },
+    "Choose a keyboard layout; add input methods in the machine's System Settings." : {
+
+    },
+    "Choose an empty folder for downloaded images." : {
+
+    },
+    "Choose at least one language." : {
+
+    },
+    "Choose at most %lld keyboards." : {
+
+    },
+    "Choose at most %lld languages." : {
+
+    },
+    "Choose at most %lld layouts, or one that types ASCII, as US joins them." : {
+
+    },
+    "Choose at most %lld layouts, or one that types Latin letters, as ABC joins them." : {
+
+    },
+    "Choose one language." : {
+
+    },
+    "Choose one of Apple's keyboard layouts, which a new machine has." : {
+
+    },
+    "Choose the File and Resume…" : {
+
+    },
+    "Choose the installation file." : {
+
+    },
+    "Choose the machine's folder, or one of its disk files." : {
+
+    },
+    "Choose when OSMates takes snapshots by itself" : {
+
+    },
+    "Choose…" : {
+
+    },
+    "Chosen when the machine was created." : {
+
+    },
+    "Claude Code, Codex and other agents run code in machines instead of on your Mac." : {
+
+    },
+    "Click %lld times at %@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Click %1$lld times at %2$@, %3$@"
+          }
+        }
+      }
+    },
+    "Click at %@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Click at %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Click in the window to type in “%@”." : {
+
+    },
+    "Click the display to send keys to the machine. Choose I/O > Release Keyboard to release the keyboard. While an agent uses the machine, click, scroll or type in it to take control." : {
+
+    },
+    "Click the display to send keys to the machine. Press Control-Option to release the keyboard. While an agent uses the machine, click, scroll or type in it to take control." : {
+
+    },
+    "Click the display to send keys to the machine. Switch to another window to release the keyboard. While an agent uses the machine, click, scroll or type in it to take control." : {
+
+    },
+    "Click to type" : {
+
+    },
+    "Clipboard" : {
+
+    },
+    "Clone" : {
+
+    },
+    "Clone Anyway" : {
+
+    },
+    "Cloned From" : {
+
+    },
+    "Clones Keep It" : {
+
+    },
+    "Close" : {
+
+    },
+    "Closing the lid or a low battery still puts the Mac to sleep." : {
+
+    },
+    "Closing the lid, choosing Sleep from the Apple menu or a low battery still puts the Mac to sleep. The machine then pauses, and continues when the Mac wakes. The display still turns off." : {
+
+    },
+    "Cloud Clients" : {
+
+    },
+    "Cloud Clients couldn’t change." : {
+
+    },
+    "Code" : {
+
+    },
+    "Codes Go To" : {
+
+    },
+    "Codes go to %@" : {
+
+    },
+    "Coding Session" : {
+
+    },
+    "Collect Diagnostics" : {
+
+    },
+    "Collect Diagnostics…" : {
+
+    },
+    "Command" : {
+
+    },
+    "Command Line" : {
+
+    },
+    "Command-Space (Spotlight)" : {
+
+    },
+    "Command-Tab (App Switcher)" : {
+
+    },
+    "Compact" : {
+
+    },
+    "Compact Disk…" : {
+
+    },
+    "Compact the disk" : {
+
+    },
+    "Compact the disk of “%@”?" : {
+
+    },
+    "Compacting the Disk" : {
+
+    },
+    "Confirmed through" : {
+
+    },
+    "Connect" : {
+
+    },
+    "Connect %@ to OSMates" : {
+
+    },
+    "Connect Your AI Agents" : {
+
+    },
+    "Connect to a Mac" : {
+
+    },
+    "Connect to a Mac…" : {
+
+    },
+    "Connect with ssh" : {
+
+    },
+    "Connect “%@”…" : {
+
+    },
+    "Connected %@. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Connected %1$@. %2$@"
+          }
+        }
+      }
+    },
+    "Connected in Some of Its Settings" : {
+
+    },
+    "Connected to Another Copy of OSMates" : {
+
+    },
+    "Connected with %@ tools" : {
+
+    },
+    "Connecting to “%@”…" : {
+
+    },
+    "Connecting…" : {
+
+    },
+    "Connection" : {
+
+    },
+    "Connector URL" : {
+
+    },
+    "Connects to this Mac" : {
+
+    },
+    "Connect…" : {
+
+    },
+    "Content the panel doesn’t show." : {
+
+    },
+    "Contents" : {
+
+    },
+    "Continue" : {
+
+    },
+    "Continue where the machine was" : {
+
+    },
+    "Control was not taken" : {
+
+    },
+    "Conversations" : {
+
+    },
+    "Converting the Disk" : {
+
+    },
+    "Converting the disk" : {
+
+    },
+    "Copied" : {
+
+    },
+    "Copies in “%@”" : {
+
+    },
+    "Copies on this Mac stay as they are." : {
+
+    },
+    "Copies on “%@” stay as they are." : {
+
+    },
+    "Copies with these folders last 24 hours from when you save." : {
+
+    },
+    "Copy" : {
+
+    },
+    "Copy %@ from this Mac to “%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Copy %1$@ from this Mac to “%2$@”"
+          }
+        }
+      }
+    },
+    "Copy %@ from “%@” to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Copy %1$@ from “%2$@” to %3$@"
+          }
+        }
+      }
+    },
+    "Copy Header" : {
+
+    },
+    "Copy Placeholder" : {
+
+    },
+    "Copy Records" : {
+
+    },
+    "Copy Token" : {
+
+    },
+    "Copy files" : {
+
+    },
+    "Copy files between it and this Mac" : {
+
+    },
+    "Copy from this Mac" : {
+
+    },
+    "Copy in a workspace" : {
+
+    },
+    "Copy it now: OSMates keeps only a hash of it and can’t show it again." : {
+
+    },
+    "Copy it, to paste it in a terminal" : {
+
+    },
+    "Copy the Workspace" : {
+
+    },
+    "Copy the machine ID to paste it on your TablePro Account" : {
+
+    },
+    "Copy the machine ID to paste it on your TablePro Account at %@" : {
+
+    },
+    "Copy to the clipboard" : {
+
+    },
+    "Copy to this Mac" : {
+
+    },
+    "Copying" : {
+
+    },
+    "Copying Xcode" : {
+
+    },
+    "Copying the installation file" : {
+
+    },
+    "Copying to the Mac" : {
+
+    },
+    "Copying to the Mac %@" : {
+
+    },
+    "Copying to the machine" : {
+
+    },
+    "Copying to the machine %@" : {
+
+    },
+    "Copyright" : {
+
+    },
+    "Coverage" : {
+
+    },
+    "Crash and resource reports" : {
+
+    },
+    "Crash in %@" : {
+
+    },
+    "Create" : {
+
+    },
+    "Create Later" : {
+
+    },
+    "Create Machine" : {
+
+    },
+    "Create Machines" : {
+
+    },
+    "Create Passkey" : {
+
+    },
+    "Create a desktop for yourself or machines for your AI agents, or drop an ISO or IPSW file here." : {
+
+    },
+    "Create a machine" : {
+
+    },
+    "Create a machine any time with File > New Machine." : {
+
+    },
+    "Create a machine from this file" : {
+
+    },
+    "Create a passkey for “%@”?" : {
+      "comment" : "The site, as the guest names it"
+    },
+    "Create machines" : {
+
+    },
+    "Create, clone and run throwaway machines" : {
+
+    },
+    "Created" : {
+
+    },
+    "Creating" : {
+
+    },
+    "Creating “%@”" : {
+
+    },
+    "Creation Stopped" : {
+
+    },
+    "Creation started" : {
+
+    },
+    "Creation stopped" : {
+
+    },
+    "Credential" : {
+
+    },
+    "Credential Authority" : {
+
+    },
+    "Credential grant changed" : {
+
+    },
+    "Credentials" : {
+
+    },
+    "Credentials May Be Out of Date" : {
+
+    },
+    "Ctrl+Alt+Delete" : {
+
+    },
+    "Ctrl+Alt+F%lld (Console %lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Ctrl+Alt+F%1$lld (Console %2$lld)"
+          }
+        }
+      }
+    },
+    "Ctrl+Shift+Esc (Task Manager)" : {
+
+    },
+    "Custom" : {
+
+    },
+    "Custom Size" : {
+
+    },
+    "Customize…" : {
+
+    },
+    "Custom…" : {
+
+    },
+    "Daily" : {
+
+    },
+    "Daily snapshot" : {
+
+    },
+    "Date and Time" : {
+
+    },
+    "Debian 13 with Xfce" : {
+
+    },
+    "Delete" : {
+
+    },
+    "Delete Anyway" : {
+
+    },
+    "Delete Machine…" : {
+
+    },
+    "Delete Snapshots" : {
+
+    },
+    "Delete a snapshot" : {
+
+    },
+    "Delete the machine and its snapshots" : {
+
+    },
+    "Delete “%@”" : {
+
+    },
+    "Delete “%@”?" : {
+
+    },
+    "Deleted" : {
+
+    },
+    "Deleted when it stops." : {
+
+    },
+    "Deleted when it stops. It shares no folders, clipboard or dragged files with this Mac, and its network access is never open." : {
+
+    },
+    "Deletes" : {
+
+    },
+    "Delete…" : {
+
+    },
+    "Deleting It Frees" : {
+
+    },
+    "Describe the Machine" : {
+
+    },
+    "Description" : {
+
+    },
+    "Desktop" : {
+
+    },
+    "Destination" : {
+
+    },
+    "Detach" : {
+
+    },
+    "Detach a USB device" : {
+
+    },
+    "Detach “%@”" : {
+
+    },
+    "Details" : {
+
+    },
+    "Details From" : {
+
+    },
+    "Devices" : {
+
+    },
+    "Devices Given to OSMates" : {
+
+    },
+    "Diagnostics Saved" : {
+
+    },
+    "Did Not Shut Down" : {
+
+    },
+    "Did “%@” say it paired with “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Did “%1$@” say it paired with “%2$@”?"
+          }
+        }
+      }
+    },
+    "Didn’t Work" : {
+
+    },
+    "Didn’t start" : {
+
+    },
+    "Digest" : {
+
+    },
+    "Discard its saved memory and start it from its disk" : {
+
+    },
+    "Disconnect" : {
+
+    },
+    "Disconnect %@ from OSMates" : {
+
+    },
+    "Disconnected %@. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Disconnected %1$@. %2$@"
+          }
+        }
+      }
+    },
+    "Disconnect…" : {
+
+    },
+    "Discs" : {
+
+    },
+    "Disk" : {
+
+    },
+    "Disk %lld" : {
+
+    },
+    "Disk Image" : {
+
+    },
+    "Disk changed from %@ to %@ to fit the system." : {
+
+    },
+    "Disk, as after a power cut" : {
+
+    },
+    "Disk:" : {
+
+    },
+    "Display" : {
+
+    },
+    "Displays" : {
+
+    },
+    "Dock" : {
+
+    },
+    "Done" : {
+
+    },
+    "Don’t Allow" : {
+
+    },
+    "Don’t Keep" : {
+
+    },
+    "Download" : {
+
+    },
+    "Download OSMates again." : {
+
+    },
+    "Download and install updates automatically" : {
+
+    },
+    "Download from Microsoft" : {
+
+    },
+    "Download from Microsoft…" : {
+
+    },
+    "Downloaded" : {
+
+    },
+    "Downloaded Images" : {
+
+    },
+    "Downloaded on First Use" : {
+
+    },
+    "Downloaded when a machine first needs it" : {
+
+    },
+    "Downloading" : {
+
+    },
+    "Downloading the iOS Simulator" : {
+
+    },
+    "Downloads %@" : {
+
+    },
+    "Downloads about %@" : {
+
+    },
+    "Downloads about %@, then packages. Setup can take up to an hour." : {
+
+    },
+    "Downloads about %@." : {
+
+    },
+    "Downloads about %@. Ready a minute or two after the download." : {
+
+    },
+    "Downloads about %@. Ready in a few minutes." : {
+
+    },
+    "Downloads from Apple, then sets up its account and signs in by itself." : {
+
+    },
+    "Downloads from Apple. In its window, you finish Setup Assistant, then install OSMates Agent." : {
+
+    },
+    "Draft" : {
+
+    },
+    "Drafted by Apple Intelligence" : {
+
+    },
+    "Drafting…" : {
+
+    },
+    "Drag and Drop" : {
+
+    },
+    "Drag files between this Mac and the machine’s window." : {
+
+    },
+    "Drag from %@, %@ to %@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Drag from %1$@, %2$@ to %3$@, %4$@"
+          }
+        }
+      }
+    },
+    "Draws the display with the Mac’s GPU, with OpenGL ES 3.0. A machine with it on can’t be suspended or keep its memory in a snapshot." : {
+
+    },
+    "Drive 1" : {
+
+    },
+    "Duration" : {
+
+    },
+    "EDK2" : {
+
+    },
+    "EDK2 %@" : {
+
+    },
+    "EDR" : {
+
+    },
+    "Each Copy Uses" : {
+
+    },
+    "Each app in the machine’s Start menu gets an app in the Applications folder, with its own Dock icon, that opens it in Mac windows of its own. Turning this off removes them." : {
+
+    },
+    "Each display opens in its own window. A change applies at once while the machine runs." : {
+
+    },
+    "Earlier Conversations" : {
+
+    },
+    "Edit What the Agent May Do" : {
+
+    },
+    "Edition" : {
+
+    },
+    "Edition Unavailable" : {
+
+    },
+    "Edit…" : {
+
+    },
+    "Eject" : {
+
+    },
+    "Eject Anyway" : {
+
+    },
+    "Element reported by the guest" : {
+
+    },
+    "End Agent Session" : {
+
+    },
+    "End the agent’s process" : {
+
+    },
+    "End the agent’s session on this machine" : {
+
+    },
+    "Ended" : {
+
+    },
+    "Ended Because" : {
+
+    },
+    "Ended when “%@” stopped, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Ended when “%1$@” stopped, %2$@"
+          }
+        }
+      }
+    },
+    "Engine" : {
+
+    },
+    "Enter Full Screen on All Displays" : {
+
+    },
+    "Enter a key for this edition in Settings > System > Activation once Windows runs." : {
+
+    },
+    "Enter a name." : {
+
+    },
+    "Enter the product key you have for this edition." : {
+
+    },
+    "Erase" : {
+
+    },
+    "Erase the security key?" : {
+
+    },
+    "Error" : {
+
+    },
+    "Event" : {
+
+    },
+    "Every Day" : {
+
+    },
+    "Every Hour" : {
+
+    },
+    "Every packet of “%@” goes through OSMates, which is slower." : {
+
+    },
+    "Every paired Mac must pair with this one again, since each knows this Mac by its current key. Their agents’ sessions here end now, with their hold on machines." : {
+
+    },
+    "Every session of this agent stays within it from its next call, whatever it is allowed on a machine. The Tools choice in Settings > Agents is another thing: it only sets what the app’s own configuration offers." : {
+
+    },
+    "Everyone" : {
+
+    },
+    "Exit Full Screen on All Displays" : {
+
+    },
+    "Expanding" : {
+
+    },
+    "Expanding the image" : {
+
+    },
+    "Expired %@" : {
+
+    },
+    "Expires" : {
+
+    },
+    "Expires %@" : {
+
+    },
+    "Export Disk…" : {
+
+    },
+    "Export the disk" : {
+
+    },
+    "Exported %@" : {
+
+    },
+    "Exported %@ with problems" : {
+
+    },
+    "Exporting the Disk" : {
+
+    },
+    "Export…" : {
+
+    },
+    "FIDO2" : {
+
+    },
+    "Failed" : {
+
+    },
+    "Failed: %@" : {
+
+    },
+    "Fedora Workstation 44 with GNOME" : {
+
+    },
+    "File" : {
+
+    },
+    "Files" : {
+
+    },
+    "Finder" : {
+
+    },
+    "Finish Moving" : {
+
+    },
+    "Finish Update" : {
+
+    },
+    "Finish Update…" : {
+
+    },
+    "Finish Updating OSMates" : {
+
+    },
+    "Finish Updating OSMates…" : {
+
+    },
+    "Finish Updating…" : {
+
+    },
+    "Finishing" : {
+
+    },
+    "Finishing the Update" : {
+
+    },
+    "Firmware" : {
+
+    },
+    "Firmware Update" : {
+
+    },
+    "Firmware updated" : {
+
+    },
+    "First Seen" : {
+
+    },
+    "Folder" : {
+
+    },
+    "Folders Whose Copies Don’t Ask" : {
+
+    },
+    "Follow a job" : {
+
+    },
+    "For 24 Hours" : {
+
+    },
+    "For 24 hours" : {
+
+    },
+    "For This Session" : {
+
+    },
+    "For Your Agents" : {
+
+    },
+    "For its session" : {
+
+    },
+    "For what you tick now. What it may do already keeps its own time." : {
+
+    },
+    "Force Quit Applications" : {
+
+    },
+    "Force Stop" : {
+
+    },
+    "Force Stop…" : {
+
+    },
+    "Force “%@” to stop?" : {
+
+    },
+    "Forget" : {
+
+    },
+    "Forget a paired Mac" : {
+
+    },
+    "Forget “%@”" : {
+
+    },
+    "Forgetting “%@”" : {
+
+    },
+    "Format:" : {
+
+    },
+    "Forward" : {
+
+    },
+    "Forward ports" : {
+
+    },
+    "Forward this Mac's ports to it, and change its network" : {
+
+    },
+    "Forward this Mac's ports to “%@”" : {
+
+    },
+    "Found “%@” beside the image" : {
+
+    },
+    "Free" : {
+
+    },
+    "Free its place for another Mac" : {
+
+    },
+    "FreeBSD" : {
+
+    },
+    "FreeBSD grows its root file system once “service growfs onestart” runs as root in the machine." : {
+
+    },
+    "FreeBSD has no OSMates guest agent: use ssh with the address in the machine’s console log." : {
+
+    },
+    "FreeBSD machines run without OSMates' guest agent: reach them with ssh, their screen and their keyboard." : {
+
+    },
+    "FreeBSD’s display driver draws one display." : {
+
+    },
+    "From" : {
+
+    },
+    "From %@" : {
+
+    },
+    "From Another App" : {
+
+    },
+    "From Another App…" : {
+
+    },
+    "From Homebrew, which removes it with OSMates:" : {
+
+    },
+    "From Organization Image “%@”" : {
+
+    },
+    "From Template “%@”" : {
+
+    },
+    "From This Mac" : {
+
+    },
+    "From its first launch, OSMates checks for updates once a day and downloads the systems you choose. Change these in Settings > Privacy and Settings > Updates." : {
+
+    },
+    "From the next start: muted, microphone off" : {
+
+    },
+    "From the next start: muted, microphone on" : {
+
+    },
+    "From the next start: sound on, microphone off" : {
+
+    },
+    "From the next start: sound on, microphone on" : {
+
+    },
+    "From “%@”" : {
+
+    },
+    "Full" : {
+
+    },
+    "Funnel" : {
+
+    },
+    "GB" : {
+
+    },
+    "GPU" : {
+
+    },
+    "Gap" : {
+
+    },
+    "Gave the machine back" : {
+
+    },
+    "General" : {
+
+    },
+    "Get Started…" : {
+
+    },
+    "Getting the systems from OSMates’ background service" : {
+
+    },
+    "GitHub" : {
+
+    },
+    "Give a URL without a user name or password." : {
+
+    },
+    "Give a checksum: a digest, or the URL of the vendor's checksum file." : {
+
+    },
+    "Give an https URL." : {
+
+    },
+    "Give sha256:<hex>, sha512:<hex>, a 64- or 128-digit digest, or the https URL of a checksum file." : {
+
+    },
+    "Give the machine a new name" : {
+
+    },
+    "Give the machine back" : {
+
+    },
+    "Give the machine back to the agent" : {
+
+    },
+    "Give the space the machine no longer uses back to this Mac" : {
+
+    },
+    "Give the width and the height as whole numbers." : {
+
+    },
+    "Go on creating the machine" : {
+
+    },
+    "Goes on after the update" : {
+
+    },
+    "Grant" : {
+
+    },
+    "Grant Again…" : {
+
+    },
+    "Grant a Credential" : {
+
+    },
+    "Grant a Credential to “%@”" : {
+
+    },
+    "Grant a Credential…" : {
+
+    },
+    "Grant a credential" : {
+
+    },
+    "Grant the selected credential to a machine" : {
+
+    },
+    "Grant to a Machine…" : {
+
+    },
+    "Grant “%@”" : {
+
+    },
+    "Grant “%@” to “%@” Again" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Grant “%1$@” to “%2$@” Again"
+          }
+        }
+      }
+    },
+    "Granting again keeps the placeholder the machine has." : {
+
+    },
+    "Grant…" : {
+
+    },
+    "Grow" : {
+
+    },
+    "Grow Disk…" : {
+
+    },
+    "Grow the disk" : {
+
+    },
+    "Grow the disk of “%@” to %@?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Grow the disk of “%1$@” to %2$@?"
+          }
+        }
+      }
+    },
+    "Growing the Disk…" : {
+
+    },
+    "Guest Agent" : {
+
+    },
+    "Guest Agent Not Installed" : {
+
+    },
+    "Guest Agents" : {
+
+    },
+    "Guest CPU" : {
+
+    },
+    "Guest logs" : {
+
+    },
+    "HDR" : {
+
+    },
+    "HTTP" : {
+
+    },
+    "Hardware" : {
+
+    },
+    "Has" : {
+
+    },
+    "Header" : {
+
+    },
+    "Header Field" : {
+
+    },
+    "Headless server, reached over SSH" : {
+
+    },
+    "Heads Matched" : {
+
+    },
+    "Height" : {
+
+    },
+    "Held while an agent drives the machine" : {
+
+    },
+    "Held while an agent drives the machine: the machine sees black" : {
+
+    },
+    "Help Improve OSMates" : {
+
+    },
+    "HiDPI" : {
+
+    },
+    "Hide personal details" : {
+
+    },
+    "Hide the inspector" : {
+
+    },
+    "High Dynamic Range" : {
+
+    },
+    "High priority" : {
+
+    },
+    "Holds none of the account’s places." : {
+
+    },
+    "Homebrew" : {
+
+    },
+    "Host" : {
+
+    },
+    "Host Name" : {
+
+    },
+    "Host name changed" : {
+
+    },
+    "Host-Only Network" : {
+
+    },
+    "Hourly" : {
+
+    },
+    "Hourly snapshot" : {
+
+    },
+    "Hyper-V" : {
+
+    },
+    "IP address" : {
+
+    },
+    "IPSW" : {
+
+    },
+    "ISO" : {
+
+    },
+    "Identifier" : {
+
+    },
+    "Identity" : {
+
+    },
+    "If BitLocker protects the drive and you didn’t suspend it in Windows, Windows asks for its 48-digit recovery key at the next start. A snapshot is saved first." : {
+
+    },
+    "If it connects to this Mac, its connections and its agents’ sessions here end now, with their hold on machines and what you allowed them. Pair again to connect." : {
+
+    },
+    "If it’s running, it’s turned off without shutting down, and writes to shared folders it hadn’t finished are lost too." : {
+
+    },
+    "If it’s running, it’s turned off without shutting down, and writes to shared folders it hadn’t finished are lost." : {
+
+    },
+    "If macOS denied the folder, allow OSMatesWorker in System Settings > Privacy & Security > Files and Folders." : {
+
+    },
+    "If you bought OSMates Pro, sign in with the TablePro Account you bought it on. Your purchase is on that account, which TablePro uses too." : {
+
+    },
+    "If you set %@ for %@, it reads its settings from another file. Connect it from Terminal instead." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "If you set %1$@ for %2$@, it reads its settings from another file. Connect it from Terminal instead."
+          }
+        }
+      }
+    },
+    "Image" : {
+
+    },
+    "Images of any kind, disks, memory, TPM and NVRAM, clipboard and typed text, workspace and share contents, keys, tokens and passwords." : {
+
+    },
+    "Import" : {
+
+    },
+    "Import Activation File…" : {
+
+    },
+    "Import a machine" : {
+
+    },
+    "Importing the Activation File" : {
+
+    },
+    "In %@, start a new session and ask:" : {
+
+    },
+    "In Progress" : {
+
+    },
+    "In its window, finish Setup Assistant, then install OSMates Agent from My Shared Files." : {
+
+    },
+    "In pixels: %@ to %@ wide and %@ to %@ high." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "In pixels: %1$@ to %2$@ wide and %3$@ to %4$@ high."
+          }
+        }
+      }
+    },
+    "In pixels: %@ to %@ wide, in steps of %lld, and %@ to %@ high." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "In pixels: %1$@ to %2$@ wide, in steps of %3$lld, and %4$@ to %5$@ high."
+          }
+        }
+      }
+    },
+    "In the notice" : {
+
+    },
+    "Include" : {
+
+    },
+    "Include Memory" : {
+
+    },
+    "Include beta versions" : {
+
+    },
+    "Included" : {
+
+    },
+    "Included in OSMates" : {
+
+    },
+    "Input" : {
+
+    },
+    "Input Didn’t Reach “%@”" : {
+
+    },
+    "Input waited more than 10 seconds for “%@”, so the view ended rather than let it land late. Check the network between the two Macs, then open the view again." : {
+
+    },
+    "Insert" : {
+
+    },
+    "Insert Disc…" : {
+
+    },
+    "Inspector" : {
+
+    },
+    "Install Anyway" : {
+
+    },
+    "Install Anyway…" : {
+
+    },
+    "Install OSMates %@ anyway?" : {
+
+    },
+    "Install an agent that speaks the Agent Client Protocol, such as Claude Code’s ACP adapter or Codex’s, then look again." : {
+
+    },
+    "Install the system in the machine’s window. Its installer makes the account and its password." : {
+
+    },
+    "Installation File" : {
+
+    },
+    "Installed" : {
+
+    },
+    "Installed, it runs as OSMates Free, and renewing doesn’t change that. This version keeps Pro." : {
+
+    },
+    "Installed, it runs as OSMates Free. This version keeps Pro." : {
+
+    },
+    "Installing" : {
+
+    },
+    "Installing %@" : {
+
+    },
+    "Installing OSMates Agent" : {
+
+    },
+    "Installing Updates" : {
+
+    },
+    "Installing Updates %@" : {
+      "comment" : "Windows' update screen during a shutdown, with its own percentage"
+    },
+    "Installing Windows" : {
+
+    },
+    "Installing Windows Drivers" : {
+
+    },
+    "Installing Windows drivers" : {
+
+    },
+    "Installing macOS" : {
+
+    },
+    "Installing the Desktop" : {
+
+    },
+    "Installing the desktop" : {
+
+    },
+    "Installing the system" : {
+
+    },
+    "Intel" : {
+
+    },
+    "Isolate" : {
+
+    },
+    "Isolate turns off the shared folders, clipboard, drag and drop, USB devices and port forwards, and blocks the network or keeps its allowed destinations." : {
+
+    },
+    "Isolate “%@”?" : {
+
+    },
+    "Isolate…" : {
+
+    },
+    "It Did" : {
+
+    },
+    "It Didn’t" : {
+
+    },
+    "It asks to install a machine from %@. The machine gets what the file holds." : {
+
+    },
+    "It continues by itself once the Mac is awake." : {
+
+    },
+    "It continues by itself once the Mac’s disk has %@ free. Finder’s figure also counts purgeable space." : {
+
+    },
+    "It continues by itself once the Mac’s disk has room. Force Stop is in the Machine menu." : {
+
+    },
+    "It doesn’t answer on the network." : {
+
+    },
+    "It drives your machines with the permissions you give it." : {
+
+    },
+    "It gets a new MAC address: a network set up for the old one stays down." : {
+
+    },
+    "It has never answered: the image may lack cloud-init, or systemd and OpenRC. Run this as root in the machine:" : {
+
+    },
+    "It has no window. Agents can also use any machine you create, once you allow them." : {
+
+    },
+    "It is being created." : {
+
+    },
+    "It is moving to another volume." : {
+
+    },
+    "It is not installed. Run this as root in the machine:" : {
+
+    },
+    "It is revoked on %@ first, then its value is deleted from your Keychain. This can’t be undone." : {
+
+    },
+    "It is shutting down." : {
+
+    },
+    "It is starting." : {
+
+    },
+    "It is still recording." : {
+
+    },
+    "It is this Mac’s name, or localhost." : {
+
+    },
+    "It may %@ with %@ while it may create machines." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "It may %1$@ with %2$@ while it may create machines."
+          }
+        }
+      }
+    },
+    "It may do nothing on any machine until you allow it again. A session that runs asks first." : {
+
+    },
+    "It may do nothing with %@ while it may not create machines." : {
+
+    },
+    "It may do nothing with %@, as the machine it was cloned from is gone." : {
+
+    },
+    "It may do with %@ what it may do with %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "It may do with %1$@ what it may do with %2$@."
+          }
+        }
+      }
+    },
+    "It needs %@ free while it works and takes several minutes." : {
+
+    },
+    "It passed its budget. Shut it down and start it again to give the memory back." : {
+
+    },
+    "It reached a day or 10,000 calls, and the next recording went on." : {
+
+    },
+    "It reaches none of this Mac’s services." : {
+
+    },
+    "It reaches the internet through this Mac, and this Mac reaches it at its address." : {
+
+    },
+    "It reaches this Mac only through its host rules, never its loopback." : {
+
+    },
+    "It reaches this Mac’s services at every address but loopback." : {
+
+    },
+    "It runs OSMates Free until it signs in again, and machines that run keep running." : {
+
+    },
+    "It runs as OSMates Free, without Pro’s features. Machines and their settings stay, and a later release dated within the current year of updates runs as Pro." : {
+
+    },
+    "It runs as OSMates Free, without Pro’s features. Machines and their settings stay. A renewal gives Pro to releases dated from the day you pay." : {
+
+    },
+    "It sends its codes only to a computer’s own address, which any program there can take. Allow it only if you started this on that computer." : {
+
+    },
+    "It starts when it’s ready, even if you quit OSMates." : {
+
+    },
+    "It starts without a window, or continues where it was suspended. After the Mac restarts, it starts once someone logs in. With FileVault on, macOS can’t log in by itself, so after a power loss the Mac waits at its login screen until someone does." : {
+
+    },
+    "It takes a disc at its start: shut it down first." : {
+
+    },
+    "It takes several minutes." : {
+
+    },
+    "Its Key" : {
+
+    },
+    "Its activation file keeps its place until %@." : {
+
+    },
+    "Its activation file keeps its plan until %@." : {
+
+    },
+    "Its browsers are signed out now and get no more notifications. Add it again to sign in." : {
+
+    },
+    "Its clients’ sessions end now, with their hold on machines. A client needs a new token to connect again." : {
+
+    },
+    "Its disc is changing." : {
+
+    },
+    "Its disk and its %lld snapshots are deleted. You can’t undo this." : {
+
+    },
+    "Its disk and its saved password are deleted. You can’t undo this." : {
+
+    },
+    "Its disk and its snapshot are deleted. You can’t undo this." : {
+
+    },
+    "Its disk and its snapshots are deleted. You can’t undo this." : {
+
+    },
+    "Its disk is being compacted." : {
+
+    },
+    "Its disk is deleted. You can’t undo this." : {
+
+    },
+    "Its disk is in many pieces, so snapshots and clones pause it longer." : {
+
+    },
+    "Its disk, its %lld snapshots and its saved password are deleted. You can’t undo this." : {
+
+    },
+    "Its disk, its snapshot and its saved password are deleted. You can’t undo this." : {
+
+    },
+    "Its disk, its snapshots and its saved password are deleted. You can’t undo this." : {
+
+    },
+    "Its drive is empty." : {
+
+    },
+    "Its network access changed" : {
+
+    },
+    "Its network is off until OSMates restarts it." : {
+
+    },
+    "Its network is off until OSMates restarts it. Programs in it quit." : {
+
+    },
+    "Its passkeys are erased, and sites can’t sign in with them anymore." : {
+
+    },
+    "Its passkeys stay in this machine on this Mac: a clone gets none, and turning the key off or deleting the machine erases them. Shut the machine down to change this." : {
+
+    },
+    "Its place is free for another Mac, and “%@” signs out the next time it checks the account." : {
+
+    },
+    "Its place on the account is free for another Mac." : {
+
+    },
+    "Its saved memory holds the drive: start it, or start it from its disk." : {
+
+    },
+    "Its saved memory is discarded, with what was open in it. You can’t undo this." : {
+
+    },
+    "Its saved memory is left out, and reverting to it starts it again from its disks." : {
+
+    },
+    "Its saved memory uses Rosetta, which isn’t installed on this Mac, so it starts only from its disk." : {
+
+    },
+    "Its saved memory uses Rosetta, which this Mac doesn’t support, so it starts only from its disk." : {
+
+    },
+    "Its session on “%@” was ended. It can use “%@” as before once you allow it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Its session on “%1$@” was ended. It can use “%2$@” as before once you allow it."
+          }
+        }
+      }
+    },
+    "Its sessions end now, with their hold on machines, and its tokens stop working. Add it again in the client to connect." : {
+
+    },
+    "Its shared folders, clipboard, drag and drop, USB devices and port forwards turn off, and its network is blocked. Credentials stay granted. You turn each part back on in the machine’s settings." : {
+
+    },
+    "Its shared folders, clipboard, drag and drop, USB devices and port forwards turn off. Isolate also blocks its network, and Keep Allowed Destinations leaves its network as it is. Credentials stay granted. You turn each part back on in the machine’s settings." : {
+
+    },
+    "Its signature does not name who made it, so it can be allowed for 24 hours at most." : {
+
+    },
+    "Its snapshots and clones keep the old blocks, so the Mac may use up to %@ more until they are deleted." : {
+
+    },
+    "Its spec file keeps no disc: change it while the machine runs." : {
+
+    },
+    "Its system stopped with an error" : {
+
+    },
+    "Its value is deleted from your Keychain. This can’t be undone." : {
+
+    },
+    "Its volume isn’t attached." : {
+
+    },
+    "Its window opens when it’s ready." : {
+
+    },
+    "Its window opens when you click Done." : {
+
+    },
+    "Its workspace’s changes come out when it shuts down after a start, which then deletes it. Delete Machine… deletes them with it." : {
+
+    },
+    "It’s turned off without shutting down, and writes to shared folders it hadn’t finished are lost too." : {
+
+    },
+    "JSON-RPC ID" : {
+
+    },
+    "Job" : {
+
+    },
+    "KVM" : {
+
+    },
+    "Keep" : {
+
+    },
+    "Keep %lld of each kind?" : {
+
+    },
+    "Keep Allowed Destinations" : {
+
+    },
+    "Keep Its Identifier" : {
+
+    },
+    "Keep Its Identity" : {
+
+    },
+    "Keep Its MAC Address" : {
+
+    },
+    "Keep This Mac Awake While It Runs" : {
+
+    },
+    "Keep it when OSMates deletes older automatic snapshots" : {
+
+    },
+    "Keep the machine as it is, to make new machines from" : {
+
+    },
+    "Keep the mouse still and press ⌃⌥ to release the pointer and keyboard" : {
+
+    },
+    "Keep the pairing only if it did: then this Mac reaches its machines." : {
+
+    },
+    "Keep “%@”" : {
+
+    },
+    "Keeping the Mac awake now" : {
+
+    },
+    "Kept" : {
+
+    },
+    "Kept because %@." : {
+
+    },
+    "Kept clone not yet seen" : {
+
+    },
+    "Key %@" : {
+
+    },
+    "Keyboard" : {
+
+    },
+    "Keyboards" : {
+
+    },
+    "Keys" : {
+
+    },
+    "Keys a Mac Keyboard Lacks" : {
+
+    },
+    "Kind" : {
+
+    },
+    "Known once converted" : {
+
+    },
+    "Language" : {
+
+    },
+    "Language & Region" : {
+
+    },
+    "Languages" : {
+
+    },
+    "Last 30 Days" : {
+
+    },
+    "Last 7 Days" : {
+
+    },
+    "Last Copy" : {
+
+    },
+    "Last Hour" : {
+
+    },
+    "Last Seen" : {
+
+    },
+    "Last checked" : {
+
+    },
+    "Last confirmed" : {
+
+    },
+    "Last report %@." : {
+
+    },
+    "Last seen %@." : {
+
+    },
+    "Last sent" : {
+
+    },
+    "Last signed in %@" : {
+
+    },
+    "Last used %@" : {
+
+    },
+    "Lasts" : {
+
+    },
+    "Later" : {
+
+    },
+    "Launchpad" : {
+
+    },
+    "Learn More" : {
+
+    },
+    "Leave full screen on every screen and go back to the machine’s number of displays." : {
+
+    },
+    "Left Out" : {
+
+    },
+    "Left out: %@. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Left out: %1$@. %2$@"
+          }
+        }
+      }
+    },
+    "Length" : {
+
+    },
+    "Let a Mac that chooses Connect to a Mac… pair with this one" : {
+
+    },
+    "Let browsers in your tailnet sign in" : {
+
+    },
+    "Let cloud clients connect" : {
+
+    },
+    "Let the template start and change again" : {
+
+    },
+    "Let your other Macs connect" : {
+
+    },
+    "Let “%@” reach %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let “%1$@” reach %2$@"
+          }
+        }
+      }
+    },
+    "Lets ssh, scp and editors reach machines by name: adds two lines at the top of ~/.ssh/config, after copying it to %@. Turning this off removes exactly those lines." : {
+
+    },
+    "Lets ssh, scp and editors reach machines by name: makes ~/.ssh/config with two lines. Turning this off removes the file." : {
+
+    },
+    "Lets the machine run its own hypervisor, such as WSL2 in Windows or KVM in Linux. Needs a Mac with an M3 chip or later." : {
+
+    },
+    "License" : {
+
+    },
+    "License Agreement" : {
+
+    },
+    "Limited by %@" : {
+
+    },
+    "Line" : {
+
+    },
+    "Line %lld of %@ is no record" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Line %1$lld of %2$@ is no record"
+          }
+        }
+      }
+    },
+    "Link" : {
+
+    },
+    "Links %@ to this copy of OSMates. Updates keep the link working." : {
+
+    },
+    "Linux" : {
+
+    },
+    "Linux from a Disk Image" : {
+
+    },
+    "Linux from a Disk Image…" : {
+
+    },
+    "Linux from an ISO File" : {
+
+    },
+    "Linux from an ISO File…" : {
+
+    },
+    "Linux grows its root file system to fill the disk at its next start." : {
+
+    },
+    "Linux has no locale for this Mac's language in its region, so it takes the language's own." : {
+
+    },
+    "Linux has no locale for this language." : {
+
+    },
+    "Linux has this language in %@." : {
+
+    },
+    "Linux programs built for Intel processors run through Rosetta. Programs that load libraries need their x86_64 libraries in the machine." : {
+
+    },
+    "Linux, Windows or macOS in a window on your Mac." : {
+
+    },
+    "List USB devices" : {
+
+    },
+    "List events" : {
+
+    },
+    "List machines" : {
+
+    },
+    "List snapshots" : {
+
+    },
+    "List the screen’s controls" : {
+
+    },
+    "Listening" : {
+
+    },
+    "Listening on port %@" : {
+
+    },
+    "Listening, ^[%lld connection](inflect: true)" : {
+
+    },
+    "Lists the machines that run, with quick actions. While it shows, closing the library keeps OSMates open." : {
+
+    },
+    "Loaded by OSMates as a framework" : {
+
+    },
+    "Loading Credentials" : {
+
+    },
+    "Loading Machines" : {
+
+    },
+    "Loading Permissions" : {
+
+    },
+    "Loading Settings" : {
+
+    },
+    "Loading USB Devices" : {
+
+    },
+    "Loading the Notice" : {
+
+    },
+    "Loading the Output" : {
+
+    },
+    "Loading the Recording" : {
+
+    },
+    "Loading the Screen" : {
+
+    },
+    "Loading the Tree" : {
+
+    },
+    "Locale" : {
+
+    },
+    "Location" : {
+
+    },
+    "Lock Screen" : {
+
+    },
+    "Login Items" : {
+
+    },
+    "Logs from" : {
+
+    },
+    "Look Again" : {
+
+    },
+    "Look at it before you attach it to a GitHub issue." : {
+
+    },
+    "Looking for Macs on this network…" : {
+
+    },
+    "Looks at machines and reads their files, without changing anything." : {
+
+    },
+    "Low priority" : {
+
+    },
+    "Lower-case letters, digits, hyphens and underscores." : {
+
+    },
+    "Lowercase letters, digits and hyphens" : {
+
+    },
+    "Lowercase letters, digits and hyphens." : {
+
+    },
+    "MAC Address" : {
+
+    },
+    "MAC address" : {
+
+    },
+    "MCP" : {
+
+    },
+    "MCP clients on the web reach this Mac through your Tailscale Funnel. Each one asks you to sign in with a passkey on the tailnet page, then to allow it here." : {
+
+    },
+    "MCP clients on this Mac connect with a token you make. Nothing listens on another address, so your machines and other computers can’t reach it." : {
+
+    },
+    "MCP over HTTP couldn’t change." : {
+
+    },
+    "Mac CPU" : {
+
+    },
+    "Mac Camera" : {
+
+    },
+    "Mac to Machine" : {
+
+    },
+    "Machine" : {
+
+    },
+    "Machine ID" : {
+
+    },
+    "Machine Name" : {
+
+    },
+    "Machine Settings…" : {
+
+    },
+    "Machine to Mac" : {
+
+    },
+    "Machines" : {
+
+    },
+    "Machines and Jobs" : {
+
+    },
+    "Machines can’t start until you finish the update." : {
+
+    },
+    "Machines for my AI agents" : {
+
+    },
+    "Machines on it lose their connection for a few seconds, and get new addresses, when OSMates’ background service restarts." : {
+
+    },
+    "Machines on it reach each other and this Mac, not the internet." : {
+
+    },
+    "Machines on it reach each other, this Mac and the internet." : {
+
+    },
+    "Machines on “%@”" : {
+
+    },
+    "Macs" : {
+
+    },
+    "Macs you pair with this one see its machines and answer its questions, on the same network or through your own VPN. Your machines can’t reach it." : {
+
+    },
+    "Macs…" : {
+
+    },
+    "Made by %@." : {
+
+    },
+    "Made from Template" : {
+
+    },
+    "Make Template" : {
+
+    },
+    "Make Token" : {
+
+    },
+    "Make a Remote token" : {
+
+    },
+    "Make a link that adds a passkey" : {
+
+    },
+    "Make a new key for this Mac?" : {
+
+    },
+    "Make a new machine from the template" : {
+
+    },
+    "Make a template" : {
+
+    },
+    "Make the template for Xcode work in Terminal." : {
+
+    },
+    "Makes %@ with two lines. Turning this off removes the file." : {
+
+    },
+    "Makes %@." : {
+
+    },
+    "Making the token" : {
+
+    },
+    "Manage Account" : {
+
+    },
+    "Manage Macs…" : {
+
+    },
+    "Manage the passkeys on the security key?" : {
+
+    },
+    "Managed by your organization." : {
+
+    },
+    "Manual" : {
+
+    },
+    "Measuring the space it needs…" : {
+
+    },
+    "Medium priority" : {
+
+    },
+    "Memory" : {
+
+    },
+    "Memory and disk" : {
+
+    },
+    "Memory changed from %@ to %@ to fit this Mac and the system." : {
+
+    },
+    "Memory in Use" : {
+
+    },
+    "Menu" : {
+
+    },
+    "Menu Bar" : {
+
+    },
+    "Microphone" : {
+
+    },
+    "Microphone changed" : {
+
+    },
+    "Missing from this copy" : {
+
+    },
+    "Mission Control" : {
+
+    },
+    "Model APIs" : {
+
+    },
+    "More input came than “%@” takes at once. Open the view again." : {
+
+    },
+    "Mount shared folders again" : {
+
+    },
+    "Move" : {
+
+    },
+    "Move Here" : {
+
+    },
+    "Move OSMates to Applications" : {
+
+    },
+    "Move Them to “%@”" : {
+
+    },
+    "Move downloaded images" : {
+
+    },
+    "Move the machine to another volume" : {
+
+    },
+    "Move to %@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Move to %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Move to another volume" : {
+
+    },
+    "Move to…" : {
+
+    },
+    "Move “%@”" : {
+
+    },
+    "Moving images" : {
+
+    },
+    "Moving to Another Volume" : {
+
+    },
+    "Mute" : {
+
+    },
+    "Muted, the Mac plays nothing from the machine, and the machine still plays. With the microphone on, macOS asks once for OSMates, and the machine hears the Mac’s microphone only while it records and no agent drives it. Machines that agents make or clone, and throwaway runs, start muted, and every machine starts with its microphone off." : {
+
+    },
+    "NAT" : {
+
+    },
+    "Name" : {
+
+    },
+    "Name or Address" : {
+
+    },
+    "Narrow or ask for network access" : {
+
+    },
+    "Nearby" : {
+
+    },
+    "Needed" : {
+
+    },
+    "Needs Microsoft’s Windows 11 for Arm ISO and a Windows license. Setup runs about 20 minutes on its own." : {
+
+    },
+    "Needs macOS 27 or later" : {
+
+    },
+    "Nested Virtualization" : {
+
+    },
+    "Network" : {
+
+    },
+    "Network Access" : {
+
+    },
+    "Network Blocked" : {
+
+    },
+    "Network Off Until Restart" : {
+
+    },
+    "Network access blocked" : {
+
+    },
+    "Network access changed" : {
+
+    },
+    "Network access is open" : {
+
+    },
+    "Network changed" : {
+
+    },
+    "Never" : {
+
+    },
+    "Never Allow" : {
+
+    },
+    "Never in the Archive" : {
+
+    },
+    "Never starts or changes. A machine made from it shares its disk until either writes, and keeps its own when the template goes." : {
+
+    },
+    "New Conversation" : {
+
+    },
+    "New Device Key" : {
+
+    },
+    "New Device Key…" : {
+
+    },
+    "New Host-Only Network" : {
+
+    },
+    "New Identity" : {
+
+    },
+    "New Machine from Template…" : {
+
+    },
+    "New Machines" : {
+
+    },
+    "New Machine…" : {
+
+    },
+    "New Network" : {
+
+    },
+    "New Network…" : {
+
+    },
+    "New Shared Network" : {
+
+    },
+    "New Size" : {
+
+    },
+    "New Snapshot" : {
+
+    },
+    "New Token" : {
+
+    },
+    "New Token…" : {
+
+    },
+    "New file %@" : {
+
+    },
+    "New machines start from these restore images, disk images and installers. Each one is downloaded once." : {
+
+    },
+    "Newer Release" : {
+
+    },
+    "No Acknowledgments" : {
+
+    },
+    "No Activity" : {
+
+    },
+    "No Agent Found" : {
+
+    },
+    "No Agent Has Asked Yet" : {
+
+    },
+    "No Agent May Use %@" : {
+
+    },
+    "No Agent Selected" : {
+
+    },
+    "No Component Selected" : {
+
+    },
+    "No Credential Is Granted to “%@”" : {
+
+    },
+    "No Credentials" : {
+
+    },
+    "No Internet Connection" : {
+
+    },
+    "No Mac is paired yet." : {
+
+    },
+    "No Machine Selected" : {
+
+    },
+    "No Machines" : {
+
+    },
+    "No Machines Running" : {
+
+    },
+    "No Network" : {
+
+    },
+    "No Notice" : {
+
+    },
+    "No Output" : {
+
+    },
+    "No Problem Found" : {
+
+    },
+    "No Questions Waiting" : {
+
+    },
+    "No Record Selected" : {
+
+    },
+    "No Recordings" : {
+
+    },
+    "No Report" : {
+
+    },
+    "No Report Selected" : {
+
+    },
+    "No Reports" : {
+
+    },
+    "No Results" : {
+
+    },
+    "No Screen" : {
+
+    },
+    "No Snapshot Selected" : {
+
+    },
+    "No Snapshots" : {
+
+    },
+    "No Step Selected" : {
+
+    },
+    "No Traffic Yet" : {
+
+    },
+    "No Tree" : {
+
+    },
+    "No USB Devices" : {
+
+    },
+    "No Video" : {
+
+    },
+    "No credential is granted to “%@”." : {
+
+    },
+    "No display driver took %@ yet (%@). The machine gets it when its driver starts next." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No display driver took %1$@ yet (%2$@). The machine gets it when its driver starts next."
+          }
+        }
+      }
+    },
+    "No machine can start until you turn it on again here. OSMates doesn’t turn it on by itself." : {
+
+    },
+    "No refusals are recorded in the machine’s recent traffic." : {
+
+    },
+    "No report yet." : {
+
+    },
+    "No rule allows it" : {
+
+    },
+    "No running machine keeps your Mac awake, so it can sleep while no client sends requests." : {
+
+    },
+    "No token yet." : {
+
+    },
+    "None" : {
+      "comment" : "No installation file chosen"
+    },
+    "None (headless)" : {
+
+    },
+    "None in This Folder" : {
+
+    },
+    "None yet" : {
+
+    },
+    "Not Allowed" : {
+
+    },
+    "Not Connected" : {
+
+    },
+    "Not Found" : {
+
+    },
+    "Not available: %@" : {
+
+    },
+    "Not enough space. Free %@ to create this machine." : {
+
+    },
+    "Not granted to any machine" : {
+
+    },
+    "Not identified" : {
+
+    },
+    "Not in Library" : {
+
+    },
+    "Not included" : {
+
+    },
+    "Not listening: %@" : {
+
+    },
+    "Not responding" : {
+
+    },
+    "Not sent yet. This is exactly what goes." : {
+
+    },
+    "Not sent yet: osmates.com can’t be reached. OSMates tries again tomorrow." : {
+
+    },
+    "Not sent yet: osmates.com doesn’t take reports yet. OSMates keeps the newest and tries again tomorrow." : {
+
+    },
+    "Not shared with the Mac" : {
+
+    },
+    "Not signed" : {
+
+    },
+    "Not signed in" : {
+
+    },
+    "Not started at login" : {
+
+    },
+    "Not started once made" : {
+
+    },
+    "Not yet" : {
+
+    },
+    "Notes" : {
+
+    },
+    "Nothing Refused" : {
+
+    },
+    "Nothing allowed" : {
+
+    },
+    "Nothing is saved first." : {
+
+    },
+    "Nothing sent yet" : {
+
+    },
+    "Nothing to Show" : {
+
+    },
+    "Nothing was recorded in this range. Choose a longer one to see more." : {
+
+    },
+    "Nothing, to the Mac, %@" : {
+
+    },
+    "Nothing, to the machine, %@" : {
+
+    },
+    "Notice" : {
+
+    },
+    "Notifications" : {
+
+    },
+    "Notifications are off for OSMates. Turn them on in System Settings > Notifications." : {
+
+    },
+    "Notifications on" : {
+
+    },
+    "Num Lock" : {
+
+    },
+    "OK" : {
+
+    },
+    "OSMates" : {
+
+    },
+    "OSMates %@ at %@ runs the service. Open that copy to finish its update." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates %1$@ at %2$@ runs the service. Open that copy to finish its update."
+          }
+        }
+      }
+    },
+    "OSMates %@ at %@ runs the service. Turn this on in that copy." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates %1$@ at %2$@ runs the service. Turn this on in that copy."
+          }
+        }
+      }
+    },
+    "OSMates %@ came out after this Mac’s year of Pro updates ended on %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates %1$@ came out after this Mac’s year of Pro updates ended on %2$@."
+          }
+        }
+      }
+    },
+    "OSMates %@ came out before the oldest year of Pro updates this Mac’s account lists, from %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates %1$@ came out before the oldest year of Pro updates this Mac’s account lists, from %2$@."
+          }
+        }
+      }
+    },
+    "OSMates %@ came out between the end of this Mac’s Pro updates on %@ and their renewal on %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates %1$@ came out between the end of this Mac’s Pro updates on %2$@ and their renewal on %3$@."
+          }
+        }
+      }
+    },
+    "OSMates %@ is available." : {
+
+    },
+    "OSMates %@ is installed, and version %@ still runs these machines and jobs. The machines you suspend or shut down come back once the update is finished." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates %1$@ is installed, and version %2$@ still runs these machines and jobs. The machines you suspend or shut down come back once the update is finished."
+          }
+        }
+      }
+    },
+    "OSMates Can’t Finish the Update Here" : {
+
+    },
+    "OSMates Free" : {
+
+    },
+    "OSMates Free is for any use, at work too, with no limit on machines but Apple’s two macOS machines. It has snapshots, clones, shares, networks, the egress allowlist, agent sandboxes, templates, CI runners and Start at Login. Agents get the command line, MCP and every tool. Team gives Pro to each named seat." : {
+
+    },
+    "OSMates Free needs no account. Signed out, OSMates sends nothing to an account." : {
+
+    },
+    "OSMates Is Missing a Part" : {
+
+    },
+    "OSMates Is Ready" : {
+
+    },
+    "OSMates Needs Your Approval" : {
+
+    },
+    "OSMates Pro" : {
+
+    },
+    "OSMates Remote" : {
+
+    },
+    "OSMates Team" : {
+
+    },
+    "OSMates Was Updated" : {
+
+    },
+    "OSMates adds this rule to the allowed destinations of “%@”, which Machine Settings lists. It applies while Network Access is Allowed Destinations Only." : {
+
+    },
+    "OSMates cannot read where the connection goes" : {
+
+    },
+    "OSMates can’t reach its background service" : {
+
+    },
+    "OSMates can’t read the recordings of “%@”: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates can’t read the recordings of “%1$@”: %2$@"
+          }
+        }
+      }
+    },
+    "OSMates can’t read this destination: %@." : {
+
+    },
+    "OSMates can’t save the current state first, because %@." : {
+
+    },
+    "OSMates can’t save the current state first, because the disk is full." : {
+
+    },
+    "OSMates can’t save the current state first, because the disk is nearly full." : {
+
+    },
+    "OSMates can’t tell whether these apps are on this Mac until it can read their settings." : {
+
+    },
+    "OSMates can’t use the local network, so it can’t find Macs nearby. Turn on OSMates in System Settings > Privacy & Security > Local Network." : {
+
+    },
+    "OSMates can’t use the local network, so your other Macs don’t list this one in Connect to a Mac. Turn on OSMates in System Settings > Privacy & Security > Local Network." : {
+
+    },
+    "OSMates confirms the account again before then while the Mac is online." : {
+
+    },
+    "OSMates copies the machine and checks the copy before it removes the machine from where it is now. Snapshots take their own room on the other volume." : {
+
+    },
+    "OSMates could not measure the space it needs: %@" : {
+
+    },
+    "OSMates could not tell which program it is, so it can be allowed for this session only." : {
+
+    },
+    "OSMates couldn’t confirm this Mac’s account since %@, so it runs Free until it can. Machines that run keep running." : {
+
+    },
+    "OSMates couldn’t read this Mac’s account, so it runs Free until it can." : {
+
+    },
+    "OSMates couldn’t save “%@”." : {
+
+    },
+    "OSMates couldn’t tell the account service about the sign-out. This Mac forgot the sign-in anyway, and the service’s copy runs out by itself." : {
+
+    },
+    "OSMates deletes ^[%lld automatic snapshot](inflect: true) of “%@” now. You can’t undo this action." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates deletes ^[%1$lld automatic snapshot](inflect: true) of “%2$@” now. You can’t undo this action."
+          }
+        }
+      }
+    },
+    "OSMates did not resolve the name to that address" : {
+
+    },
+    "OSMates didn’t find an agent app on this Mac. It works with Claude Code, Codex, Cursor, VS Code, Zed and others." : {
+
+    },
+    "OSMates downloads the image and checks it against the checksum before it makes the machine." : {
+
+    },
+    "OSMates downloads the system, sets it up and opens its window when it’s ready." : {
+
+    },
+    "OSMates ends what you chose, then starts its new service and brings the machines back." : {
+
+    },
+    "OSMates engine" : {
+
+    },
+    "OSMates found none of these apps on this Mac." : {
+
+    },
+    "OSMates hasn’t reached the account service since %@." : {
+
+    },
+    "OSMates hasn’t reached the account service since %@. This Mac keeps its plan until %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "OSMates hasn’t reached the account service since %1$@. This Mac keeps its plan until %2$@."
+          }
+        }
+      }
+    },
+    "OSMates is open from a disk image or a temporary copy, so it can’t link osmates. Move OSMates to the Applications folder and open it from there." : {
+
+    },
+    "OSMates is open from its disk image, so it can’t run machines or update itself. Drag OSMates to the Applications folder, then open it from there." : {
+
+    },
+    "OSMates keeps it in your Keychain, creates your account with it and uses it once to install its guest agent. An IPSW older than macOS 27 runs Setup Assistant instead." : {
+
+    },
+    "OSMates keeps the password in your Keychain and gives it to Software Update in the machine." : {
+
+    },
+    "OSMates keeps the password in your Keychain, and types it to sign in." : {
+
+    },
+    "OSMates keeps what agents see and do on this machine for 14 days, outside Time Machine: the screenshots they take, the screen after each of their steps, their programs’ output, the machine’s network log and, with video, the display without sound. With Trajectory, also every input the agent sends, its typed and pasted text included, and a tree after each step. OSMates takes screens and video of its own only while an agent holds the machine, never while you have it. Agents can’t read recordings through OSMates; programs that run as you, an agent’s shell included, can." : {
+
+    },
+    "OSMates pastes text while the machine types through an input method." : {
+
+    },
+    "OSMates rewrites the disk image in larger pieces, so snapshots and clones pause it for less time." : {
+
+    },
+    "OSMates runs Linux, Windows and macOS on this Mac, in machines you and your AI agents can use." : {
+
+    },
+    "OSMates runs from a disk image or a read-only volume. Move OSMates to the Applications folder and open it from there." : {
+
+    },
+    "OSMates runs from a disk image. Move it to the Applications folder to connect apps: an app’s settings would name a copy that goes when the image is ejected." : {
+
+    },
+    "OSMates runs in the background." : {
+
+    },
+    "OSMates runs machines in its background service. Turn it on to use them." : {
+
+    },
+    "OSMates saves a snapshot, then starts Windows without a window to suspend BitLocker for one start. It replaces the firmware and starts Windows again to resume BitLocker. This takes about 5 minutes. Until BitLocker resumes, the drive’s key is unprotected on its disk." : {
+
+    },
+    "OSMates saves the disk first." : {
+
+    },
+    "OSMates saves the disk first. Unsaved work in open apps is lost." : {
+
+    },
+    "OSMates saves the machine as a snapshot first and installs nothing if it can’t. macOS then restarts the machine to install, which can take 30 minutes or more." : {
+
+    },
+    "OSMates saves the machine as it is first." : {
+
+    },
+    "OSMates sees this machine’s traffic only while its network access is limited." : {
+
+    },
+    "OSMates sends reports only if you turn them on." : {
+
+    },
+    "OSMates sets no such layout on Linux." : {
+
+    },
+    "OSMates stopped before it closed the recording." : {
+
+    },
+    "OSMates stopped responding for %@ seconds" : {
+
+    },
+    "OSMates stopped while it read “%@”. Resume, and choose the file again." : {
+
+    },
+    "OSMates stopped." : {
+
+    },
+    "OSMates types only on the US layout, so it pastes text there." : {
+
+    },
+    "OSMates was updated. Choose what happens to what still runs." : {
+
+    },
+    "OSMatesWorker may ask for access to a folder you add." : {
+
+    },
+    "OSMates’ Process" : {
+
+    },
+    "OSMates’ background service isn’t responding, so these settings are the last it gave, and they can’t change until it answers again." : {
+
+    },
+    "OSMates’ background service isn’t responding." : {
+
+    },
+    "OSMates’ login item isn’t registered, so “%@” won’t start at login." : {
+
+    },
+    "OSMates’ logs" : {
+
+    },
+    "Off" : {
+
+    },
+    "Off: machine bundles stay out of Time Machine. Their disks are large and change while machines run. Snapshots stay on this Mac and do not replace a backup. On includes every machine." : {
+
+    },
+    "Offline" : {
+
+    },
+    "Old snapshots deleted" : {
+
+    },
+    "Omarchy with Hyprland" : {
+
+    },
+    "On" : {
+
+    },
+    "On This Mac" : {
+
+    },
+    "On a computer or phone with internet, sign in to your TablePro Account at %@, then choose Devices > Create offline file. Enter this Mac’s machine ID there, then import the file it makes." : {
+
+    },
+    "On a computer or phone with internet, sign in to your TablePro Account, then choose Devices > Create offline file. Enter this Mac’s machine ID there, then import the file it makes." : {
+
+    },
+    "On new machines it may only create, clone and run throwaway machines." : {
+
+    },
+    "On the Mac you pick, Pair a Mac… must be open in Settings > Remote. Type its name or address when it isn’t listed, such as one your VPN gives it." : {
+
+    },
+    "On the answer disc of new Windows machines" : {
+
+    },
+    "On the other Mac, choose Connect to a Mac… in Settings > Remote and pick this Mac." : {
+
+    },
+    "On “%@”" : {
+
+    },
+    "Once a day: versions, the Mac’s model and memory, and counts of machines, starts and crashes." : {
+
+    },
+    "Once it runs" : {
+
+    },
+    "One archive of text on this Mac, to attach to an issue on GitHub." : {
+
+    },
+    "One snapshot" : {
+
+    },
+    "Only %@ would stay free after the copy. How few pieces the disk ends in depends on the free space, so it may stay fragmented." : {
+
+    },
+    "Only Linux from an ISO starts with a disc." : {
+
+    },
+    "Only OSMates’ entry changes." : {
+
+    },
+    "Only OSMates’ entry changes. The file is copied to %@ first." : {
+
+    },
+    "Only a machine from another app brings other disks." : {
+
+    },
+    "Only a machine from another app takes an identity." : {
+
+    },
+    "Only the first %lld lines are shown." : {
+
+    },
+    "Only the output’s start is shown." : {
+
+    },
+    "Only this Mac reaches them. Add forwards with the osmates command." : {
+
+    },
+    "Open" : {
+
+    },
+    "Open Again" : {
+
+    },
+    "Open App" : {
+      "comment" : "A Dock menu's submenu of the apps in the machine, which opens the one chosen"
+    },
+    "Open Desktop & Dock Settings" : {
+
+    },
+    "Open Download Page" : {
+
+    },
+    "Open Download Page…" : {
+
+    },
+    "Open Login Items Settings" : {
+
+    },
+    "Open Login Items Settings…" : {
+
+    },
+    "Open Machine Settings…" : {
+
+    },
+    "Open Settings at ssh by Name" : {
+
+    },
+    "Open a Terminal window signed in to the machine" : {
+
+    },
+    "Open a connection in the machine" : {
+
+    },
+    "Open in Terminal" : {
+
+    },
+    "Open in VS Code" : {
+
+    },
+    "Open the account’s page in your browser" : {
+
+    },
+    "Open the machine in VS Code over SSH" : {
+
+    },
+    "OpenGL" : {
+
+    },
+    "Opening" : {
+
+    },
+    "Opening the pairing window…" : {
+
+    },
+    "Open…" : {
+
+    },
+    "Operation" : {
+
+    },
+    "Operator" : {
+
+    },
+    "Optional" : {
+
+    },
+    "Optional. OSMates keeps it in your Keychain, and types it to sign in." : {
+
+    },
+    "Or set it up anew with cloud-init, as Linux from a Disk Image does." : {
+
+    },
+    "Organization" : {
+
+    },
+    "Organization Images" : {
+
+    },
+    "Organization images" : {
+
+    },
+    "Origin" : {
+
+    },
+    "Other Addresses" : {
+
+    },
+    "Other Disks" : {
+
+    },
+    "Other Machine…" : {
+
+    },
+    "Other Systems…" : {
+
+    },
+    "Other machines use a host-only network of this name." : {
+
+    },
+    "Other machines use a shared network of this name." : {
+
+    },
+    "Outcome" : {
+
+    },
+    "Output" : {
+
+    },
+    "Overview" : {
+
+    },
+    "PATH" : {
+
+    },
+    "Package Registries" : {
+
+    },
+    "Pair" : {
+
+    },
+    "Pair a Mac" : {
+
+    },
+    "Pair a Mac…" : {
+
+    },
+    "Pair the two Macs again in Settings > Remote." : {
+
+    },
+    "Pair with a Mac" : {
+
+    },
+    "Pair with a Mac that has Pair a Mac… open" : {
+
+    },
+    "Paired Macs" : {
+
+    },
+    "Paired with “%@”. Confirm on it that this Mac said so." : {
+
+    },
+    "Paired with “%@”. Its machines show under Remote Macs in the library." : {
+
+    },
+    "Panic and memory reports" : {
+
+    },
+    "Parameter" : {
+
+    },
+    "Partly for its session" : {
+
+    },
+    "Partly until %@" : {
+
+    },
+    "Passkey for %@" : {
+
+    },
+    "Password" : {
+
+    },
+    "Password of “%@”" : {
+
+    },
+    "Paste a UUID such as B6D43842-9000-753E-9406-B310EAFA2B1E." : {
+
+    },
+    "Paste the system UUID Prepare for OSMates printed, or give it a new identity." : {
+
+    },
+    "Pause" : {
+
+    },
+    "Pause the agent and use the machine yourself" : {
+
+    },
+    "Paused" : {
+
+    },
+    "Paused: the Mac is asleep" : {
+
+    },
+    "Paused: the Mac’s disk is full" : {
+
+    },
+    "Paused: the Mac’s disk is nearly full" : {
+
+    },
+    "Paused: the TPM cannot save its state" : {
+
+    },
+    "Permissions" : {
+
+    },
+    "Permissions May Be Out of Date" : {
+
+    },
+    "Placeholder in %@" : {
+
+    },
+    "Plan" : {
+
+    },
+    "Plays on %@" : {
+
+    },
+    "Plays on the Mac’s output when the machine plays" : {
+
+    },
+    "Pointer of “%@”" : {
+
+    },
+    "Pointer, in Display Pixels" : {
+
+    },
+    "Port" : {
+
+    },
+    "Port %@ of the tailnet name already serves %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Port %1$@ of the tailnet name already serves %2$@"
+          }
+        }
+      }
+    },
+    "Port Forwards" : {
+
+    },
+    "Ports" : {
+
+    },
+    "Power" : {
+
+    },
+    "Power the machine’s process draws on the Mac." : {
+
+    },
+    "Preferred by macOS" : {
+
+    },
+    "Prepare the Old Machine" : {
+
+    },
+    "Preparing" : {
+
+    },
+    "Press the button at %@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Press the button at %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Press ⌃⌥ to release the keyboard" : {
+
+    },
+    "Previous" : {
+
+    },
+    "Print Screen" : {
+
+    },
+    "Privacy" : {
+
+    },
+    "Privacy Policy" : {
+
+    },
+    "Pro" : {
+
+    },
+    "Pro keeps credentials out of your machines, exports recordings and agent trajectories, and runs a test matrix. OSMates Free is for any use and needs no account." : {
+
+    },
+    "Pro stays, for good, on every release dated up to the end of your first year of updates and within each later one. A later release runs as Free unless you renew before it comes out." : {
+
+    },
+    "Pro updates" : {
+
+    },
+    "Pro updates through" : {
+
+    },
+    "Problems" : {
+
+    },
+    "Problems Only" : {
+
+    },
+    "Process ID" : {
+
+    },
+    "Processor Name" : {
+
+    },
+    "Product Key" : {
+
+    },
+    "Program" : {
+
+    },
+    "Program in the Machine" : {
+
+    },
+    "Programs OSMates starts in a machine find the placeholder in this variable." : {
+
+    },
+    "Programs in This Machine May Ask for Snapshots, Reverts and Restarts" : {
+
+    },
+    "Programs in the machine" : {
+
+    },
+    "Programs in this machine can change files this Mac runs later, such as git hooks and editor tasks. Turn on Read Only, or copy the repository in as a workspace instead." : {
+
+    },
+    "Programs in “%@” hold a placeholder. OSMates puts the value in its place on requests to the credential’s hosts." : {
+
+    },
+    "Programs on this Mac that trust localhost, such as browsers and sign-in redirects, reach what the machine serves there. Only this Mac reaches these ports." : {
+
+    },
+    "Protocol" : {
+
+    },
+    "Public Keys" : {
+
+    },
+    "Published By" : {
+
+    },
+    "Pull a template" : {
+
+    },
+    "Push a template" : {
+
+    },
+    "Pushing templates" : {
+
+    },
+    "Put a disc image in the machine’s drive" : {
+
+    },
+    "QR code of the link" : {
+
+    },
+    "Query Parameter" : {
+
+    },
+    "Quick Look" : {
+
+    },
+    "Quit" : {
+
+    },
+    "Quit Agent" : {
+
+    },
+    "Quitting OSMates from its library stops no machine. Quitting a machine, with ⌘Q in its window or from its Dock icon, does what you choose here. Logging out or restarting the Mac never asks: it suspends machines that can be suspended, unless you choose Shut Down." : {
+
+    },
+    "RAM" : {
+
+    },
+    "Range" : {
+
+    },
+    "Reach it by name with ssh" : {
+
+    },
+    "Reached with .osmates" : {
+
+    },
+    "Read %@ on this Mac" : {
+
+    },
+    "Read Only" : {
+
+    },
+    "Read Only for “%@”" : {
+      "comment" : "A shared folder's Read Only switch"
+    },
+    "Read Only, %@" : {
+
+    },
+    "Read a file" : {
+
+    },
+    "Read a job’s output" : {
+
+    },
+    "Read a snapshot’s screen" : {
+
+    },
+    "Read and write its files" : {
+
+    },
+    "Read its details" : {
+
+    },
+    "Read its limits" : {
+
+    },
+    "Read logs" : {
+
+    },
+    "Read the clipboard" : {
+
+    },
+    "Read the screen’s text" : {
+
+    },
+    "Read the steps recorded since it opened" : {
+
+    },
+    "Read the system’s details" : {
+
+    },
+    "Reading OSMates’ logs…" : {
+
+    },
+    "Reading This Mac’s Edition" : {
+
+    },
+    "Reading agent activity…" : {
+
+    },
+    "Reading reports…" : {
+
+    },
+    "Reading the Account’s Macs" : {
+
+    },
+    "Reading the Key" : {
+
+    },
+    "Reading the Machine" : {
+
+    },
+    "Reading the guest logs of “%@”…" : {
+
+    },
+    "Reading the machine" : {
+
+    },
+    "Reading the machines…" : {
+
+    },
+    "Reading the machine…" : {
+
+    },
+    "Reading the recording…" : {
+
+    },
+    "Reading the settings" : {
+
+    },
+    "Reading the trail: %lld records" : {
+
+    },
+    "Reading the trail’s machines…" : {
+
+    },
+    "Ready for %@" : {
+
+    },
+    "Reason" : {
+
+    },
+    "Record" : {
+
+    },
+    "Record Agent Sessions" : {
+
+    },
+    "Recorded" : {
+
+    },
+    "Recording" : {
+
+    },
+    "Recording ended" : {
+
+    },
+    "Recording export" : {
+
+    },
+    "Recording removed" : {
+
+    },
+    "Recording started" : {
+
+    },
+    "Recording was turned off." : {
+
+    },
+    "Recordings" : {
+
+    },
+    "Recordings Can’t Be Read" : {
+
+    },
+    "Records" : {
+
+    },
+    "Records %@ to %@ of %@, removed %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Records %1$@ to %2$@ of %3$@, removed %4$@"
+          }
+        }
+      }
+    },
+    "Records Not Written" : {
+
+    },
+    "Records could not be written" : {
+
+    },
+    "Refused" : {
+
+    },
+    "Region" : {
+
+    },
+    "Region, keyboards and time zone start at this Mac's settings. Another display language needs Microsoft's ISO in that language." : {
+
+    },
+    "Register" : {
+
+    },
+    "Relaunch" : {
+
+    },
+    "Release the button at %@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Release the button at %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Reload" : {
+
+    },
+    "Remembered" : {
+
+    },
+    "Remote" : {
+
+    },
+    "Remote Login" : {
+
+    },
+    "Remote Macs" : {
+
+    },
+    "Remove" : {
+
+    },
+    "Remove %@" : {
+
+    },
+    "Remove Destination" : {
+
+    },
+    "Remove Host" : {
+
+    },
+    "Remove Shared Folder" : {
+
+    },
+    "Remove a credential" : {
+
+    },
+    "Remove a runner pool" : {
+
+    },
+    "Remove the Authority" : {
+
+    },
+    "Remove the passkey “%@”?" : {
+
+    },
+    "Remove this Mac from the account?" : {
+
+    },
+    "Remove “%@”" : {
+
+    },
+    "Remove “%@” from the account?" : {
+
+    },
+    "Remove “%@”?" : {
+
+    },
+    "Remove “%@”…" : {
+
+    },
+    "Removed" : {
+
+    },
+    "Removed by Retention" : {
+
+    },
+    "Removed from %@" : {
+
+    },
+    "Removed: %@" : {
+
+    },
+    "Removes" : {
+
+    },
+    "Removes OSMates’ entry from %@’s settings." : {
+
+    },
+    "Remove…" : {
+
+    },
+    "Rename" : {
+
+    },
+    "Rename “%@”" : {
+
+    },
+    "Renamed" : {
+
+    },
+    "Rename…" : {
+
+    },
+    "Renew a paired Mac’s key" : {
+
+    },
+    "Renewed late" : {
+
+    },
+    "Replace the Value" : {
+
+    },
+    "Report" : {
+
+    },
+    "Report a Problem…" : {
+
+    },
+    "Report to %@" : {
+
+    },
+    "Report to Your Team" : {
+
+    },
+    "Reports" : {
+
+    },
+    "Reports Itself As" : {
+
+    },
+    "Reports appear here before and after OSMates sends them." : {
+
+    },
+    "Reports itself as %@." : {
+
+    },
+    "Reports never name your machines, files or accounts, hold nothing from inside your machines, and carry no identifier." : {
+
+    },
+    "Reports to %@" : {
+
+    },
+    "Reports to your organization’s team" : {
+
+    },
+    "Request %@" : {
+
+    },
+    "Requests from the machine limited" : {
+
+    },
+    "Requests from the machine refused" : {
+
+    },
+    "Requests with its placeholder are refused from now on." : {
+
+    },
+    "Required" : {
+
+    },
+    "Requires OSMates Pro." : {
+
+    },
+    "Requires OSMates Team." : {
+
+    },
+    "Resize the display" : {
+
+    },
+    "Resources" : {
+
+    },
+    "Restart" : {
+
+    },
+    "Restart Later" : {
+
+    },
+    "Restart When Not Responding" : {
+
+    },
+    "Restart when not responding" : {
+
+    },
+    "Restart “%@”" : {
+
+    },
+    "Restart “%@” to limit its network?" : {
+
+    },
+    "Restarted by itself" : {
+
+    },
+    "Result" : {
+
+    },
+    "Resume" : {
+
+    },
+    "Resume Agent" : {
+
+    },
+    "Resume a creation" : {
+
+    },
+    "Resume it first." : {
+
+    },
+    "Resume it to change its disc." : {
+
+    },
+    "Resume it to reach it with ssh." : {
+
+    },
+    "Resumed from its saved memory" : {
+
+    },
+    "Retention" : {
+
+    },
+    "Retention removed a file" : {
+
+    },
+    "Retina" : {
+
+    },
+    "Return the machine to the selected snapshot" : {
+
+    },
+    "Return the machine to where it was before the agent’s session" : {
+
+    },
+    "Revert" : {
+
+    },
+    "Revert to a snapshot" : {
+
+    },
+    "Revert “%@” to “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Revert “%1$@” to “%2$@”?"
+          }
+        }
+      }
+    },
+    "Reverting" : {
+
+    },
+    "Reverting to it puts back the snapshot’s disk, and the machine stays stopped." : {
+
+    },
+    "Reverting to it restarts the machine from the snapshot’s disk." : {
+
+    },
+    "Reverting to it returns the machine to this moment, with its apps open." : {
+
+    },
+    "Revert…" : {
+
+    },
+    "Revoke" : {
+
+    },
+    "Revoke Everything" : {
+
+    },
+    "Revoke Everything for %@…" : {
+
+    },
+    "Revoke a Remote token" : {
+
+    },
+    "Revoke a credential" : {
+
+    },
+    "Revoke an agent’s access" : {
+
+    },
+    "Revoke everything %@ may do?" : {
+
+    },
+    "Revoke on Every Machine" : {
+
+    },
+    "Revoke on Every Machine…" : {
+
+    },
+    "Revoke the cloud client “%@”?" : {
+
+    },
+    "Revoke the credential on the selected machine" : {
+
+    },
+    "Revoke the token “%@”?" : {
+
+    },
+    "Revoke “%@”" : {
+
+    },
+    "Revoke “%@” on every machine?" : {
+
+    },
+    "Revoke “%@”…" : {
+
+    },
+    "Revoke…" : {
+
+    },
+    "Root and administrators in “%@” run osmates-agent host, and so can agents allowed to run programs as an administrator in it. A revert saves “%@” first as its snapshot policy says." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Root and administrators in “%1$@” run osmates-agent host, and so can agents allowed to run programs as an administrator in it. A revert saves “%2$@” first as its snapshot policy says."
+          }
+        }
+      }
+    },
+    "Rosetta" : {
+
+    },
+    "Rosetta for Linux isn’t installed on this Mac." : {
+
+    },
+    "Run Machines in the Background" : {
+
+    },
+    "Run a program" : {
+
+    },
+    "Run in a throwaway clone" : {
+
+    },
+    "Run programs as an account that is not an administrator" : {
+
+    },
+    "Run programs as an administrator or the system" : {
+
+    },
+    "Run programs as an administrator, “%@” or the system" : {
+
+    },
+    "Run x86_64 Programs with Rosetta" : {
+
+    },
+    "Running" : {
+
+    },
+    "Running Networks" : {
+
+    },
+    "Runs %@" : {
+
+    },
+    "Runs Direct3D 9 to 12 and Vulkan on the Mac’s GPU. Suspending the machine or taking a snapshot with memory restarts the GPU, and most open apps quit, as Windows’ own apps draw with it too. Turn it off if Windows shows a black or frozen screen; Windows then draws with its processors." : {
+
+    },
+    "Runs OSMates %@; suspend or quit it to finish the update" : {
+
+    },
+    "Runs from a spec file. Start it again from its file or its window." : {
+
+    },
+    "SSH" : {
+
+    },
+    "SSH Command" : {
+
+    },
+    "SSH takes keys, never the password: these, and a key OSMates gives the machine for Open in Terminal and the command line." : {
+
+    },
+    "Save" : {
+
+    },
+    "Save Preparation Disc…" : {
+
+    },
+    "Save a copy of one of the machine’s disks" : {
+
+    },
+    "Save the machine as it is now" : {
+
+    },
+    "Save the machine, then install the macOS update Software Update offers it" : {
+
+    },
+    "Save the machine’s memory on this Mac and turn it off" : {
+
+    },
+    "Save the machine’s memory on “%@” and turn it off" : {
+
+    },
+    "Save the recording as a folder others can read" : {
+
+    },
+    "Saved" : {
+
+    },
+    "Saved In" : {
+
+    },
+    "Saved Memory" : {
+
+    },
+    "Saved before OSMates %@ first started it" : {
+
+    },
+    "Saved before OSMates installed Windows drivers %@" : {
+
+    },
+    "Saved before OSMates updated the firmware to EDK2 %@" : {
+
+    },
+    "Saved before Update macOS installed %@" : {
+
+    },
+    "Saved before Update macOS installed an update" : {
+
+    },
+    "Saved before a program in the machine reverted to %@" : {
+
+    },
+    "Saved before reverting to “%@”" : {
+
+    },
+    "Saved before undoing %@’s session" : {
+
+    },
+    "Saved memory discarded" : {
+
+    },
+    "Saved while Software Update offered a macOS update" : {
+
+    },
+    "Saved while Software Update offered macOS %@" : {
+
+    },
+    "Save…" : {
+
+    },
+    "Saving" : {
+
+    },
+    "Saving Memory" : {
+
+    },
+    "Saving the machine…" : {
+
+    },
+    "Scan the code with the phone’s camera, or open the link on the computer. Then name the passkey and confirm with Face ID, Touch ID or the device’s code." : {
+
+    },
+    "Scheduled" : {
+
+    },
+    "Scheduled snapshot" : {
+
+    },
+    "Screen" : {
+
+    },
+    "Screen of %@" : {
+
+    },
+    "Screen of step %lld, %lld by %lld pixels" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Screen of step %1$lld, %2$lld by %3$lld pixels"
+          }
+        }
+      }
+    },
+    "Screen of step %lld, %lld by %lld pixels, unchanged since the step before" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Screen of step %1$lld, %2$lld by %3$lld pixels, unchanged since the step before"
+          }
+        }
+      }
+    },
+    "Screen of “%@”" : {
+
+    },
+    "Screen, unchanged" : {
+
+    },
+    "Screens and Output" : {
+
+    },
+    "Screens, Output and Video" : {
+
+    },
+    "Screenshot" : {
+
+    },
+    "Scroll Lock" : {
+
+    },
+    "Scroll at %@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Scroll at %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Search" : {
+
+    },
+    "Search Activity" : {
+
+    },
+    "Search Components" : {
+
+    },
+    "Search Credentials" : {
+
+    },
+    "Search Machines" : {
+
+    },
+    "Search Permissions" : {
+
+    },
+    "Search Recordings" : {
+
+    },
+    "Seats in %@" : {
+
+    },
+    "Secure Boot" : {
+
+    },
+    "Secure Boot is set for Linux machines made from a disk image on Apple Virtualization." : {
+
+    },
+    "Security Key" : {
+
+    },
+    "See Plans" : {
+
+    },
+    "See its screen, state and logs" : {
+
+    },
+    "See what you viewed before" : {
+
+    },
+    "See what you viewed next" : {
+
+    },
+    "Select a component to see its license and notices." : {
+
+    },
+    "Send" : {
+
+    },
+    "Send Keys" : {
+
+    },
+    "Send crash reports" : {
+
+    },
+    "Send keys the Mac keeps for itself or lacks" : {
+
+    },
+    "Send usage statistics" : {
+
+    },
+    "Sent" : {
+
+    },
+    "Sent As" : {
+
+    },
+    "Serve MCP over HTTP on this Mac" : {
+
+    },
+    "Serving" : {
+
+    },
+    "Session" : {
+
+    },
+    "Session ended" : {
+
+    },
+    "Session started" : {
+
+    },
+    "Set Password…" : {
+
+    },
+    "Set Up Later" : {
+
+    },
+    "Set Up a Machine for Your Agents" : {
+
+    },
+    "Set the password" : {
+
+    },
+    "Setting Up Machines for Your Agents" : {
+
+    },
+    "Setting Up Xcode" : {
+
+    },
+    "Setting Up the Template" : {
+
+    },
+    "Setting up Xcode" : {
+
+    },
+    "Setting up the template" : {
+
+    },
+    "Settings" : {
+
+    },
+    "Settings Can’t Be Read" : {
+
+    },
+    "Share of the machine’s CPU time it did not spend waiting, over the last 5 seconds." : {
+
+    },
+    "Shared Folders" : {
+
+    },
+    "Shared Network" : {
+
+    },
+    "Shared folder not checked" : {
+
+    },
+    "Shared folders are for machines in the library." : {
+
+    },
+    "Shared with the Mac" : {
+
+    },
+    "Sharing" : {
+
+    },
+    "Show" : {
+
+    },
+    "Show Agent Activity" : {
+
+    },
+    "Show All Machines" : {
+
+    },
+    "Show Another Machine’s Records" : {
+
+    },
+    "Show Apps Only" : {
+
+    },
+    "Show Credentials" : {
+
+    },
+    "Show Desktop" : {
+
+    },
+    "Show Images" : {
+
+    },
+    "Show Library" : {
+
+    },
+    "Show New Machines Permissions" : {
+
+    },
+    "Show OSMates in the menu bar" : {
+
+    },
+    "Show Permissions for This Machine" : {
+
+    },
+    "Show Permissions of %@" : {
+
+    },
+    "Show Recordings" : {
+
+    },
+    "Show Reports" : {
+
+    },
+    "Show Reports…" : {
+
+    },
+    "Show Report…" : {
+
+    },
+    "Show Snapshots" : {
+
+    },
+    "Show This Machine’s Records" : {
+
+    },
+    "Show This Session" : {
+
+    },
+    "Show Window" : {
+
+    },
+    "Show a display of the machine in full screen on each screen, arranged as your Mac’s screens are." : {
+
+    },
+    "Show a link that adds a passkey on your phone or computer" : {
+
+    },
+    "Show all machines, select a credential and click Grant… to give it to this one." : {
+
+    },
+    "Show each app of the machine in a Mac window of its own, without the Windows desktop." : {
+
+    },
+    "Show every session’s records again" : {
+
+    },
+    "Show in Finder" : {
+
+    },
+    "Show in Library" : {
+
+    },
+    "Show in Recording" : {
+
+    },
+    "Show one machine’s recordings" : {
+
+    },
+    "Show one machine’s records" : {
+
+    },
+    "Show refusals, questions, failures, changed lines and the trail’s gaps" : {
+
+    },
+    "Show the apps without the desktop" : {
+
+    },
+    "Show the inspector" : {
+
+    },
+    "Show the machine in the library" : {
+
+    },
+    "Show the machine’s file in Finder" : {
+
+    },
+    "Show the machine’s overview or its snapshots" : {
+
+    },
+    "Show the machine’s snapshots" : {
+
+    },
+    "Show the machine’s whole desktop in its window again." : {
+
+    },
+    "Show the machine’s window" : {
+
+    },
+    "Show the recordings of agents’ sessions on the machine" : {
+
+    },
+    "Show the records of this span of time" : {
+
+    },
+    "Show the records of who did something" : {
+
+    },
+    "Show what agents did on the machine" : {
+
+    },
+    "Show “%@” in Library" : {
+
+    },
+    "Showing what it last sent." : {
+
+    },
+    "Shown while it runs" : {
+
+    },
+    "Shows the guest’s HDR picture on this Mac’s screen in its full brightness. Shut the machine down to change this." : {
+
+    },
+    "Shut Down" : {
+
+    },
+    "Shut Down and Compact" : {
+
+    },
+    "Shut down" : {
+
+    },
+    "Shut down “%@” to change 3D acceleration." : {
+
+    },
+    "Shut down “%@” to change its disk size." : {
+
+    },
+    "Shut down “%@” to change its hardware." : {
+
+    },
+    "Shut down “%@” to change its host name." : {
+
+    },
+    "Shut down “%@” to change its network." : {
+
+    },
+    "Shut down “%@” to update its firmware." : {
+
+    },
+    "Shut it down to compact the disk." : {
+
+    },
+    "Shut the machine down and start it again" : {
+
+    },
+    "Shutting Down" : {
+
+    },
+    "Sign In" : {
+
+    },
+    "Sign In Later" : {
+
+    },
+    "Sign In for OSMates Pro" : {
+
+    },
+    "Sign In…" : {
+
+    },
+    "Sign Out" : {
+
+    },
+    "Sign Out…" : {
+
+    },
+    "Sign in" : {
+
+    },
+    "Sign in to Windows, open the OSMATES drive and run Install OSMates." : {
+
+    },
+    "Sign in to macOS, open My Shared Files and run OSMates Agent.pkg." : {
+
+    },
+    "Sign in to the agent in Terminal the way its own guide says, then start it again." : {
+
+    },
+    "Sign in to “%@”?" : {
+      "comment" : "The site, as the guest names it"
+    },
+    "Sign in with the account that has your Pro or Team plan to use it on this Mac." : {
+
+    },
+    "Sign this Mac out and free its place for another Mac" : {
+
+    },
+    "Signal a program" : {
+
+    },
+    "Signature" : {
+
+    },
+    "Signature not valid" : {
+
+    },
+    "Signed" : {
+
+    },
+    "Signed By" : {
+
+    },
+    "Signed by Apple" : {
+
+    },
+    "Signed by its developer" : {
+
+    },
+    "Signed in" : {
+
+    },
+    "Signed in as %@." : {
+
+    },
+    "Signed in." : {
+
+    },
+    "Signed without a developer’s certificate" : {
+
+    },
+    "Signing Out" : {
+
+    },
+    "Since %@" : {
+
+    },
+    "Size" : {
+
+    },
+    "Snapshots" : {
+
+    },
+    "Some details may be out of date" : {
+
+    },
+    "Someone at the machine’s screen approves it within 60 seconds" : {
+
+    },
+    "Sound" : {
+
+    },
+    "Source" : {
+
+    },
+    "Span" : {
+
+    },
+    "Spotlight" : {
+
+    },
+    "Start" : {
+
+    },
+    "Start Again" : {
+
+    },
+    "Start From Disk" : {
+
+    },
+    "Start From Disk…" : {
+
+    },
+    "Start Without Network" : {
+
+    },
+    "Start a new conversation or open an earlier one" : {
+
+    },
+    "Start a program" : {
+
+    },
+    "Start at Login" : {
+
+    },
+    "Start in Recovery" : {
+
+    },
+    "Start in Recovery From Disk…" : {
+
+    },
+    "Start it first." : {
+
+    },
+    "Start it on “%@” from here, and the view opens again." : {
+
+    },
+    "Start it to reach it with ssh." : {
+
+    },
+    "Start once in macOS Recovery, to repair the disk or reinstall macOS" : {
+
+    },
+    "Start once with the firmware’s display, without Windows’ display driver" : {
+
+    },
+    "Start pairing" : {
+
+    },
+    "Start the machine" : {
+
+    },
+    "Start the machines set to start at login" : {
+
+    },
+    "Start when ready" : {
+
+    },
+    "Start with Basic Display" : {
+
+    },
+    "Start with a lowercase letter, then use lowercase letters, digits, - and _." : {
+
+    },
+    "Start “%@” from its disk?" : {
+
+    },
+    "Start “%@” in macOS Recovery from its disk?" : {
+
+    },
+    "Start, stop, clone, rename and delete it, and grow its disk" : {
+
+    },
+    "Started" : {
+
+    },
+    "Started %@" : {
+
+    },
+    "Starting" : {
+
+    },
+    "Starting macOS" : {
+
+    },
+    "Starting macOS for the first time" : {
+
+    },
+    "Starting “%@”…" : {
+
+    },
+    "Starts at this Mac's settings. An IPSW older than macOS 27 asks in Setup Assistant." : {
+
+    },
+    "Starts at this Mac's settings. User data that sets locale, timezone or keyboard wins over these." : {
+
+    },
+    "Starts the machine once it’s made, even if you quit OSMates." : {
+
+    },
+    "Starts when it’s ready, even if you quit OSMates." : {
+
+    },
+    "State" : {
+
+    },
+    "State changed" : {
+
+    },
+    "Status" : {
+
+    },
+    "Stays Behind" : {
+
+    },
+    "Step" : {
+
+    },
+    "Steps" : {
+
+    },
+    "Stop" : {
+
+    },
+    "Stop Creating" : {
+
+    },
+    "Stop Creating…" : {
+
+    },
+    "Stop compacting; the disk stays as it was" : {
+
+    },
+    "Stop creating the machine" : {
+
+    },
+    "Stop exporting; a file the export made is removed" : {
+
+    },
+    "Stop installing Windows on “%@”?" : {
+
+    },
+    "Stop installing macOS on “%@”?" : {
+
+    },
+    "Stop moving; the machine stays where it is" : {
+
+    },
+    "Stop pairing" : {
+
+    },
+    "Stop setting up “%@”?" : {
+
+    },
+    "Stop the agent’s work on this request" : {
+
+    },
+    "Stop the machine’s processors until you resume it" : {
+
+    },
+    "Stop waiting to start" : {
+
+    },
+    "Stopped" : {
+
+    },
+    "Stopping" : {
+
+    },
+    "Storage" : {
+
+    },
+    "Suspend" : {
+
+    },
+    "Suspended" : {
+
+    },
+    "Suspending" : {
+
+    },
+    "System" : {
+
+    },
+    "System UUID" : {
+
+    },
+    "System Volume" : {
+
+    },
+    "TCP %@" : {
+
+    },
+    "TCP and UDP" : {
+
+    },
+    "Tailnet Browser" : {
+
+    },
+    "Tailscale" : {
+
+    },
+    "Tailscale didn’t add the funnel: %@" : {
+
+    },
+    "Tailscale didn’t give a certificate: %@" : {
+
+    },
+    "Tailscale isn’t installed on this Mac" : {
+
+    },
+    "Tailscale’s command failed: %@" : {
+
+    },
+    "Take Control" : {
+
+    },
+    "Take Snapshot" : {
+
+    },
+    "Take Snapshot Anyway" : {
+
+    },
+    "Take Snapshot Without Memory" : {
+
+    },
+    "Take Snapshot…" : {
+
+    },
+    "Take a snapshot" : {
+
+    },
+    "Take a snapshot of “%@”" : {
+
+    },
+    "Take a snapshot to save this machine as it is now." : {
+
+    },
+    "Take and revert snapshots" : {
+
+    },
+    "Take back what the agent may do on the machine" : {
+
+    },
+    "Take or give back control" : {
+
+    },
+    "Take the disc out of the machine’s drive" : {
+
+    },
+    "Take the machine" : {
+
+    },
+    "Take the workspace’s changes" : {
+
+    },
+    "Taken as you opened %@ at %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Taken as you opened %1$@ at %2$@"
+          }
+        }
+      }
+    },
+    "Taken by %@" : {
+
+    },
+    "Taken by you" : {
+
+    },
+    "Takes effect when “%@” starts." : {
+
+    },
+    "Taking Snapshot" : {
+
+    },
+    "Target of “%@”" : {
+
+    },
+    "Team" : {
+
+    },
+    "Template" : {
+
+    },
+    "Template Since" : {
+
+    },
+    "Templates" : {
+
+    },
+    "Temporary" : {
+
+    },
+    "Terminal" : {
+
+    },
+    "Terms of Service" : {
+
+    },
+    "Test matrix" : {
+
+    },
+    "Text" : {
+
+    },
+    "That isn’t the code. ^[%lld try](inflect: true) left." : {
+
+    },
+    "The Access Limit did not change" : {
+
+    },
+    "The Account’s Macs" : {
+
+    },
+    "The Agent Says" : {
+
+    },
+    "The ISO image of Windows 11 for Arm, from Microsoft" : {
+
+    },
+    "The Image's Language" : {
+
+    },
+    "The Mac couldn’t be removed from the account." : {
+
+    },
+    "The Mac couldn’t be unpaired." : {
+
+    },
+    "The Mac is asleep." : {
+
+    },
+    "The Mac plays nothing from this machine" : {
+
+    },
+    "The Mac’s camera did not start" : {
+
+    },
+    "The Mac’s disk is full." : {
+
+    },
+    "The Mac’s disk is nearly full." : {
+
+    },
+    "The Mac’s microphone did not start" : {
+
+    },
+    "The OSMATES disc holds OSMates' agent and the preparation." : {
+
+    },
+    "The OSMates engine lacks this for Linux." : {
+
+    },
+    "The Recording Can’t Be Read" : {
+
+    },
+    "The Super key, alone." : {
+
+    },
+    "The TPM cannot save its state." : {
+
+    },
+    "The Trail Can’t Be Checked" : {
+
+    },
+    "The Trail’s Machines Can’t Be Read" : {
+
+    },
+    "The Update Is Not Finished" : {
+
+    },
+    "The View of “%@” Broke Off" : {
+
+    },
+    "The View of “%@” Ended" : {
+
+    },
+    "The account cannot be root." : {
+
+    },
+    "The account couldn’t be checked." : {
+
+    },
+    "The account has no Mac yet." : {
+
+    },
+    "The account has no Pro or Team plan, so this Mac runs Free." : {
+
+    },
+    "The account service doesn’t take reports from Macs yet." : {
+
+    },
+    "The account’s Macs are all in use: %@. This Mac runs Free until one of them is removed from the account, and machines that run keep running." : {
+
+    },
+    "The account’s plan runs on a few Macs at a time. Removing a Mac frees its place and signs it out. A Mac activated without internet keeps its place until its file runs out." : {
+
+    },
+    "The account’s plan runs on up to %lld Macs. Removing a Mac frees its place and signs it out. A Mac activated without internet keeps its place until its file runs out." : {
+
+    },
+    "The activation file couldn’t be imported." : {
+
+    },
+    "The address is not the name’s" : {
+
+    },
+    "The agent ended its turn: %@." : {
+
+    },
+    "The agent finished." : {
+
+    },
+    "The agent keeps what Always and Never mean, and for how long." : {
+
+    },
+    "The agent ran out of room for its answer." : {
+
+    },
+    "The agent reached its limit of steps for one request." : {
+
+    },
+    "The agent refused to go on." : {
+
+    },
+    "The agent runs as you, signed in its own way. OSMates gives it no key or password." : {
+
+    },
+    "The agent says" : {
+
+    },
+    "The agent was not resumed" : {
+
+    },
+    "The agent works in this folder on your Mac." : {
+
+    },
+    "The agent’s session did not end" : {
+
+    },
+    "The agent’s session ended." : {
+
+    },
+    "The agent’s session was not undone" : {
+
+    },
+    "The answer named an address on a private network" : {
+
+    },
+    "The authority was not removed from “%@”" : {
+
+    },
+    "The camera light comes on while the machine uses the camera. While an agent drives the machine, the machine sees black. Clones start with the camera off." : {
+
+    },
+    "The client it is for" : {
+
+    },
+    "The cloud client couldn’t be revoked." : {
+
+    },
+    "The command line can also check a copy of the trail kept elsewhere, such as in Time Machine." : {
+
+    },
+    "The command’s output shows in the agent’s own terminal." : {
+
+    },
+    "The connection names no server" : {
+
+    },
+    "The credential’s grant to the machine ended" : {
+
+    },
+    "The desktop signs in by itself at each start. The password unlocks its screen and answers admin prompts, and OSMates doesn’t keep it." : {
+
+    },
+    "The device key couldn’t be read." : {
+
+    },
+    "The disk can grow past the %@ free on the volume." : {
+
+    },
+    "The disk grew to %@." : {
+
+    },
+    "The disk is at its largest size, %@." : {
+
+    },
+    "The disk of “%@” is being changed. Wait for it, or cancel it." : {
+
+    },
+    "The disk of “%@” is being compacted. Try again once it’s done." : {
+
+    },
+    "The disk of “%@” was not compacted" : {
+
+    },
+    "The disks of “%@” return to %@. Changes since then are lost, yours included." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The disks of “%1$@” return to %2$@. Changes since then are lost, yours included."
+          }
+        }
+      }
+    },
+    "The display didn’t change to %@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The display didn’t change to %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "The display language's region, as this Mac's region has no format in Windows." : {
+
+    },
+    "The draft failed: %@" : {
+
+    },
+    "The draft mixed up the system and its image. Try other words, or choose a system below." : {
+
+    },
+    "The draft named “%@”, which OSMates can’t make. Try other words, or choose a system below." : {
+
+    },
+    "The firmware is EDK2 %@ already." : {
+
+    },
+    "The firmware is EDK2 %@ now." : {
+
+    },
+    "The firmware starts only a boot loader signed with Apple’s default keys, such as the shim of Debian, Ubuntu or Fedora, and most distributions then load only signed kernel modules. Turn it off to start an unsigned loader or kernel module." : {
+
+    },
+    "The first one that signs in" : {
+
+    },
+    "The first time one asks, OSMates asks you." : {
+
+    },
+    "The frame failed a link-layer check" : {
+
+    },
+    "The guest agent did not write the machine’s cached data out first, so it holds only what was on the disk, as after a power cut." : {
+
+    },
+    "The guest decides what this does; a Linux console usually restarts." : {
+
+    },
+    "The guest sees this name from the machine’s next start." : {
+
+    },
+    "The guest’s display driver draws one display." : {
+
+    },
+    "The gzip file cannot be read: %@." : {
+
+    },
+    "The host name is the machine’s name in ssh, and Windows takes it as its computer name, %@." : {
+
+    },
+    "The host name is the machine’s name in ssh." : {
+
+    },
+    "The host name is the machine’s name on the network and in ssh." : {
+
+    },
+    "The host name is the machine’s name on the network." : {
+
+    },
+    "The image has no locale for this Mac's language, so it keeps its own." : {
+
+    },
+    "The image is downloaded and checked against its digest before the machine appears." : {
+
+    },
+    "The image's" : {
+
+    },
+    "The image's disk is %@, so the machine's disk takes that size." : {
+
+    },
+    "The installation stopped, as when the Mac restarts. Resume starts it over." : {
+
+    },
+    "The keychain was told not to give this Mac’s key to OSMates. Choose Allow… to be asked again, or make a new key, which every paired Mac pairs with again." : {
+
+    },
+    "The last %lld days" : {
+
+    },
+    "The last %lld hours" : {
+
+    },
+    "The last hour" : {
+
+    },
+    "The last report the team took, exactly as it went on %@." : {
+
+    },
+    "The last report the team took, exactly as it went." : {
+
+    },
+    "The link for a passkey couldn’t be made." : {
+
+    },
+    "The link works once, until %@. The device must be in your tailnet." : {
+
+    },
+    "The login keychain doesn’t read this Mac’s key. A new key works once every paired Mac pairs again." : {
+
+    },
+    "The login keychain is locked, or won’t give OSMates this Mac’s sign-in without asking, so the account can’t be checked. Log in at this Mac once, or activate it without internet." : {
+
+    },
+    "The machine" : {
+
+    },
+    "The machine ID is derived from this Mac’s hardware UUID, which never leaves the Mac. The file holds this Mac’s plan, and its place on the account, until the day it names." : {
+
+    },
+    "The machine can start again while its disk exports." : {
+
+    },
+    "The machine changes to %@ once its OSMates agent answers." : {
+
+    },
+    "The machine changes to %@ once someone’s desktop is on its screen again." : {
+
+    },
+    "The machine could not be created" : {
+
+    },
+    "The machine didn’t set up Rosetta: %@" : {
+
+    },
+    "The machine didn’t take the password. Sign in at the machine’s window on its own Mac." : {
+
+    },
+    "The machine has no camera" : {
+
+    },
+    "The machine has no display." : {
+
+    },
+    "The machine hasn’t mounted it: %@" : {
+
+    },
+    "The machine hears %@" : {
+
+    },
+    "The machine hears no microphone" : {
+
+    },
+    "The machine hears the Mac’s microphone" : {
+
+    },
+    "The machine hears the Mac’s microphone when it records" : {
+
+    },
+    "The machine is deleted." : {
+
+    },
+    "The machine is off, so only its disks are saved." : {
+
+    },
+    "The machine is paused and can’t write what it holds, so its disks are saved as after a power cut." : {
+
+    },
+    "The machine isn’t in your OSMates library anymore." : {
+
+    },
+    "The machine lacked %@, so its set-up left them." : {
+
+    },
+    "The machine restarts from the snapshot’s disk." : {
+
+    },
+    "The machine resumes where it was then." : {
+
+    },
+    "The machine sees %@" : {
+
+    },
+    "The machine sees the Mac’s camera" : {
+
+    },
+    "The machine sees the Mac’s camera when it uses its camera" : {
+
+    },
+    "The machine sent from an address that is not its own" : {
+
+    },
+    "The machine starts with %@." : {
+
+    },
+    "The machine stops at once, as a computer that loses power does. Unsaved work in it is lost." : {
+
+    },
+    "The machine was deleted." : {
+
+    },
+    "The machine writes what it holds to its disks first, and reverting to it starts it again." : {
+
+    },
+    "The machine’s disk, snapshots, saved memory and firmware. Blocks a snapshot shares with the disk count in both; the Snapshots view says what deleting one frees." : {
+
+    },
+    "The machine’s memory and what OSMates needs beside it, as Activity Monitor counts them." : {
+
+    },
+    "The machine’s name in ssh. FreeBSD keeps its own host name." : {
+
+    },
+    "The machine’s name in ssh. Windows keeps its own computer name, which you change in its Settings > System > About." : {
+
+    },
+    "The machine’s name in ssh. macOS keeps its own computer name, which you change in its System Settings > General > Sharing." : {
+
+    },
+    "The machine’s name on the network and in ssh. A new host name reaches the guest at its next start." : {
+
+    },
+    "The machine’s network access is blocked" : {
+
+    },
+    "The name is answered on the machine’s network" : {
+
+    },
+    "The name is what the client calls itself. Allow it only if you just added OSMates as a connector there and its codes go where you expect. It asks you again before it uses a machine." : {
+
+    },
+    "The name it sent is not allowed or not at that address" : {
+
+    },
+    "The name “%@” is already taken." : {
+
+    },
+    "The network is off" : {
+
+    },
+    "The new device key couldn’t be made." : {
+
+    },
+    "The new machine starts as the template is, with its settings, and shares its disk until either writes." : {
+
+    },
+    "The newest macOS this Mac runs: %@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The newest macOS this Mac runs: %1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "The other Mac shows this Mac’s key beside the code." : {
+
+    },
+    "The paired Mac doesn’t list it now. Open it again from Remote Macs in the library." : {
+
+    },
+    "The password signs in at the console and answers admin prompts, and OSMates doesn’t keep it." : {
+
+    },
+    "The passwords differ." : {
+
+    },
+    "The permission was not revoked" : {
+
+    },
+    "The plan of %@ doesn’t include its Macs." : {
+
+    },
+    "The pointer works on Display 1 only. OSMates reads the display layout of X11, GNOME, Plasma and Hyprland desktops." : {
+
+    },
+    "The pointer works on Display 1 until the guest agent runs." : {
+
+    },
+    "The pointer works once the guest agent runs." : {
+
+    },
+    "The program in the machine names the user, and sends the placeholder as its password." : {
+
+    },
+    "The request is ambiguous or names another host" : {
+
+    },
+    "The screen is not a PNG of %lld by %lld pixels, so it is not shown." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The screen is not a PNG of %1$lld by %2$lld pixels, so it is not shown."
+          }
+        }
+      }
+    },
+    "The security key of “%@” makes no second passkey for this site." : {
+
+    },
+    "The service could not be reached safely" : {
+
+    },
+    "The set-up stopped, as when the Mac restarts. Resume starts it again." : {
+
+    },
+    "The setting did not change." : {
+
+    },
+    "The share “%@” is left out: a machine can’t take it." : {
+
+    },
+    "The sheet now shows what it may do there, with your changes on it. Check them, then save again." : {
+
+    },
+    "The sign-in didn’t finish." : {
+
+    },
+    "The snapshot did not change" : {
+
+    },
+    "The snapshot of “%@” was not taken" : {
+
+    },
+    "The snapshot was not deleted" : {
+
+    },
+    "The snapshot was not renamed" : {
+
+    },
+    "The snapshot’s screen could not be shown" : {
+
+    },
+    "The system volume didn’t grow yet: %@. It tries again at the next start." : {
+
+    },
+    "The system volume didn’t grow: %@." : {
+
+    },
+    "The tailnet browser couldn’t change." : {
+
+    },
+    "The team removed this Mac. It asks again after you next sign in." : {
+
+    },
+    "The token couldn’t be made." : {
+
+    },
+    "The token couldn’t be revoked." : {
+
+    },
+    "The trail began %@" : {
+
+    },
+    "The trajectory, its images, trees, casts and videos go into a new folder." : {
+
+    },
+    "The update goes on in the machine if you close this." : {
+
+    },
+    "The value goes only to these hosts, over HTTPS. A host is an exact name; add :port for a port other than 443." : {
+
+    },
+    "The value goes to your Keychain and is never shown again. A machine you grant it to holds only a placeholder." : {
+
+    },
+    "Then OSMates Runs" : {
+
+    },
+    "Then reload %@ and start osmates in its list of MCP servers." : {
+
+    },
+    "Then restart %@." : {
+
+    },
+    "Then start a new %@ session." : {
+
+    },
+    "There is no such region." : {
+
+    },
+    "There is no such time zone." : {
+
+    },
+    "These settings are for Windows machines." : {
+
+    },
+    "These settings are for machines OSMates sets up from an image." : {
+
+    },
+    "Thinking" : {
+
+    },
+    "This Copy Only" : {
+
+    },
+    "This ISO holds %@." : {
+
+    },
+    "This ISO installs %@." : {
+
+    },
+    "This Mac" : {
+
+    },
+    "This Mac can’t run virtual machines." : {
+
+    },
+    "This Mac connects to it at %@" : {
+
+    },
+    "This Mac couldn’t sign out." : {
+
+    },
+    "This Mac doesn’t install or run macOS %lld, which needs macOS 26.6 or later. Update this Mac, or choose an IPSW file of macOS 26 in Other Systems." : {
+
+    },
+    "This Mac doesn’t install or run macOS 27, which needs macOS 26.6 or later." : {
+
+    },
+    "This Mac doesn’t offer 3D acceleration on Apple Virtualization, which needs macOS 27 or later, so the machine starts on the 2D display." : {
+
+    },
+    "This Mac doesn’t offer 3D acceleration on Apple Virtualization, which needs macOS 27 or later, so the machine starts on the 2D display. Desktops made on the OSMates engine have it." : {
+
+    },
+    "This Mac doesn’t offer 3D acceleration on Apple Virtualization, which needs macOS 27 or later." : {
+
+    },
+    "This Mac doesn’t offer 3D acceleration on Apple Virtualization, which needs macOS 27 or later. Desktops made on the OSMates engine have it." : {
+
+    },
+    "This Mac doesn’t offer 3D acceleration on Apple Virtualization, which needs macOS 27 or later. The OSMates engine has it." : {
+
+    },
+    "This Mac doesn’t offer Secure Boot on Apple Virtualization, which needs macOS 27 or later." : {
+
+    },
+    "This Mac doesn’t offer Secure Boot on Apple Virtualization, which needs macOS 27 or later. Turn it off to start the machine." : {
+
+    },
+    "This Mac doesn’t offer USB devices in machines, which needs macOS 27 or later." : {
+
+    },
+    "This Mac doesn’t offer nested virtualization. Turn it off to start the machine." : {
+
+    },
+    "This Mac doesn’t offer unattended macOS setup, which needs macOS 27 or later." : {
+
+    },
+    "This Mac doesn’t support Rosetta for Linux." : {
+
+    },
+    "This Mac gives a machine at most %@ of memory." : {
+
+    },
+    "This Mac gives a machine at most %lld CPUs." : {
+
+    },
+    "This Mac has %@ available." : {
+
+    },
+    "This Mac has %lld cores and %@ of memory. A machine on it can have %lld to %lld CPUs and %@ to %@ of memory." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This Mac has %1$lld cores and %2$@ of memory. A machine on it can have %3$lld to %4$lld CPUs and %5$@ to %6$@ of memory."
+          }
+        }
+      }
+    },
+    "This Mac has no such keyboard layout of Apple's." : {
+
+    },
+    "This Mac has too little room for the disk to grow." : {
+
+    },
+    "This Mac holds none of the account’s places." : {
+
+    },
+    "This Mac is reached only through rules for it" : {
+
+    },
+    "This Mac isn’t connected to a tailnet" : {
+
+    },
+    "This Mac lacks the layout, so OSMates pastes text there." : {
+
+    },
+    "This Mac refuses this account name: %@" : {
+
+    },
+    "This Mac runs %@." : {
+
+    },
+    "This Mac signs out of %@." : {
+
+    },
+    "This Mac signs out of its account." : {
+
+    },
+    "This Mac signs out, and its place is free for another Mac. It runs OSMates Free until it signs in again, and machines that run keep running." : {
+
+    },
+    "This Mac waits until %@." : {
+
+    },
+    "This Mac was signed out by its account on %@, so it runs Free. Machines that run keep running, and signing in again turns its plan on." : {
+
+    },
+    "This Mac's Keyboards (%@)" : {
+
+    },
+    "This Mac's Language" : {
+
+    },
+    "This Mac's Language (%@)" : {
+
+    },
+    "This Mac's Languages" : {
+
+    },
+    "This Mac's Languages (%@)" : {
+
+    },
+    "This Mac's Layouts" : {
+
+    },
+    "This Mac's Layouts (%@)" : {
+
+    },
+    "This Mac's password policy asks for more: %@" : {
+
+    },
+    "This Mac's Region" : {
+
+    },
+    "This Mac's Region (%@)" : {
+
+    },
+    "This Mac's Time Zone" : {
+
+    },
+    "This Mac's Time Zone (%@)" : {
+
+    },
+    "This Mac's region format." : {
+
+    },
+    "This Mac." : {
+
+    },
+    "This Machine Isn’t Listed" : {
+
+    },
+    "This Mac’s Key" : {
+
+    },
+    "This Mac’s Screen" : {
+
+    },
+    "This Mac’s Screen (%@)" : {
+
+    },
+    "This Mac’s account gives it everything Pro adds." : {
+
+    },
+    "This Mac’s account gives it everything Pro and Team add." : {
+
+    },
+    "This Mac’s account is locked, so it runs Free. Machines that run keep running." : {
+
+    },
+    "This Mac’s activation file holds its plan until then. Sign in, or import a newer file, to keep it after that." : {
+
+    },
+    "This Mac’s key is gone from the login keychain. A new key works once every paired Mac pairs again." : {
+
+    },
+    "This Mac’s license ended on %@. Machines that run keep running, and the settings stay, so renewing turns Pro on again." : {
+
+    },
+    "This Mac’s loopback is never reached" : {
+
+    },
+    "This Network" : {
+
+    },
+    "This Network couldn’t change." : {
+
+    },
+    "This build doesn’t send reports." : {
+
+    },
+    "This build doesn’t update itself. Updates come to the copy of OSMates downloaded from osmates.com." : {
+
+    },
+    "This build doesn’t update itself. Updates come to the copy of OSMates downloaded from osmates.com. Change these in Settings > Privacy and Settings > Updates." : {
+
+    },
+    "This copy has no account sign-in. The official app from osmates.com signs in." : {
+
+    },
+    "This copy is built from source, so it runs Free with no account. OSMates Pro comes with the app from osmates.com." : {
+
+    },
+    "This copy lacks its background service. Download OSMates again." : {
+
+    },
+    "This copy of OSMates is missing its background service." : {
+
+    },
+    "This copy of OSMates was replaced while it ran. Relaunch to use the new one." : {
+
+    },
+    "This file" : {
+
+    },
+    "This frees about %@. You can’t undo this action." : {
+
+    },
+    "This image doesn’t run on Apple Virtualization, so it stays on the OSMates engine." : {
+
+    },
+    "This image doesn’t run on the OSMates engine, so it stays on Apple Virtualization." : {
+
+    },
+    "This image has %@ locales only." : {
+
+    },
+    "This image is in the library already, so the machine is made at once." : {
+
+    },
+    "This image runs on its own engine only." : {
+
+    },
+    "This image’s boot loader is signed only with Microsoft’s 2023 key, which no image has started with on this firmware yet, so Automatic leaves Secure Boot off. Choose On to try it." : {
+
+    },
+    "This image’s boot loader is signed with Apple’s default keys, so Automatic turns Secure Boot on. The firmware then starts only signed boot loaders, and most distributions load only signed kernel modules." : {
+
+    },
+    "This image’s boot loader isn’t signed with Apple’s default keys, so Automatic leaves the firmware as it is." : {
+
+    },
+    "This image’s boot loader isn’t signed with Apple’s default keys, so Secure Boot would stop it. Choose Automatic or Off." : {
+
+    },
+    "This is too long to draft. Shorten it and try again." : {
+
+    },
+    "This leaves the Mac %@ while the machine runs; it may become slow." : {
+
+    },
+    "This line’s hash does not match it: it was changed." : {
+
+    },
+    "This machine doesn’t take that size. Choose one within the sizes below." : {
+
+    },
+    "This page continues by itself once OSMates is allowed." : {
+
+    },
+    "This range holds more than 100,000 records. Choose a shorter range to see the oldest." : {
+
+    },
+    "This release came out after this Mac’s year of Pro updates ended on %@, so it runs Free. A renewal gives Pro to releases dated from the day you pay. To run Pro now, install a release from before that day." : {
+
+    },
+    "This release came out before the oldest year of Pro updates this Mac’s account lists, from %@, so it runs Free. Renewing doesn’t change that. A later release dated within the current year of updates runs as Pro." : {
+
+    },
+    "This release came out between the end of this Mac’s Pro updates on %@ and their renewal on %@, so it runs Free. Renewing doesn’t change that. A later release dated within the current year of updates runs as Pro." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This release came out between the end of this Mac’s Pro updates on %1$@ and their renewal on %2$@, so it runs Free. Renewing doesn’t change that. A later release dated within the current year of updates runs as Pro."
+          }
+        }
+      }
+    },
+    "This run hears the Mac’s microphone until the machine stops" : {
+
+    },
+    "This run hears the Mac’s microphone when the machine records" : {
+
+    },
+    "This run plays nothing" : {
+
+    },
+    "This run plays on the Mac’s output" : {
+
+    },
+    "This run records silence" : {
+
+    },
+    "This session is recorded" : {
+
+    },
+    "This step has no screen." : {
+
+    },
+    "This step has no tree." : {
+
+    },
+    "This step recorded no screen, video or output." : {
+
+    },
+    "This system cannot show that display." : {
+
+    },
+    "This system needs a disk of at least %@." : {
+
+    },
+    "This system needs a password for its account." : {
+
+    },
+    "This system needs at least %@ of memory." : {
+
+    },
+    "This system needs at least %lld CPUs." : {
+
+    },
+    "Time" : {
+
+    },
+    "Time Zone" : {
+
+    },
+    "To %@ in the machine" : {
+
+    },
+    "To Do" : {
+
+    },
+    "To This Mac" : {
+
+    },
+    "To pair, choose Pair a Mac… here. On the other Mac, choose Connect to a Mac… in Settings > Remote and pick this Mac, then type here the code it shows. Pair a Mac… needs This Network on." : {
+
+    },
+    "To sign in later, choose OSMates > Settings, then Account. A Mac without internet can be activated there too." : {
+
+    },
+    "To turn it off, choose OSMates > Settings, then General." : {
+
+    },
+    "To “%@”" : {
+
+    },
+    "Today" : {
+
+    },
+    "Token %@" : {
+
+    },
+    "Token “%@”" : {
+
+    },
+    "Tokens" : {
+
+    },
+    "Took the machine" : {
+
+    },
+    "Took “%@” of “%@”, with its disks only." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Took “%1$@” of “%2$@”, with its disks only."
+          }
+        }
+      }
+    },
+    "Took “%@” of “%@”, with its memory." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Took “%1$@” of “%2$@”, with its memory."
+          }
+        }
+      }
+    },
+    "Tool" : {
+
+    },
+    "Tool or Event" : {
+
+    },
+    "Tools" : {
+
+    },
+    "Total on This Mac" : {
+
+    },
+    "Touch ID" : {
+
+    },
+    "Touch ID or your Mac’s password confirms it." : {
+
+    },
+    "Traffic Not Shown" : {
+
+    },
+    "Trajectories" : {
+
+    },
+    "Trajectory" : {
+
+    },
+    "Tree" : {
+
+    },
+    "Trusted" : {
+
+    },
+    "Try Again" : {
+
+    },
+    "Try Again at Next Start" : {
+
+    },
+    "Try It" : {
+
+    },
+    "Turn Back into Machine" : {
+
+    },
+    "Turn Off" : {
+
+    },
+    "Turn Off and Erase" : {
+
+    },
+    "Turn Off…" : {
+
+    },
+    "Turn On" : {
+
+    },
+    "Turn On…" : {
+
+    },
+    "Turn a template back into a machine" : {
+
+    },
+    "Turn off a browser’s notifications" : {
+
+    },
+    "Turn off the background service?" : {
+
+    },
+    "Turn off the security key of “%@”?" : {
+      "comment" : "The machine's name"
+    },
+    "Turn off what the machine shares with this Mac and block its network" : {
+
+    },
+    "Turn on Add %@ to the PATH too, unless your shell already looks there." : {
+
+    },
+    "Turn on HTTPS certificates in your tailnet’s DNS settings" : {
+
+    },
+    "Turn on Record Agent Sessions in a machine’s settings." : {
+
+    },
+    "Turn on a browser’s notifications" : {
+
+    },
+    "Turn on “Displays have separate Spaces” to use full screen on every display." : {
+
+    },
+    "Turn the machine off at once, as a power cut does" : {
+
+    },
+    "Turning a switch off deletes what wasn’t sent." : {
+
+    },
+    "Turning this on adds a funnel from port %@ of this Mac’s tailnet name to OSMates, which anyone on the internet can reach. Turning it off removes that funnel. It needs the tailnet browser and Funnel in your tailnet’s access controls." : {
+
+    },
+    "Turning this on gets a certificate from Tailscale for this Mac’s tailnet name, which puts the name in public certificate logs." : {
+
+    },
+    "Turns on SSH, which Open in Terminal and the command line use." : {
+
+    },
+    "Type a pairing code" : {
+
+    },
+    "Type and click" : {
+
+    },
+    "Type and click as “%@”, an administrator" : {
+
+    },
+    "Type text" : {
+
+    },
+    "Type the code “%@” shows." : {
+
+    },
+    "Type the password “%@” keeps for this machine" : {
+
+    },
+    "Type this code on “%@”." : {
+
+    },
+    "UDP %@" : {
+
+    },
+    "UEFI" : {
+
+    },
+    "URL" : {
+
+    },
+    "US comes first, so that OSMates can type the password at the sign-in screen." : {
+
+    },
+    "USB" : {
+
+    },
+    "USB Devices" : {
+
+    },
+    "USB Devices Unavailable" : {
+
+    },
+    "USB Settings…" : {
+
+    },
+    "USB device attached" : {
+
+    },
+    "USB device detached" : {
+
+    },
+    "USB device not attached" : {
+
+    },
+    "Ubuntu 26.04 LTS with GNOME" : {
+
+    },
+    "Undo %@’s session on “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Undo %1$@’s session on “%2$@”?"
+          }
+        }
+      }
+    },
+    "Undo Agent Session does not restore what it changes in them." : {
+
+    },
+    "Undo Agent Session…" : {
+
+    },
+    "Undo Session" : {
+
+    },
+    "Undo the agent’s session" : {
+
+    },
+    "Unknown" : {
+
+    },
+    "Unknown build" : {
+
+    },
+    "Unknown system" : {
+
+    },
+    "Unmuted, the Mac plays the machine on its default output; OSMates shows no levels for it. With the microphone on, the machine hears the Mac’s default input, and macOS asks once for OSMates. No agent drives the machine while its run hears the microphone, and a run started while an agent’s session holds the machine records silence. Machines that agents make or clone, and throwaway runs, start muted, and every machine starts with its microphone off." : {
+
+    },
+    "Unnamed account" : {
+
+    },
+    "Unpair" : {
+
+    },
+    "Unpair “%@”?" : {
+
+    },
+    "Unpair “%@”…" : {
+
+    },
+    "Unpair…" : {
+
+    },
+    "Unreadable" : {
+
+    },
+    "Until %@" : {
+
+    },
+    "Until Revoked" : {
+
+    },
+    "Until revoked" : {
+
+    },
+    "Until the Machine Stops" : {
+
+    },
+    "Until “%@” stops" : {
+
+    },
+    "Untitled" : {
+
+    },
+    "Update" : {
+
+    },
+    "Update Firmware…" : {
+
+    },
+    "Update Without Asking Windows" : {
+
+    },
+    "Update Without Asking Windows…" : {
+
+    },
+    "Update macOS" : {
+
+    },
+    "Update macOS in “%@”" : {
+
+    },
+    "Update macOS…" : {
+
+    },
+    "Update the agent, then start it again." : {
+
+    },
+    "Update the firmware" : {
+
+    },
+    "Update the firmware of “%@” without asking Windows?" : {
+
+    },
+    "Update the firmware of “%@”?" : {
+
+    },
+    "Updates" : {
+
+    },
+    "Updates couldn’t start: %@" : {
+
+    },
+    "Updates finished without the app" : {
+
+    },
+    "Update…" : {
+
+    },
+    "Updating the Firmware…" : {
+
+    },
+    "Updating to %@" : {
+
+    },
+    "Usage" : {
+
+    },
+    "Usage for %@" : {
+
+    },
+    "Use 1 to 32 letters, digits, dots, underscores and hyphens, not starting with a hyphen." : {
+
+    },
+    "Use Checksum File" : {
+
+    },
+    "Use Default Folder" : {
+
+    },
+    "Use OSMates to run uname -a in a new machine." : {
+
+    },
+    "Use OSMates to take a screenshot of %@." : {
+
+    },
+    "Use a password without a line break." : {
+
+    },
+    "Use a password without tabs or line breaks." : {
+
+    },
+    "Use a shorter password, of at most %lld bytes." : {
+
+    },
+    "Use a version of the agent that speaks version 1." : {
+
+    },
+    "Use a whole number of 512-byte blocks." : {
+
+    },
+    "Use a whole number of MB." : {
+
+    },
+    "Use as Disk Image…" : {
+
+    },
+    "Use at least %lld characters." : {
+
+    },
+    "Use at most %lld characters." : {
+
+    },
+    "Use five groups of five letters or digits, separated by hyphens." : {
+
+    },
+    "Use letters, digits, spaces and US punctuation: OSMates types the password to sign in." : {
+
+    },
+    "Use the New Key" : {
+
+    },
+    "Use the keyboard and pointer" : {
+
+    },
+    "Use this security key?" : {
+
+    },
+    "Use user-data of at most %@." : {
+
+    },
+    "Use user-data that is UTF-8 text." : {
+
+    },
+    "Use “%@”" : {
+
+    },
+    "Use “%@” again" : {
+
+    },
+    "Used In" : {
+
+    },
+    "User" : {
+
+    },
+    "User Data" : {
+
+    },
+    "User Name" : {
+
+    },
+    "User-data is for Linux machines." : {
+
+    },
+    "Uses" : {
+
+    },
+    "Uses OSMates’ command line." : {
+
+    },
+    "Uses machines, and creates, clones, deletes and runs throwaway ones." : {
+
+    },
+    "Uses the machines there are, without creating or deleting any." : {
+
+    },
+    "Using the microphone" : {
+
+    },
+    "VPN" : {
+
+    },
+    "VS Code reaches the machine by name: turn on ssh by name first." : {
+
+    },
+    "Value" : {
+
+    },
+    "Variable" : {
+
+    },
+    "Verify" : {
+
+    },
+    "Verify Trail…" : {
+
+    },
+    "Verifying" : {
+
+    },
+    "Verifying the image" : {
+
+    },
+    "Version" : {
+
+    },
+    "Version %@ beta" : {
+
+    },
+    "Video" : {
+
+    },
+    "View" : {
+
+    },
+    "View and use the machine in a window of this Mac" : {
+
+    },
+    "Viewed from %@" : {
+
+    },
+    "Virtual Machine Accessories" : {
+
+    },
+    "Volume" : {
+
+    },
+    "Vulkan Off Until Restart" : {
+
+    },
+    "WSL" : {
+
+    },
+    "Wait" : {
+
+    },
+    "Wait for the screen" : {
+
+    },
+    "Wait to Start" : {
+
+    },
+    "Waiting" : {
+
+    },
+    "Waiting for %@ to unlock the screen" : {
+
+    },
+    "Waiting for Touch ID or your password" : {
+
+    },
+    "Waiting for You" : {
+
+    },
+    "Waiting for a macOS machine to stop" : {
+
+    },
+    "Waiting for an administrator" : {
+
+    },
+    "Waiting for someone to sign in" : {
+
+    },
+    "Waiting for the Account" : {
+
+    },
+    "Waiting for the Sign-In" : {
+
+    },
+    "Waiting for the agent in the machine" : {
+
+    },
+    "Waiting for the background service…" : {
+
+    },
+    "Waiting for the machine" : {
+
+    },
+    "Waiting for the network" : {
+
+    },
+    "Waiting for this Mac’s key" : {
+
+    },
+    "Waiting for your answer to macOS" : {
+
+    },
+    "Waiting for your approval" : {
+
+    },
+    "Waiting for your team’s approval." : {
+
+    },
+    "Waiting to Start" : {
+
+    },
+    "WebAuthn" : {
+
+    },
+    "Website" : {
+
+    },
+    "Welcome to OSMates" : {
+
+    },
+    "What %@ may do on %@ changed while you edited it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What %1$@ may do on %2$@ changed while you edited it."
+          }
+        }
+      }
+    },
+    "What Goes In" : {
+
+    },
+    "What Happens" : {
+
+    },
+    "What It May Do" : {
+
+    },
+    "What It Reaches" : {
+
+    },
+    "What Pro and Team Add" : {
+
+    },
+    "What Stays Behind" : {
+
+    },
+    "What a report holds now. Nothing was sent." : {
+
+    },
+    "What agents and you do with machines shows here." : {
+
+    },
+    "What do you want to use OSMates for?" : {
+
+    },
+    "What happens to %@" : {
+
+    },
+    "What it made so far is deleted. You can’t undo this." : {
+
+    },
+    "What it may do here lasts for its session; Save keeps it for the time chosen." : {
+
+    },
+    "What the agent may do did not change" : {
+
+    },
+    "What the agent may do did not change." : {
+
+    },
+    "What the agent wrote before it quit" : {
+
+    },
+    "What the machine changed since the snapshot is lost." : {
+
+    },
+    "What the machine reaches for shows here as it happens." : {
+
+    },
+    "What the snapshot’s files take on this Mac, blocks they share with the machine’s disk included." : {
+
+    },
+    "What “%@” wrote since %@ is lost." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What “%1$@” wrote since %2$@ is lost."
+          }
+        }
+      }
+    },
+    "When an OSMates program crashes or the app stops responding." : {
+
+    },
+    "When an agent first uses a machine, OSMates asks you here." : {
+
+    },
+    "When it starts: %@" : {
+
+    },
+    "When its guest agent doesn’t answer for 3 minutes while the machine runs and the Mac is awake, OSMates shuts the machine down, turning it off if it doesn’t shut down in time, and starts it again. After 3 restarts in an hour, the next time it stays shut down and you’re notified." : {
+
+    },
+    "When you click Continue, macOS adds OSMates to Login Items & Extensions and may show a notification about it. You can turn it off there or in Settings > General." : {
+
+    },
+    "When you quit a machine" : {
+
+    },
+    "Which agents may use “%@”, and what each may do, are in the library’s Permissions." : {
+
+    },
+    "While Running" : {
+
+    },
+    "Who" : {
+
+    },
+    "Width" : {
+
+    },
+    "Windows" : {
+
+    },
+    "Windows 11" : {
+
+    },
+    "Windows 11 Pro installs, and its first sign-in upgrades it to %@ with Microsoft's setup key, which activates nothing. Enter a product key for it in Settings > System > Activation once Windows runs." : {
+
+    },
+    "Windows 11 Pro installs, and its first sign-in upgrades it with Microsoft’s setup key." : {
+
+    },
+    "Windows Answer Disc" : {
+
+    },
+    "Windows Drivers" : {
+
+    },
+    "Windows Key" : {
+
+    },
+    "Windows drivers installed" : {
+
+    },
+    "Windows grows C: to fill the disk at its next start." : {
+
+    },
+    "Windows has no format for this Mac's language in its region, so it takes the region's own language." : {
+
+    },
+    "Windows has no such keyboard." : {
+
+    },
+    "Windows has no such region format." : {
+
+    },
+    "Windows has no such time zone." : {
+
+    },
+    "Windows has no time zone that matches this Mac's, so it takes UTC." : {
+
+    },
+    "Windows has not finished shutting down. If the machine stops now, Windows may not start normally, and unsaved work in it is lost." : {
+
+    },
+    "Windows installs one display language." : {
+
+    },
+    "Windows is installing updates. If the machine stops now, Windows may not start again. Force Stop only if Windows has stopped making progress." : {
+
+    },
+    "Windows needs OpenSSH Server, which OSMates does not install." : {
+
+    },
+    "Windows sees a new PC and may ask to be activated again." : {
+
+    },
+    "Windows sees the same PC, which its activation follows." : {
+
+    },
+    "Windows shows this name from the machine’s next start." : {
+
+    },
+    "Windows stopped with an error" : {
+
+    },
+    "Windows takes a new scale the next time someone signs in." : {
+
+    },
+    "Windows+D (Desktop)" : {
+
+    },
+    "Windows+E (File Explorer)" : {
+
+    },
+    "Windows+L (Lock)" : {
+
+    },
+    "Windows+R (Run)" : {
+
+    },
+    "Windows+Shift+S (Screenshot)" : {
+
+    },
+    "Windows+Tab (Task View)" : {
+
+    },
+    "Windows+V (Clipboard History)" : {
+
+    },
+    "Windows, Linux and macOS machines share the clipboard with this Mac." : {
+
+    },
+    "Windows’ display driver draws one display." : {
+
+    },
+    "With %@." : {
+
+    },
+    "With %@. Without %@." : {
+
+    },
+    "With Allowed Destinations Only, every packet of “%@” goes through OSMates, which is slower." : {
+
+    },
+    "With Retina, GNOME, KDE Plasma, and Hyprland draw at twice the size. Xfce keeps its size, so it looks small. Each display after the first draws at its screen’s scale, except on Xfce, which keeps one scale for every display." : {
+
+    },
+    "With Retina, Hyprland draws at twice the size, and GNOME does with 3D acceleration on. Xfce keeps its size, so it looks small." : {
+
+    },
+    "With it off, one full-screen window covers your other displays. The change takes effect after you log out." : {
+
+    },
+    "Without %@." : {
+
+    },
+    "Working" : {
+
+    },
+    "Workspace changes taken" : {
+
+    },
+    "Workspace copied in" : {
+
+    },
+    "Workspace forgotten" : {
+
+    },
+    "Workspace kept" : {
+
+    },
+    "Write a file" : {
+
+    },
+    "Write the clipboard" : {
+
+    },
+    "Writing the archive…" : {
+
+    },
+    "Writing the settings" : {
+
+    },
+    "Yesterday at %@" : {
+
+    },
+    "You" : {
+
+    },
+    "You added the Include to ~/.ssh/config yourself, so remove it there to turn this off." : {
+
+    },
+    "You can close this window; creating goes on." : {
+
+    },
+    "You can create any kind of machine later." : {
+
+    },
+    "You can’t undo this action." : {
+
+    },
+    "You gave the machine back" : {
+
+    },
+    "You have %@." : {
+
+    },
+    "You have control. “%@” is done; this clone is deleted when you resume the agent or close the window." : {
+
+    },
+    "You have control. “%@” is paused." : {
+
+    },
+    "You made this link, so remove it yourself:" : {
+
+    },
+    "You make the account in Setup Assistant, in the machine’s window." : {
+
+    },
+    "You stopped the agent." : {
+
+    },
+    "You took control" : {
+
+    },
+    "You took control at %@." : {
+
+    },
+    "You use this password to sign in and unlock the screen." : {
+
+    },
+    "You use this password to sign in and unlock the screen. SSH takes your keys from ~/.ssh." : {
+
+    },
+    "You used the machine’s window" : {
+
+    },
+    "You, in OSMates" : {
+
+    },
+    "You, in the machine’s window" : {
+
+    },
+    "You, on %@" : {
+
+    },
+    "You, on the command line" : {
+
+    },
+    "You, through Shortcuts" : {
+
+    },
+    "Your Agents Are Ready" : {
+
+    },
+    "Your Mac shows one screen. Connect another to use full screen on all displays." : {
+
+    },
+    "Your account holds no seat in the team your organization names, so this Mac doesn’t report to it." : {
+
+    },
+    "Your account, Mac and machine names, folders and public addresses are replaced; secrets always are." : {
+
+    },
+    "Your account, Mac names, folders and public addresses are replaced; secrets always are. Machine names couldn’t be read, so they may stay in the archive." : {
+
+    },
+    "Your first request names “%@” to the agent." : {
+
+    },
+    "Your login shell, %@, is not one OSMates edits. Add %@ to its PATH yourself." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your login shell, %1$@, is not one OSMates edits. Add %2$@ to its PATH yourself."
+          }
+        }
+      }
+    },
+    "Your machines run in OSMates’ background service, so they keep running when you close OSMates’ windows or quit it." : {
+
+    },
+    "Your organization asks this Mac to report to its team after you sign in." : {
+
+    },
+    "Your organization asks this Mac to report to its team. OSMates asks the team at the next check." : {
+
+    },
+    "Your organization turned reports off for this Mac." : {
+
+    },
+    "Your ssh configuration has %@." : {
+
+    },
+    "Your ssh configuration or this Mac already uses these machines’ names." : {
+
+    },
+    "Your team doesn’t take reports from its Macs." : {
+
+    },
+    "Your team receives one report a day from this Mac: the app, the Mac, the managed keys in force, how the last daily audit export went, the number of temporary machines and each other machine’s system, version, source and settings. A report never holds a machine’s name, a path or what a guest wrote." : {
+
+    },
+    "Your team’s Macs on the web" : {
+
+    },
+    "Your team’s plan doesn’t include its Macs." : {
+
+    },
+    "Your year of updates starts at OSMates %@." : {
+
+    },
+    "Your year of updates starts on the day OSMates %@ comes out. Until then, every beta runs as Pro." : {
+
+    },
+    "^[%lld more client](inflect: true) waiting" : {
+
+    },
+    "^[%lld recording](inflect: true)" : {
+
+    },
+    "^[%lld session](inflect: true) now" : {
+
+    },
+    "a camera" : {
+
+    },
+    "a machine’s Virtualization service" : {
+
+    },
+    "a security key" : {
+
+    },
+    "about %@ left" : {
+      "comment" : "A creation's time left"
+    },
+    "access" : {
+
+    },
+    "activate" : {
+
+    },
+    "addresses" : {
+
+    },
+    "amd64" : {
+
+    },
+    "an unidentified program" : {
+
+    },
+    "analytics" : {
+
+    },
+    "attach" : {
+
+    },
+    "attach USB devices" : {
+
+    },
+    "attached" : {
+
+    },
+    "audio" : {
+
+    },
+    "authority" : {
+
+    },
+    "automatic" : {
+
+    },
+    "automatic snapshots" : {
+
+    },
+    "automatically" : {
+
+    },
+    "available" : {
+
+    },
+    "awake" : {
+
+    },
+    "back and forward mouse buttons" : {
+
+    },
+    "bash" : {
+
+    },
+    "bearer" : {
+
+    },
+    "betas" : {
+
+    },
+    "boot loader" : {
+
+    },
+    "boundary" : {
+
+    },
+    "brightness" : {
+
+    },
+    "camera" : {
+
+    },
+    "certificates" : {
+
+    },
+    "channel" : {
+
+    },
+    "check for updates" : {
+
+    },
+    "cloud-init applies it at the first start with OSMates’ account and agent, before the desktop is installed. Where both set a value, yours wins." : {
+
+    },
+    "cloud-init applies it at the first start with OSMates’ account and agent. Where both set a value, yours wins." : {
+
+    },
+    "cloud-init would ignore this file: it is no MIME document and starts with none of #cloud-config, #!, #include and the other types cloud-init reads." : {
+
+    },
+    "codes" : {
+
+    },
+    "command line" : {
+
+    },
+    "computer name" : {
+
+    },
+    "config" : {
+
+    },
+    "confirmed through" : {
+
+    },
+    "connect" : {
+
+    },
+    "connect to a Mac" : {
+
+    },
+    "connectors" : {
+
+    },
+    "copy" : {
+
+    },
+    "copy files with this Mac" : {
+
+    },
+    "cores" : {
+
+    },
+    "crashes" : {
+
+    },
+    "create a passkey for %@ on the security key of “%@”" : {
+      "comment" : "Follows “OSMates is trying to”; the site, then the machine",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "create a passkey for %1$@ on the security key of “%2$@”"
+          }
+        }
+      }
+    },
+    "delete" : {
+
+    },
+    "destinations" : {
+
+    },
+    "detach" : {
+
+    },
+    "device key" : {
+
+    },
+    "dns" : {
+
+    },
+    "domains" : {
+
+    },
+    "downloads" : {
+
+    },
+    "drives" : {
+
+    },
+    "drop" : {
+
+    },
+    "egress" : {
+
+    },
+    "email" : {
+
+    },
+    "energy" : {
+
+    },
+    "erase the security key of “%@”" : {
+      "comment" : "Follows “OSMates is trying to”"
+    },
+    "example.com, *.example.com, 10.0.0.0/8 or tcp host:8080" : {
+
+    },
+    "exclude" : {
+
+    },
+    "extra" : {
+
+    },
+    "features" : {
+
+    },
+    "files" : {
+      "comment" : "A clipboard part inside a list"
+    },
+    "fingerprint" : {
+
+    },
+    "firewall" : {
+
+    },
+    "fish" : {
+
+    },
+    "folder" : {
+
+    },
+    "folders" : {
+
+    },
+    "forget" : {
+
+    },
+    "forward ports" : {
+
+    },
+    "forwards" : {
+
+    },
+    "frozen" : {
+
+    },
+    "grant" : {
+
+    },
+    "grants" : {
+
+    },
+    "graphics" : {
+
+    },
+    "grow" : {
+
+    },
+    "guest" : {
+
+    },
+    "hangs" : {
+
+    },
+    "height" : {
+
+    },
+    "host names" : {
+
+    },
+    "hostname" : {
+
+    },
+    "hosts" : {
+
+    },
+    "hypervisor" : {
+
+    },
+    "image" : {
+      "comment" : "A clipboard part inside a list"
+    },
+    "image cache" : {
+
+    },
+    "input" : {
+
+    },
+    "install" : {
+
+    },
+    "install anyway" : {
+
+    },
+    "installers" : {
+
+    },
+    "internet" : {
+
+    },
+    "isolate" : {
+
+    },
+    "keep" : {
+
+    },
+    "kernel modules" : {
+
+    },
+    "keyboard %@" : {
+
+    },
+    "keys" : {
+
+    },
+    "label" : {
+
+    },
+    "last checked" : {
+
+    },
+    "launch" : {
+
+    },
+    "less than a minute left" : {
+
+    },
+    "license" : {
+
+    },
+    "lid" : {
+
+    },
+    "link" : {
+
+    },
+    "localhost" : {
+
+    },
+    "localhost:%@ (UDP)" : {
+
+    },
+    "localhost:%@ on this Mac to %@ in the guest" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "localhost:%1$@ on this Mac to %2$@ in the guest"
+          }
+        }
+      }
+    },
+    "location" : {
+
+    },
+    "log out" : {
+
+    },
+    "login" : {
+
+    },
+    "login window language %@" : {
+
+    },
+    "macOS" : {
+
+    },
+    "macOS %@ is offered as an upgrade. Install it from System Settings in the machine." : {
+
+    },
+    "macOS %@, the newest for this Mac" : {
+
+    },
+    "macOS Recovery" : {
+
+    },
+    "macOS Update" : {
+
+    },
+    "macOS asks for the account in Setup Assistant, and you install the guest agent from My Shared Files in the machine." : {
+
+    },
+    "macOS asks for these in Setup Assistant when its IPSW or this Mac is older than macOS 27." : {
+
+    },
+    "macOS asks for these in Setup Assistant. OSMates sets them up on a Mac with macOS 27 or later." : {
+
+    },
+    "macOS asks once whether OSMates may use the local network." : {
+
+    },
+    "macOS can use only %@ of this machine’s %@ of memory. This is Apple’s bug after a macOS update inside the machine. Revert to a snapshot from before the update, or make a new machine from a restore image." : {
+
+    },
+    "macOS denied the camera: allow OSMates in System Settings > Privacy & Security > Camera" : {
+
+    },
+    "macOS denied the microphone: allow OSMates in System Settings > Privacy & Security > Microphone" : {
+
+    },
+    "macOS didn’t turn it off: %@" : {
+
+    },
+    "macOS didn’t turn on OSMates’ background service: %@" : {
+
+    },
+    "macOS drops its packets to 127.0.0.0/8, but services on ::1 can receive its datagrams and services on other loopback addresses its connections." : {
+
+    },
+    "macOS from Apple" : {
+
+    },
+    "macOS from an IPSW File" : {
+
+    },
+    "macOS from an IPSW File…" : {
+
+    },
+    "macOS grows its system container to fill the disk at its next start, through the OSMates agent. Without the agent, run “sudo diskutil apfs resizeContainer <APFS Container> 0” in the machine, with the container “diskutil info /” names." : {
+
+    },
+    "macOS has no such language." : {
+
+    },
+    "macOS has no such region." : {
+
+    },
+    "macOS has no such time zone." : {
+
+    },
+    "macOS keeps OSMates’ background service off until you allow it. In Login Items & Extensions, turn on OSMates under App Background Activity, then come back to this window." : {
+
+    },
+    "macOS needs Remote Login, in System Settings > General > Sharing in the machine, and, where its IPSW or this Mac was older than macOS 27, the guest agent from My Shared Files." : {
+
+    },
+    "macOS version changed" : {
+
+    },
+    "macOS was still turning it off. Try again in a moment." : {
+
+    },
+    "manage" : {
+
+    },
+    "manage its lifecycle" : {
+
+    },
+    "memory" : {
+
+    },
+    "menu bar" : {
+
+    },
+    "mic" : {
+
+    },
+    "model" : {
+
+    },
+    "model APIs" : {
+
+    },
+    "monitors" : {
+
+    },
+    "nested virtualization" : {
+
+    },
+    "network name" : {
+
+    },
+    "new token" : {
+
+    },
+    "no" : {
+
+    },
+    "offline" : {
+
+    },
+    "osmates in Terminal" : {
+
+    },
+    "osmates-agent host" : {
+
+    },
+    "osmates-remoted isn’t running yet." : {
+
+    },
+    "osmatesd" : {
+
+    },
+    "osmatesd couldn’t make the report to your team now." : {
+
+    },
+    "output" : {
+
+    },
+    "packages" : {
+
+    },
+    "pair" : {
+
+    },
+    "passkeys" : {
+
+    },
+    "paste" : {
+
+    },
+    "phones" : {
+
+    },
+    "pixels" : {
+
+    },
+    "placeholder" : {
+
+    },
+    "plans" : {
+
+    },
+    "ports" : {
+
+    },
+    "prerelease" : {
+
+    },
+    "process" : {
+
+    },
+    "processors" : {
+
+    },
+    "quit" : {
+
+    },
+    "read and write files" : {
+
+    },
+    "record" : {
+
+    },
+    "recordings" : {
+
+    },
+    "register" : {
+
+    },
+    "remembered" : {
+
+    },
+    "rename" : {
+
+    },
+    "renew" : {
+
+    },
+    "renewal" : {
+
+    },
+    "renewed late" : {
+
+    },
+    "reports" : {
+
+    },
+    "resize" : {
+
+    },
+    "resolution" : {
+
+    },
+    "restart" : {
+
+    },
+    "restore images" : {
+
+    },
+    "revert" : {
+
+    },
+    "revoke" : {
+
+    },
+    "rules" : {
+
+    },
+    "run programs" : {
+
+    },
+    "run programs as an administrator" : {
+
+    },
+    "sandbox" : {
+
+    },
+    "scale" : {
+
+    },
+    "schedule" : {
+
+    },
+    "scp" : {
+
+    },
+    "screens" : {
+
+    },
+    "screenshots" : {
+
+    },
+    "secrets" : {
+
+    },
+    "security" : {
+
+    },
+    "see the screen" : {
+
+    },
+    "sent" : {
+
+    },
+    "service" : {
+
+    },
+    "sha256:… or the URL of the checksum file" : {
+
+    },
+    "shares" : {
+
+    },
+    "shell" : {
+
+    },
+    "shim" : {
+
+    },
+    "sign in" : {
+
+    },
+    "sign in to %@ with the security key of “%@”" : {
+      "comment" : "Follows “OSMates is trying to”; the site, then the machine",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "sign in to %1$@ with the security key of “%2$@”"
+          }
+        }
+      }
+    },
+    "sign out" : {
+
+    },
+    "signed" : {
+
+    },
+    "size" : {
+
+    },
+    "sleep" : {
+
+    },
+    "snapshots with memory and suspend" : {
+
+    },
+    "sound" : {
+
+    },
+    "space" : {
+
+    },
+    "speakers" : {
+
+    },
+    "ssh" : {
+
+    },
+    "ssh by Name" : {
+
+    },
+    "ssh, scp and editors then reach it as %@." : {
+
+    },
+    "started %@" : {
+      "comment" : "After a creation's step that can't tell how far it is, as started 4 minutes ago"
+    },
+    "status" : {
+
+    },
+    "system volume" : {
+
+    },
+    "take and revert snapshots" : {
+
+    },
+    "text" : {
+      "comment" : "A clipboard part inside a list"
+    },
+    "the Mac’s battery" : {
+
+    },
+    "the agent" : {
+
+    },
+    "this Mac" : {
+
+    },
+    "time zone %@" : {
+
+    },
+    "title" : {
+
+    },
+    "token “%@”" : {
+
+    },
+    "tokens" : {
+
+    },
+    "trajectory" : {
+
+    },
+    "turn off" : {
+
+    },
+    "turn on" : {
+
+    },
+    "type and click" : {
+
+    },
+    "unpair" : {
+
+    },
+    "unregister" : {
+
+    },
+    "unresponsive" : {
+
+    },
+    "update" : {
+
+    },
+    "update firmware" : {
+
+    },
+    "updates through" : {
+
+    },
+    "use the security key of “%@”" : {
+      "comment" : "Follows “OSMates is trying to”"
+    },
+    "version" : {
+
+    },
+    "video" : {
+
+    },
+    "volume" : {
+
+    },
+    "waiting" : {
+
+    },
+    "watchdog" : {
+
+    },
+    "web" : {
+
+    },
+    "webcam" : {
+
+    },
+    "width" : {
+
+    },
+    "windows" : {
+
+    },
+    "x86" : {
+
+    },
+    "yes" : {
+
+    },
+    "zsh" : {
+
+    },
+    "“%@”" : {
+
+    },
+    "“%@” (unverified)" : {
+
+    },
+    "“%@” Couldn’t Be Created" : {
+
+    },
+    "“%@” Is Ready" : {
+
+    },
+    "“%@” Is Stopped" : {
+
+    },
+    "“%@” Is Suspended" : {
+
+    },
+    "“%@” No Longer Lets This Mac In" : {
+
+    },
+    "“%@” Stopped" : {
+
+    },
+    "“%@” already has a passkey on this security key" : {
+      "comment" : "The site, as the guest names it"
+    },
+    "“%@” and its disk are deleted. This cannot be undone." : {
+
+    },
+    "“%@” asks its security key for a passkey for the account “%@”." : {
+      "comment" : "The machine, and the account as the guest names it",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@” asks its security key for a passkey for the account “%2$@”."
+          }
+        }
+      }
+    },
+    "“%@” asks its security key for a passkey." : {
+
+    },
+    "“%@” asks its security key to sign in as “%@”." : {
+      "comment" : "The machine, and the account as the guest names it",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@” asks its security key to sign in as “%2$@”."
+          }
+        }
+      }
+    },
+    "“%@” asks its security key to sign in." : {
+
+    },
+    "“%@” asks its security key to sign in. Choose the account." : {
+
+    },
+    "“%@” asks to erase its security key. Sites can’t sign in with its passkeys after that." : {
+
+    },
+    "“%@” asks to list, change or delete the passkeys on its security key." : {
+
+    },
+    "“%@” asks whether you mean its security key." : {
+
+    },
+    "“%@” by %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@” by %2$@"
+          }
+        }
+      }
+    },
+    "“%@” can’t be a machine’s name." : {
+
+    },
+    "“%@” can’t be listed: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@” can’t be listed: %2$@"
+          }
+        }
+      }
+    },
+    "“%@” can’t be suspended now. Shut it down instead." : {
+
+    },
+    "“%@” can’t do that now." : {
+
+    },
+    "“%@” can’t open past conversations." : {
+
+    },
+    "“%@” closed the connection. Open the view again once it can be reached." : {
+
+    },
+    "“%@” continued where it was suspended." : {
+
+    },
+    "“%@” couldn’t be created." : {
+
+    },
+    "“%@” did not shut down" : {
+
+    },
+    "“%@” did not start" : {
+
+    },
+    "“%@” didn’t answer as the Agent Client Protocol asks." : {
+
+    },
+    "“%@” didn’t start: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@” didn’t start: %2$@"
+          }
+        }
+      }
+    },
+    "“%@” gets its full speed back when it restarts." : {
+
+    },
+    "“%@” goes back to %@, and the processor name “%@”." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@” goes back to %2$@, and the processor name “%3$@”."
+          }
+        }
+      }
+    },
+    "“%@” goes back to %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@” goes back to %2$@."
+          }
+        }
+      }
+    },
+    "“%@” has no snapshot of an agent’s session to return to." : {
+
+    },
+    "“%@” is a template, which never starts or changes. Turn it back into a machine first." : {
+
+    },
+    "“%@” is allowed already." : {
+
+    },
+    "“%@” is already running." : {
+
+    },
+    "“%@” is already suspended." : {
+
+    },
+    "“%@” is being changed. Wait for it, or cancel it." : {
+
+    },
+    "“%@” is being created." : {
+
+    },
+    "“%@” is gone. Images download to your startup disk until you choose a folder again." : {
+
+    },
+    "“%@” is in your library." : {
+
+    },
+    "“%@” is moving to another volume." : {
+
+    },
+    "“%@” is on “%@” already." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@” is on “%2$@” already."
+          }
+        }
+      }
+    },
+    "“%@” is paused because %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@” is paused because %2$@."
+          }
+        }
+      }
+    },
+    "“%@” is paused." : {
+
+    },
+    "“%@” is ready." : {
+
+    },
+    "“%@” is running, and its guest agent answers." : {
+
+    },
+    "“%@” is running." : {
+
+    },
+    "“%@” is shut down." : {
+
+    },
+    "“%@” is shutting down." : {
+
+    },
+    "“%@” is still shutting down." : {
+
+    },
+    "“%@” is still shutting down. Windows is installing updates, %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@” is still shutting down. Windows is installing updates, %2$@."
+          }
+        }
+      }
+    },
+    "“%@” is still shutting down. Windows is installing updates." : {
+
+    },
+    "“%@” is still starting. Run the shortcut again once it runs." : {
+
+    },
+    "“%@” is still working." : {
+
+    },
+    "“%@” is suspended, with its memory saved." : {
+
+    },
+    "“%@” is suspended. Its memory stays saved." : {
+
+    },
+    "“%@” is suspended. Resume it to change its display." : {
+
+    },
+    "“%@” is suspended. Resume it, then shut it down, to change 3D acceleration." : {
+
+    },
+    "“%@” is suspended. Resume it, then shut it down, to change its disk size." : {
+
+    },
+    "“%@” is suspended. Resume it, then shut it down, to change its hardware." : {
+
+    },
+    "“%@” is suspended. Resume it, then shut it down, to change its host name." : {
+
+    },
+    "“%@” is suspended. Resume it, then shut it down, to change its network." : {
+
+    },
+    "“%@” is suspended. Resume it, then shut it down, to update its firmware." : {
+
+    },
+    "“%@” is taking a snapshot. Try again once it’s done." : {
+
+    },
+    "“%@” is temporary, so it can’t be suspended." : {
+
+    },
+    "“%@” is temporary, so it keeps no snapshots." : {
+
+    },
+    "“%@” is temporary." : {
+
+    },
+    "“%@” is using “%@”. Click, scroll or type in it to take control." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@” is using “%2$@”. Click, scroll or type in it to take control."
+          }
+        }
+      }
+    },
+    "“%@” isn’t a machine of your library." : {
+
+    },
+    "“%@” isn’t attached. Attach it to use the machine." : {
+
+    },
+    "“%@” isn’t attached. Images download to your startup disk until you attach it." : {
+
+    },
+    "“%@” isn’t ready yet. Try again in a moment." : {
+
+    },
+    "“%@” isn’t running." : {
+
+    },
+    "“%@” isn’t signed in." : {
+
+    },
+    "“%@” no longer waits to start." : {
+
+    },
+    "“%@” opens in the creator once the background service answers." : {
+
+    },
+    "“%@” opens once you go back or close this form." : {
+
+    },
+    "“%@” quit on signal %lld." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@” quit on signal %2$lld."
+          }
+        }
+      }
+    },
+    "“%@” quit with status %lld." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@” quit with status %2$lld."
+          }
+        }
+      }
+    },
+    "“%@” quit." : {
+
+    },
+    "“%@” reaches nothing past its disks. Turn each part back on in its pane." : {
+
+    },
+    "“%@” said: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@” said: %2$@"
+          }
+        }
+      }
+    },
+    "“%@” shows this Mac’s key beside where you type the code." : {
+
+    },
+    "“%@” speaks another version of the Agent Client Protocol (%lld)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@” speaks another version of the Agent Client Protocol (%2$lld)."
+          }
+        }
+      }
+    },
+    "“%@” wants to change files" : {
+
+    },
+    "“%@” wants to change how it works" : {
+
+    },
+    "“%@” wants to delete files" : {
+
+    },
+    "“%@” wants to fetch data" : {
+
+    },
+    "“%@” wants to move files" : {
+
+    },
+    "“%@” wants to read files" : {
+
+    },
+    "“%@” wants to run a command" : {
+
+    },
+    "“%@” wants to search" : {
+
+    },
+    "“%@” wants to use a tool" : {
+
+    },
+    "“%@” was not asked to trust the authority" : {
+
+    },
+    "“%@” was not removed" : {
+
+    },
+    "“%@” was not reverted" : {
+
+    },
+    "“%@” was not revoked" : {
+
+    },
+    "“%@” was not revoked on “%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@” was not revoked on “%2$@”"
+          }
+        }
+      }
+    },
+    "“%@” was not signed in" : {
+
+    },
+    "“%@” was not suspended" : {
+
+    },
+    "“%@” was turned off." : {
+
+    },
+    "“%@”, its disk and its %lld snapshots are deleted. This cannot be undone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@”, its disk and its %2$lld snapshots are deleted. This cannot be undone."
+          }
+        }
+      }
+    },
+    "“%@”, snapshot “%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@”, snapshot “%2$@”"
+          }
+        }
+      }
+    },
+    "“%@”: %@" : {
+      "comment" : "A creation's name, then its phase",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@”: %2$@"
+          }
+        }
+      }
+    },
+    "“%@”: %@, read and write" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@”: %2$@, read and write"
+          }
+        }
+      }
+    },
+    "“%@”: %@, read only" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "“%1$@”: %2$@, read only"
+          }
+        }
+      }
+    },
+    "⌘Space and Mission Control stay with the Mac. I/O > Keyboard Shortcuts > Allow System Shortcuts…" : {
+
+    },
+    "⌘Tab, ⌘Space and Mission Control stay with the Mac. I/O > Keyboard Shortcuts > Allow System Shortcuts…" : {
+
+    }
+  },
+  "version" : "1.0"
+}

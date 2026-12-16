@@ -1,0 +1,16 @@
+# Measured exceptions that stay, one line per offender. The agent pointer, the one custom drawing no system control
+# replaces, shapes its name's material with a mask image and needs none.
+
+# Find Machines' State picker: App Intents' metadata takes only literal case words, so the app repeats the library's
+# phase titles, which ShortcutWordsTests pin (ADR-0180).
+OSMates/Shortcuts/MachineEntity.swift status-word
+OSMates/Shortcuts/MachineEntity.swift status-word
+OSMates/Shortcuts/MachineEntity.swift status-word
+OSMates/Shortcuts/MachineEntity.swift status-word
+OSMates/Shortcuts/MachineEntity.swift status-word
+OSMates/Shortcuts/MachineEntity.swift status-word
+OSMates/Shortcuts/MachineEntity.swift status-word
+OSMates/Shortcuts/MachineEntity.swift status-word
+
+# An app window takes the corners of the guest window it shows, which the worker hands its host (ADR-0249 point 8).
+OSMatesWorker/AppsOnlyWire.swift corner-radius

@@ -1,0 +1,38 @@
+#!/bin/sh
+set -eu
+# Programs find `osmates-agent host` on the path (ADR-0131). A link at that name that is not this one is someone
+# else's, left alone and logged; the install does not fail for the link.
+agent="/Library/Application Support/OSMates/OSMates Agent.app/Contents/MacOS/osmates-agent"
+link=/usr/local/bin/osmates-agent
+if [ ! -d /usr/local/bin ]; then
+    mkdir -p /usr/local/bin && chown root:wheel /usr/local/bin && chmod 0755 /usr/local/bin || true
+fi
+if [ -e "$link" ] || [ -L "$link" ]; then
+    if [ "$(readlink "$link" 2>/dev/null || true)" != "$agent" ]; then
+        echo "osmates-agent: $link is not OSMates' link; leaving it" >&2
+    fi
+else
+    ln -sfn "$agent" "$link" || echo "osmates-agent: cannot link $link" >&2
+fi
+# Starts the agent now, replacing a running one, and on every boot after. launchd can still be removing the old job
+# when bootout returns, so bootstrap is tried again for up to 10 seconds.
+launchctl bootout system/com.osmates.agent 2>/dev/null || true
+tries=1
+until launchctl bootstrap system /Library/LaunchDaemons/com.osmates.agent.plist; do
+    [ "$tries" -lt 20 ] || exit 1
+    tries=$((tries + 1))
+    sleep 0.5
+done
+# The session helper of the user at the screen starts now as well, which also loads it at the first install. Helpers
+# of other sessions end at their next connect, when their executable has changed, and launchd starts the new one. The
+# install does not fail for the helper.
+uid="$(stat -f %u /dev/console 2>/dev/null || echo 0)"
+if [ "$uid" -ne 0 ]; then
+    launchctl bootout "gui/$uid/com.osmates.agent.session" 2>/dev/null || true
+    tries=1
+    until launchctl bootstrap "gui/$uid" /Library/LaunchAgents/com.osmates.agent.session.plist; do
+        [ "$tries" -lt 20 ] || break
+        tries=$((tries + 1))
+        sleep 0.5
+    done
+fi

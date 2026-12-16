@@ -1,0 +1,464 @@
+{
+  "$defs": {
+    "ControlSummary": {
+      "properties": {
+        "holder": {
+          "type": "string"
+        },
+        "isPaused": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "holder",
+        "isPaused",
+        "name"
+      ],
+      "type": "object"
+    },
+    "DisplaySpec": {
+      "properties": {
+        "height": {
+          "type": "integer"
+        },
+        "pixelsPerInch": {
+          "type": "integer"
+        },
+        "scale": {
+          "type": "integer"
+        },
+        "width": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "height",
+        "scale",
+        "width"
+      ],
+      "type": "object"
+    },
+    "Explanation": {
+      "$ref": "#/$defs/MCPRecovery.ErrorObject"
+    },
+    "FrameworkSound": {
+      "properties": {
+        "plays": {
+          "type": "boolean"
+        },
+        "records": {
+          "type": "boolean"
+        },
+        "source": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "plays",
+        "records"
+      ],
+      "type": "object"
+    },
+    "JSONValue": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/JSONValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JSONValue"
+          },
+          "type": "object"
+        }
+      ]
+    },
+    "MCPRecovery.Call": {
+      "properties": {
+        "arguments": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JSONValue"
+          },
+          "type": "object"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "arguments",
+        "tool"
+      ],
+      "type": "object"
+    },
+    "MCPRecovery.ErrorObject": {
+      "properties": {
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/MCPRecovery.ErrorObject.Action"
+          },
+          "type": "array"
+        },
+        "code": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ProblemKind"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "actions",
+        "kind",
+        "message"
+      ],
+      "type": "object"
+    },
+    "MCPRecovery.ErrorObject.Action": {
+      "properties": {
+        "calls": {
+          "items": {
+            "$ref": "#/$defs/MCPRecovery.Call"
+          },
+          "type": "array"
+        },
+        "destructive": {
+          "type": "boolean"
+        },
+        "needs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "calls",
+        "destructive",
+        "needs",
+        "purpose"
+      ],
+      "type": "object"
+    },
+    "PauseReason": {
+      "oneOf": [
+        {
+          "enum": [
+            "person"
+          ],
+          "type": "string"
+        },
+        {
+          "properties": {
+            "volumeFull": {
+              "properties": {
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "volumeFull"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "volumeLow": {
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "resumesAt": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "path",
+                "resumesAt"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "volumeLow"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "tpmStateUnsaved": {
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "reason"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "tpmStateUnsaved"
+          ],
+          "type": "object"
+        },
+        {
+          "enum": [
+            "hostAsleep"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "ProblemKind": {
+      "enum": [
+        "failed",
+        "temporary",
+        "wrongInput"
+      ],
+      "type": "string"
+    },
+    "SavedNetworkPath": {
+      "enum": [
+        "direct",
+        "detached",
+        "filtered"
+      ],
+      "type": "string"
+    },
+    "ShutdownWait": {
+      "properties": {
+        "percent": {
+          "type": "integer"
+        },
+        "since": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "work": {
+          "$ref": "#/$defs/ShutdownWait.Work"
+        }
+      },
+      "required": [
+        "since",
+        "work"
+      ],
+      "type": "object"
+    },
+    "ShutdownWait.Work": {
+      "enum": [
+        "shuttingDown",
+        "installingUpdates"
+      ],
+      "type": "string"
+    },
+    "StartWait": {
+      "properties": {
+        "place": {
+          "type": "integer"
+        },
+        "running": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "since": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "place",
+        "running",
+        "since"
+      ],
+      "type": "object"
+    },
+    "Suspension": {
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "discController": {
+          "type": "boolean"
+        },
+        "flushed": {
+          "type": "boolean"
+        },
+        "frameworkSound": {
+          "$ref": "#/$defs/FrameworkSound"
+        },
+        "guestTools": {
+          "type": "boolean"
+        },
+        "hostBuild": {
+          "type": "string"
+        },
+        "networkPath": {
+          "$ref": "#/$defs/SavedNetworkPath"
+        },
+        "rosetta": {
+          "type": "boolean"
+        },
+        "savedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "withoutNetwork": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "bytes",
+        "flushed",
+        "networkPath",
+        "savedAt",
+        "withoutNetwork"
+      ],
+      "type": "object"
+    },
+    "VirtualMachineID": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "VirtualMachineState": {
+      "enum": [
+        "starting",
+        "running",
+        "paused",
+        "stopping",
+        "stopped",
+        "failed",
+        "suspended",
+        "offline"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "https://osmates.com/schemas/0/mcp/tools/vm_suspend/output.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "properties": {
+        "job": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "running"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "job",
+        "state"
+      ],
+      "title": "running",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "canSuspend": {
+          "type": "boolean"
+        },
+        "control": {
+          "$ref": "#/$defs/ControlSummary"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "display": {
+          "$ref": "#/$defs/DisplaySpec"
+        },
+        "failure": {
+          "$ref": "#/$defs/Explanation"
+        },
+        "hostName": {
+          "type": "string"
+        },
+        "id": {
+          "$ref": "#/$defs/VirtualMachineID"
+        },
+        "job": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "pauseReason": {
+          "$ref": "#/$defs/PauseReason"
+        },
+        "shutdownWait": {
+          "$ref": "#/$defs/ShutdownWait"
+        },
+        "startWait": {
+          "$ref": "#/$defs/StartWait"
+        },
+        "state": {
+          "$ref": "#/$defs/VirtualMachineState"
+        },
+        "suspension": {
+          "$ref": "#/$defs/Suspension"
+        },
+        "updatedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "workerBuild": {
+          "type": "string"
+        },
+        "workerProcessIdentifier": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "canSuspend",
+        "id",
+        "job",
+        "name",
+        "state",
+        "updatedAt"
+      ],
+      "title": "suspended",
+      "type": "object"
+    }
+  ],
+  "type": "object"
+}

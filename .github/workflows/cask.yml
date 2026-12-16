@@ -1,0 +1,50 @@
+name: Homebrew cask
+
+# The cask through brew style, brew audit --strict and livecheck against a fixture appcast, when its files change
+# (ADR-0127). Homebrew changes its rules on its own schedule, so this fails a pull request, never a release's disk image.
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/release/homebrew/**
+      - scripts/release/cask.sh
+      - scripts/test/test-cask.sh
+      - scripts/release/release.sh
+      - OSMates/Info.plist
+      - .github/workflows/cask.yml
+  pull_request:
+    paths:
+      - scripts/release/homebrew/**
+      - scripts/release/cask.sh
+      - scripts/test/test-cask.sh
+      - scripts/release/release.sh
+      - OSMates/Info.plist
+      - .github/workflows/cask.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cask-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: brew style, audit and livecheck
+    # The runner of ci.yml, macOS 27 with Homebrew, which the cask's macOS 26 or later takes.
+    runs-on: xcode-27
+    timeout-minutes: 15
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_ANALYTICS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Render without Homebrew
+        run: scripts/test/test-cask.sh
+
+      - name: Check with Homebrew
+        run: make cask-check

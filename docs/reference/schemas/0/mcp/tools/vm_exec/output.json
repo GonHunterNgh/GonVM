@@ -1,0 +1,204 @@
+{
+  "$defs": {
+    "EgressReason": {
+      "enum": [
+        "open",
+        "rule",
+        "no_rule",
+        "unresolved",
+        "name_mismatch",
+        "address_mismatch",
+        "no_server_name",
+        "not_inspectable",
+        "rebinding",
+        "blocked_mode",
+        "policy_changed",
+        "local_name",
+        "spoofed",
+        "limit",
+        "link",
+        "detached",
+        "loopback",
+        "host",
+        "credential",
+        "grant_ended",
+        "refused_request",
+        "upstream"
+      ],
+      "type": "string"
+    },
+    "EgressTransport": {
+      "enum": [
+        "tcp",
+        "udp"
+      ],
+      "type": "string"
+    },
+    "Verification": {
+      "properties": {
+        "evidence": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Verification.Status"
+        }
+      },
+      "required": [
+        "evidence",
+        "status"
+      ],
+      "type": "object"
+    },
+    "Verification.Status": {
+      "enum": [
+        "verified",
+        "unverified",
+        "failed"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "https://osmates.com/schemas/0/mcp/tools/vm_exec/output.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "properties": {
+        "job": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "running"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "job",
+        "state"
+      ],
+      "title": "running",
+      "type": "object"
+    },
+    {
+      "properties": {
+        "egressRefused": {
+          "items": {
+            "properties": {
+              "count": {
+                "type": "integer"
+              },
+              "destination": {
+                "properties": {
+                  "guestData": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "guestData"
+                ],
+                "type": "object"
+              },
+              "port": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "reason": {
+                "$ref": "#/$defs/EgressReason"
+              },
+              "transport": {
+                "$ref": "#/$defs/EgressTransport"
+              }
+            },
+            "required": [
+              "count",
+              "destination",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "exitCode": {
+          "type": "integer"
+        },
+        "job": {
+          "type": "string"
+        },
+        "signal": {
+          "type": "integer"
+        },
+        "stderr": {
+          "properties": {
+            "bytes": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "encoding": {
+              "enum": [
+                "base64"
+              ],
+              "type": "string"
+            },
+            "guestData": {
+              "type": "string"
+            },
+            "shown": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "bytes",
+            "guestData",
+            "shown"
+          ],
+          "type": "object"
+        },
+        "stdout": {
+          "properties": {
+            "bytes": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "encoding": {
+              "enum": [
+                "base64"
+              ],
+              "type": "string"
+            },
+            "guestData": {
+              "type": "string"
+            },
+            "shown": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "bytes",
+            "guestData",
+            "shown"
+          ],
+          "type": "object"
+        },
+        "timedOut": {
+          "type": "boolean"
+        },
+        "verification": {
+          "$ref": "#/$defs/Verification"
+        }
+      },
+      "required": [
+        "job",
+        "stderr",
+        "stdout",
+        "timedOut",
+        "verification"
+      ],
+      "title": "process",
+      "type": "object"
+    }
+  ],
+  "type": "object"
+}

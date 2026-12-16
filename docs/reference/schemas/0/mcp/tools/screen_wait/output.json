@@ -1,0 +1,79 @@
+{
+  "$id": "https://osmates.com/schemas/0/mcp/tools/screen_wait/output.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "changedRegion": {
+      "items": {
+        "type": "integer"
+      },
+      "maxItems": 4,
+      "minItems": 4,
+      "type": "array"
+    },
+    "frameId": {
+      "type": "string"
+    },
+    "satisfied": {
+      "type": "boolean"
+    },
+    "screenshot": {
+      "properties": {
+        "display": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "displayHeight": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "displayWidth": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "format": {
+          "enum": [
+            "png",
+            "jpeg"
+          ],
+          "type": "string"
+        },
+        "frameId": {
+          "type": "string"
+        },
+        "height": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "region": {
+          "items": {
+            "type": "integer"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "scale": {
+          "type": "number"
+        },
+        "width": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "displayHeight",
+        "displayWidth",
+        "format",
+        "height",
+        "scale",
+        "width"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "frameId",
+    "satisfied"
+  ],
+  "type": "object"
+}

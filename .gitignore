@@ -1,0 +1,24 @@
+# Build output
+/.build/
+Packages/*/.build/
+.swiftpm/
+# The xcframeworks scripts/build/build-libtpms.sh and build-virgl.sh build
+Packages/OSMatesKit/Frameworks/
+DerivedData/
+
+# Per-user Xcode state; the project and its shared data (scheme, workspace settings, Package.resolved) are committed.
+xcuserdata/
+
+# Downloaded and generated test-guest images (scripts/test/make-test-guest.sh)
+/.cache/
+
+.DS_Store
+
+# Rust build output (osmates-agent), and what cargo-fuzz leaves beside its crate
+/osmates-agent/target/
+/osmates-agent/macos/capture/.build/
+/osmates-agent/fuzz/target/
+/osmates-agent/fuzz/artifacts/
+
+# Wrangler's local cache
+.cloudflare/

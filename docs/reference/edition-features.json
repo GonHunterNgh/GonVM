@@ -1,0 +1,44 @@
+{
+  "features": [
+    {
+      "code": "audit_export",
+      "edition": "team"
+    },
+    {
+      "code": "proxy_credentials",
+      "edition": "pro"
+    },
+    {
+      "code": "recording_export",
+      "edition": "pro"
+    },
+    {
+      "code": "shared_images",
+      "edition": "team"
+    },
+    {
+      "code": "team_macs",
+      "edition": "team"
+    },
+    {
+      "code": "template_push",
+      "edition": "pro"
+    },
+    {
+      "code": "test_matrix",
+      "edition": "pro"
+    },
+    {
+      "code": "trajectories",
+      "edition": "pro"
+    },
+    {
+      "code": "unattended_update",
+      "edition": "pro"
+    },
+    {
+      "code": "watchdog",
+      "edition": "pro"
+    }
+  ]
+}

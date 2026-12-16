@@ -1,0 +1,16 @@
+{
+  "name": "osmates",
+  "owner": {
+    "name": "Nguyen Thoai (GonHunterNgh)"
+  },
+  "metadata": {
+    "description": "GonVM plugin for Claude Code: a skill that drives virtual machines with the osmates agent commands."
+  },
+  "plugins": [
+    {
+      "name": "osmates",
+      "source": "./plugins/osmates",
+      "description": "Drive macOS, Linux and Windows virtual machines on this Mac with the osmates agent commands."
+    }
+  ]
+}

@@ -1,0 +1,361 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@" : {
+      "comment" : "Words OSMates already wrote"
+    },
+    "%@ asks for permission" : {
+
+    },
+    "%@ asks for permission on “%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ asks for permission on “%2$@”"
+          }
+        }
+      }
+    },
+    "%@ could not be created" : {
+
+    },
+    "%@ could not be deleted" : {
+
+    },
+    "%@ could not be forced to stop" : {
+
+    },
+    "%@ could not be fully isolated" : {
+
+    },
+    "%@ could not be moved" : {
+
+    },
+    "%@ could not be reached with ssh" : {
+
+    },
+    "%@ could not be renamed" : {
+
+    },
+    "%@ could not be suspended" : {
+
+    },
+    "%@ could not become a machine again" : {
+
+    },
+    "%@ could not become a template" : {
+
+    },
+    "%@ could not pause" : {
+
+    },
+    "%@ could not restart" : {
+
+    },
+    "%@ could not resume" : {
+
+    },
+    "%@ could not shut down" : {
+
+    },
+    "%@ could not start" : {
+
+    },
+    "%lld machines" : {
+
+    },
+    "1 update" : {
+
+    },
+    "About OSMates" : {
+
+    },
+    "Acknowledgments" : {
+
+    },
+    "Agent" : {
+
+    },
+    "Agent Question" : {
+
+    },
+    "Ask a Question…" : {
+
+    },
+    "Asks a machine to shut down, as OSMates does. A machine still running 30 seconds later is turned off, unless Windows is installing updates." : {
+
+    },
+    "Back" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Change" : {
+
+    },
+    "Check for Updates…" : {
+
+    },
+    "Choose" : {
+
+    },
+    "Choose an ISO or CDR image for the DVD drive of “%@”." : {
+
+    },
+    "Choose an ISO or IPSW file, a disk image, or another app’s machine." : {
+
+    },
+    "Choose the machine's folder, or one of its disk files." : {
+
+    },
+    "Choose the program that runs OSMates’ MCP server." : {
+
+    },
+    "Cloud Client" : {
+
+    },
+    "Collect Diagnostics…" : {
+
+    },
+    "Create a machine from this file" : {
+
+    },
+    "Don’t Allow" : {
+
+    },
+    "Export" : {
+
+    },
+    "Export Disk" : {
+
+    },
+    "Failed" : {
+
+    },
+    "Find" : {
+
+    },
+    "Finds machines of your OSMates library by name, system or state." : {
+
+    },
+    "Finish Update…" : {
+
+    },
+    "Finish updating OSMates" : {
+
+    },
+    "Force Stop Machine" : {
+
+    },
+    "Forward" : {
+
+    },
+    "FreeBSD" : {
+
+    },
+    "Hide Sidebar" : {
+
+    },
+    "Include Memory" : {
+
+    },
+    "Insert" : {
+
+    },
+    "It Runs" : {
+
+    },
+    "Its Guest Agent Answers" : {
+
+    },
+    "Its codes go to %@. Allow it in OSMates." : {
+
+    },
+    "Known Issues" : {
+
+    },
+    "Leave it empty to name the snapshot by the date and time." : {
+
+    },
+    "Library" : {
+
+    },
+    "Linux" : {
+
+    },
+    "Loading Snapshots" : {
+
+    },
+    "Loading Systems" : {
+
+    },
+    "Machine" : {
+
+    },
+    "Machine Settings" : {
+
+    },
+    "Machines or jobs still run in the earlier OSMates. Choose what happens to them." : {
+
+    },
+    "Name" : {
+
+    },
+    "No cloud client is waiting" : {
+
+    },
+    "OK" : {
+
+    },
+    "OSMates" : {
+
+    },
+    "OSMates Help" : {
+
+    },
+    "OSMates couldn’t read this Mac’s edition, which decides the updates it gets. Settings > Account says why." : {
+
+    },
+    "Offline" : {
+
+    },
+    "Open" : {
+
+    },
+    "Open Window" : {
+
+    },
+    "Paused" : {
+
+    },
+    "Readiness" : {
+
+    },
+    "Reading the library…" : {
+
+    },
+    "Remote Machine" : {
+
+    },
+    "Report a Problem…" : {
+
+    },
+    "Running" : {
+
+    },
+    "Saves a running machine’s memory and turns it off. Start Machine continues it where it was." : {
+
+    },
+    "Settings" : {
+
+    },
+    "Settings…" : {
+
+    },
+    "Show Sidebar" : {
+
+    },
+    "Show in Finder" : {
+
+    },
+    "Shut Down Machine" : {
+
+    },
+    "Shutting Down" : {
+
+    },
+    "Start Machine" : {
+
+    },
+    "Starting" : {
+
+    },
+    "Starts a machine of your OSMates library, or continues one where it was suspended." : {
+
+    },
+    "State" : {
+
+    },
+    "Stopped" : {
+
+    },
+    "Suspend Machine" : {
+
+    },
+    "Suspended" : {
+
+    },
+    "System" : {
+
+    },
+    "Take Snapshot" : {
+
+    },
+    "Takes a snapshot of a machine, with its memory while it has some, as the Snapshots view does." : {
+
+    },
+    "The agent on %@ could not be changed" : {
+
+    },
+    "The agent's session on %@ could not be undone" : {
+
+    },
+    "The creation of %@ could not resume" : {
+
+    },
+    "The creation of %@ could not stop" : {
+
+    },
+    "The disc of %@ could not change" : {
+
+    },
+    "The disk of %@ could not be compacted" : {
+
+    },
+    "The disk of %@ could not be exported" : {
+
+    },
+    "The host key of %@ changed" : {
+
+    },
+    "The machine could not be opened" : {
+
+    },
+    "The window of %@ could not be shown" : {
+
+    },
+    "To run a copy of a machine, clone it in OSMates. You can delete this copy in Finder." : {
+
+    },
+    "Turns a machine off at once, as a computer that loses power. It always asks first." : {
+
+    },
+    "Unknown system" : {
+
+    },
+    "Wait Until" : {
+
+    },
+    "Waiting to Start" : {
+
+    },
+    "Welcome to OSMates" : {
+
+    },
+    "Why OSMates" : {
+
+    },
+    "Windows" : {
+
+    },
+    "macOS" : {
+
+    },
+    "“%@” is a copy of a machine, and OSMates keeps copies out of the library." : {
+
+    }
+  },
+  "version" : "1.0"
+}

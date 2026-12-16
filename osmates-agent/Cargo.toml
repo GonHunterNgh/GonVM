@@ -1,0 +1,108 @@
+[package]
+name = "osmates-agent"
+version = "0.2.0"
+description = "The OSMates guest agent: runs commands, moves files and sets the clock for the host, and its session helper reads the accessibility tree"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+publish = false
+
+[features]
+# The protocol of another build, which `make integration` installs for the host to replace (ADR-0040).
+other-protocol = []
+# Another build with the same protocol, which `make update-variant` puts in the app an update test installs (ADR-0093).
+build-variant = []
+# The fuzz crate's build of the library, whose AT-SPI reply decoding takes zvariant from here off Linux (ADR-0146).
+fuzz = ["dep:zvariant"]
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+sha2 = { version = "0.11.0", default-features = false }
+zvariant = { version = "5.15.1", default-features = false, optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2.190"
+
+# AT-SPI over D-Bus for the accessibility tree (ADR-0146).
+[target.'cfg(target_os = "linux")'.dependencies]
+atspi = { version = "0.30.0", default-features = false, features = ["proxies"] }
+zbus = { version = "5.19.0", default-features = false, features = ["async-io"] }
+async-io = { version = "2.6.0", default-features = false }
+futures-lite = { version = "2.6.1", default-features = false }
+# The X server's screen for a view, in pure Rust so the agent stays static (ADR-0174).
+x11rb = { version = "0.14.0", default-features = false, features = ["damage", "xfixes", "shm", "randr"] }
+
+[target.'cfg(windows)'.dependencies]
+# For UI Automation, WMI and the shell's items and property stores, whose COM interfaces windows-sys lacks (ADR-0058,
+# ADR-0172, ADR-0249).
+windows = { version = "0.62.2", default-features = false, features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Ole",
+    "Win32_System_Rpc",
+    "Win32_System_Variant",
+    "Win32_System_Wmi",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_PropertiesSystem",
+] }
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Devices_Communication",
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_Display",
+    "Win32_Devices_Properties",
+    "Win32_Globalization",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
+    "Win32_Storage_Packaging_Appx",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_DataExchange",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Environment",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Pipes",
+    "Win32_System_Power",
+    "Win32_System_Registry",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Services",
+    "Win32_System_Shutdown",
+    "Win32_System_StationsAndDesktops",
+    "Win32_System_SystemServices",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+    "Win32_System_WindowsProgramming",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+# Linux tests take zbus's re-export (ADR-0146).
+[target.'cfg(not(target_os = "linux"))'.dev-dependencies]
+zvariant = { version = "5.15.1", default-features = false }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fuzzing)"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

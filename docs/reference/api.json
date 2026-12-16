@@ -1,0 +1,1343 @@
+{
+  "cli": {
+    "commands": [
+      {
+        "command": "account import",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/account/import.json"
+      },
+      {
+        "command": "account machine-id",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/account/machine-id.json"
+      },
+      {
+        "command": "account macs",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/account/macs.json"
+      },
+      {
+        "command": "account refresh",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/account/refresh.json"
+      },
+      {
+        "command": "account remove-mac",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/account/remove-mac.json"
+      },
+      {
+        "command": "account report",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/account/report.json"
+      },
+      {
+        "command": "account show",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/account/show.json"
+      },
+      {
+        "command": "account sign-in",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/account/sign-in.json"
+      },
+      {
+        "command": "account sign-out",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/account/sign-out.json"
+      },
+      {
+        "command": "agent act",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/agent/act.json",
+        "tool": "element_action"
+      },
+      {
+        "command": "agent actions",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/agent/actions.json",
+        "tool": "input_actions"
+      },
+      {
+        "command": "agent call",
+        "exitStatuses": [
+          "checkFailed"
+        ],
+        "form": "value",
+        "tool": "<tool>"
+      },
+      {
+        "command": "agent click",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/agent/click.json",
+        "tool": "input_actions"
+      },
+      {
+        "command": "agent clipboard read",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/agent/clipboard/read.json",
+        "tool": "vm_read_clipboard"
+      },
+      {
+        "command": "agent clipboard write",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/agent/clipboard/write.json",
+        "tool": "vm_write_clipboard"
+      },
+      {
+        "command": "agent drag",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/agent/drag.json",
+        "tool": "input_actions"
+      },
+      {
+        "command": "agent elements",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/agent/elements.json",
+        "tool": "screen_elements"
+      },
+      {
+        "command": "agent key",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/agent/key.json",
+        "tool": "input_actions"
+      },
+      {
+        "command": "agent move",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/agent/move.json",
+        "tool": "input_actions"
+      },
+      {
+        "command": "agent resize",
+        "exitStatuses": [
+          "checkFailed"
+        ],
+        "form": "value",
+        "output": "schemas/0/cli/agent/resize.json",
+        "tool": "vm_resize"
+      },
+      {
+        "command": "agent screenshot",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/agent/screenshot.json",
+        "tool": "screen_capture"
+      },
+      {
+        "command": "agent scroll",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/agent/scroll.json",
+        "tool": "input_actions"
+      },
+      {
+        "command": "agent sign-in",
+        "exitStatuses": [
+          "checkFailed"
+        ],
+        "form": "value",
+        "output": "schemas/0/cli/agent/sign-in.json",
+        "tool": "vm_sign_in"
+      },
+      {
+        "command": "agent text",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/agent/text.json",
+        "tool": "screen_text"
+      },
+      {
+        "command": "agent type",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/agent/type.json",
+        "tool": "type_text"
+      },
+      {
+        "command": "agent wait",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/agent/wait.json",
+        "tool": "screen_wait"
+      },
+      {
+        "command": "agents list",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/agents/list.json"
+      },
+      {
+        "command": "audit export",
+        "exitStatuses": [
+          "checkFailed"
+        ],
+        "form": "value",
+        "output": "schemas/0/cli/audit/export.json"
+      },
+      {
+        "command": "audit machines",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/audit/machines.json"
+      },
+      {
+        "command": "audit schedule",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/audit/schedule.json"
+      },
+      {
+        "command": "audit show",
+        "exitStatuses": [],
+        "form": "lines",
+        "output": "schemas/0/cli/audit/show.json"
+      },
+      {
+        "command": "audit verify",
+        "exitStatuses": [
+          "checkFailed"
+        ],
+        "form": "value",
+        "output": "schemas/0/cli/audit/verify.json"
+      },
+      {
+        "alternative": {
+          "flag": "undo",
+          "output": "schemas/0/cli/code.undo.json"
+        },
+        "command": "code",
+        "exitStatuses": [
+          "ssh"
+        ],
+        "form": "value",
+        "output": "schemas/0/cli/code.json"
+      },
+      {
+        "command": "credential add",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/credential/add.json"
+      },
+      {
+        "command": "credential change",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/credential/change.json"
+      },
+      {
+        "command": "credential grant",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/credential/grant.json"
+      },
+      {
+        "command": "credential list",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/credential/list.json"
+      },
+      {
+        "command": "credential remove",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/credential/remove.json"
+      },
+      {
+        "command": "credential revoke",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/credential/revoke.json"
+      },
+      {
+        "command": "credential trust",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/credential/trust.json"
+      },
+      {
+        "alternative": {
+          "flag": "list",
+          "output": "schemas/0/cli/diagnostics.list.json"
+        },
+        "command": "diagnostics",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/diagnostics.json"
+      },
+      {
+        "command": "job list",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/job/list.json"
+      },
+      {
+        "command": "job status",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/job/status.json"
+      },
+      {
+        "command": "matrix",
+        "exitStatuses": [
+          "checkFailed"
+        ],
+        "form": "value",
+        "output": "schemas/0/cli/matrix.json"
+      },
+      {
+        "command": "mcp clients",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/mcp/clients.json"
+      },
+      {
+        "command": "policy",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/policy.json"
+      },
+      {
+        "command": "recordings export",
+        "exitStatuses": [
+          "checkFailed"
+        ]
+      },
+      {
+        "command": "recordings list",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/recordings/list.json"
+      },
+      {
+        "command": "recordings show",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/recordings/show.json"
+      },
+      {
+        "command": "remote clients list",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/remote/clients/list.json"
+      },
+      {
+        "command": "remote clients revoke",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/remote/clients/revoke.json"
+      },
+      {
+        "command": "remote connections",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/remote/connections.json"
+      },
+      {
+        "command": "remote devices",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/remote/devices.json"
+      },
+      {
+        "command": "remote key allow",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/remote/key/allow.json"
+      },
+      {
+        "command": "remote key new",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/remote/key/new.json"
+      },
+      {
+        "command": "remote passkey add",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/remote/passkey/add.json"
+      },
+      {
+        "command": "remote set",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/remote/set.json"
+      },
+      {
+        "command": "remote status",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/remote/status.json"
+      },
+      {
+        "command": "remote token create",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/remote/token/create.json"
+      },
+      {
+        "command": "remote tokens",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/remote/tokens.json"
+      },
+      {
+        "command": "run",
+        "exitStatuses": [
+          "program",
+          "timedOut",
+          "signal",
+          "ownFailure"
+        ]
+      },
+      {
+        "command": "runner add",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/runner/add.json"
+      },
+      {
+        "command": "runner gitlab config",
+        "exitStatuses": [
+          "gitLabRunner"
+        ]
+      },
+      {
+        "command": "runner gitlab prepare",
+        "exitStatuses": [
+          "gitLabRunner"
+        ]
+      },
+      {
+        "command": "runner gitlab run",
+        "exitStatuses": [
+          "gitLabRunner",
+          "signal"
+        ]
+      },
+      {
+        "command": "runner list",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/runner/list.json"
+      },
+      {
+        "command": "runner remove",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/runner/remove.json"
+      },
+      {
+        "command": "settings image-cache move",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/settings/image-cache/move.json"
+      },
+      {
+        "command": "settings image-cache show",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/settings/image-cache/show.json"
+      },
+      {
+        "command": "snapshot auto",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/snapshot/auto.json"
+      },
+      {
+        "command": "snapshot create",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/snapshot/create.json"
+      },
+      {
+        "command": "snapshot edit",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/snapshot/edit.json"
+      },
+      {
+        "command": "snapshot list",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/snapshot/list.json"
+      },
+      {
+        "command": "ssh",
+        "exitStatuses": [
+          "ssh"
+        ]
+      },
+      {
+        "command": "status",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/status.json"
+      },
+      {
+        "alternative": {
+          "flag": "remote",
+          "output": "schemas/0/cli/template/list.remote.json"
+        },
+        "command": "template list",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/template/list.json"
+      },
+      {
+        "command": "template make",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/template/make.json"
+      },
+      {
+        "command": "template pull",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/template/pull.json"
+      },
+      {
+        "command": "template push",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/template/push.json"
+      },
+      {
+        "command": "template remove",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/template/remove.json"
+      },
+      {
+        "command": "template repositories",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/template/repositories.json"
+      },
+      {
+        "command": "trajectory capture",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/trajectory/capture.json"
+      },
+      {
+        "command": "trajectory export",
+        "exitStatuses": [
+          "checkFailed"
+        ],
+        "form": "value",
+        "output": "schemas/0/cli/trajectory/export.json"
+      },
+      {
+        "command": "trajectory run",
+        "exitStatuses": [
+          "checkFailed"
+        ],
+        "form": "value",
+        "output": "schemas/0/cli/trajectory/run.json"
+      },
+      {
+        "command": "vm act",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/act.json"
+      },
+      {
+        "command": "vm apps-only",
+        "exitStatuses": [
+          "checkFailed"
+        ],
+        "form": "value",
+        "output": "schemas/0/cli/vm/apps-only.json"
+      },
+      {
+        "command": "vm clone",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/clone.json"
+      },
+      {
+        "command": "vm compact",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/compact.json"
+      },
+      {
+        "command": "vm copy",
+        "exitStatuses": [
+          "checkFailed"
+        ]
+      },
+      {
+        "command": "vm create",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/create.json"
+      },
+      {
+        "command": "vm egress",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/egress.json"
+      },
+      {
+        "command": "vm elements",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/elements.json"
+      },
+      {
+        "command": "vm events",
+        "exitStatuses": [],
+        "form": "lines",
+        "output": "schemas/0/cli/vm/events.json"
+      },
+      {
+        "alternative": {
+          "flag": "detach",
+          "output": "schemas/0/cli/vm/exec.detach.json"
+        },
+        "command": "vm exec",
+        "exitStatuses": [
+          "program",
+          "timedOut",
+          "signal",
+          "ownFailure"
+        ],
+        "form": "value",
+        "output": "schemas/0/cli/vm/exec.json"
+      },
+      {
+        "command": "vm export",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/export.json"
+      },
+      {
+        "command": "vm images",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/images.json"
+      },
+      {
+        "alternative": {
+          "flag": "check",
+          "output": "schemas/0/cli/vm/import.check.json"
+        },
+        "command": "vm import",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/import.json"
+      },
+      {
+        "command": "vm info",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/info.json"
+      },
+      {
+        "command": "vm isolate",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/isolate.json"
+      },
+      {
+        "command": "vm list",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/list.json"
+      },
+      {
+        "command": "vm move-to",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/move-to.json"
+      },
+      {
+        "command": "vm rename",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/rename.json"
+      },
+      {
+        "command": "vm resize",
+        "exitStatuses": [
+          "checkFailed"
+        ],
+        "form": "value",
+        "output": "schemas/0/cli/vm/resize.json"
+      },
+      {
+        "command": "vm restart",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/restart.json"
+      },
+      {
+        "command": "vm set",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/set.json"
+      },
+      {
+        "command": "vm sign-in",
+        "exitStatuses": [
+          "checkFailed"
+        ]
+      },
+      {
+        "command": "vm suspend",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/suspend.json"
+      },
+      {
+        "command": "vm text",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/text.json"
+      },
+      {
+        "command": "vm update-firmware",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/update-firmware.json"
+      },
+      {
+        "command": "vm update-macos",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/update-macos.json"
+      },
+      {
+        "command": "vm usb attach",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/usb/attach.json"
+      },
+      {
+        "command": "vm usb detach",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/usb/detach.json"
+      },
+      {
+        "command": "vm usb list",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/usb/list.json"
+      },
+      {
+        "command": "vm volumes",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/vm/volumes.json"
+      },
+      {
+        "command": "vm wait",
+        "exitStatuses": [
+          "checkFailed"
+        ]
+      },
+      {
+        "command": "workspace diff",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/workspace/diff.json"
+      },
+      {
+        "command": "workspace push",
+        "exitStatuses": [],
+        "form": "value",
+        "output": "schemas/0/cli/workspace/push.json"
+      }
+    ],
+    "commonExitStatuses": [
+      "success",
+      "failed",
+      "usage",
+      "wrongInput",
+      "temporary",
+      "interrupted"
+    ],
+    "error": "schemas/0/cli/error.json",
+    "exitStatuses": [
+      {
+        "from": 0,
+        "meaning": "The command did what it was asked.",
+        "name": "success",
+        "to": 0
+      },
+      {
+        "from": 1,
+        "meaning": "The command failed; with --json, standard error's last line is the error object.",
+        "name": "failed",
+        "to": 1
+      },
+      {
+        "from": 64,
+        "meaning": "The command line is wrong, as ArgumentParser found before the command ran.",
+        "name": "usage",
+        "to": 64
+      },
+      {
+        "from": 65,
+        "meaning": "What was given is wrong, found while the command ran; the same command fails until it changes.",
+        "name": "wrongInput",
+        "to": 65
+      },
+      {
+        "from": 75,
+        "meaning": "The same command can work later with nothing changed, as while an update finishes.",
+        "name": "temporary",
+        "to": 75
+      },
+      {
+        "from": 130,
+        "meaning": "Control-C cancelled what the command started.",
+        "name": "interrupted",
+        "to": 130
+      },
+      {
+        "from": 1,
+        "meaning": "The command printed its result, whose check failed.",
+        "name": "checkFailed",
+        "to": 1
+      },
+      {
+        "from": 0,
+        "meaning": "The program's own status; one outside 0 to 255, as a Windows program's can be, exits 1, and vm exec --json gives it whole.",
+        "name": "program",
+        "to": 255
+      },
+      {
+        "from": 124,
+        "meaning": "The program ran out of time.",
+        "name": "timedOut",
+        "to": 124
+      },
+      {
+        "from": 125,
+        "meaning": "The command failed, apart from the program it runs.",
+        "name": "ownFailure",
+        "to": 125
+      },
+      {
+        "from": 129,
+        "meaning": "128 plus the signal that ended the program, as the guest numbers it.",
+        "name": "signal",
+        "to": 192
+      },
+      {
+        "from": 0,
+        "meaning": "ssh's own status: the remote command's, or 255 when ssh failed.",
+        "name": "ssh",
+        "to": 255
+      },
+      {
+        "from": 1,
+        "meaning": "GitLab Runner's BUILD_FAILURE_EXIT_CODE for a job's script that failed, or its SYSTEM_FAILURE_EXIT_CODE for a failure of the Mac or the machine.",
+        "name": "gitLabRunner",
+        "to": 255
+      }
+    ]
+  },
+  "errorCodes": [
+    "accountFileRefused",
+    "accountKeychainUnavailable",
+    "accountMacHeldOffline",
+    "accountMacLimit",
+    "accountSignInFailed",
+    "accountSignInRequired",
+    "accountUnavailable",
+    "accountUnreachable",
+    "agentSandbox",
+    "alreadyRunning",
+    "ambiguousMachine",
+    "ambiguousSnapshot",
+    "ambiguousUSBDevice",
+    "approvalExpired",
+    "approvalPending",
+    "approvalRefused",
+    "auditUnavailable",
+    "cannotSuspend",
+    "clipboardChanged",
+    "clipboardLeftOut",
+    "clipboardNotOnThisGuest",
+    "clipboardWithheld",
+    "compactingRunningMachine",
+    "controlEnded",
+    "controlFailed",
+    "controlHeld",
+    "controlPausedByPerson",
+    "controlRefusedForMicrophone",
+    "creationExists",
+    "credentialExists",
+    "credentialHostNotAllowed",
+    "credentialKeychainFailed",
+    "credentialNeedsAllowlist",
+    "credentialNotGranted",
+    "credentialTrustUnavailable",
+    "credentialsStillGranted",
+    "deviceNotAllowed",
+    "deviceProtocolMismatch",
+    "discHeldByGuest",
+    "discNotNow",
+    "discUnavailable",
+    "diskBeingCompacted",
+    "diskBeingGrown",
+    "diskGrowsWhileStopped",
+    "diskGrowthNeedsClones",
+    "diskLayoutNotGrowable",
+    "diskNotGrowable",
+    "displayNotDrawn",
+    "displayUnavailable",
+    "editionRequired",
+    "egressAllowlistNeedsSpec",
+    "exportRefused",
+    "firmwareUpdate",
+    "fixedAddressRefused",
+    "forwardUnavailable",
+    "fragmentedDiskWhileRunning",
+    "frameOutdated",
+    "gitUnavailable",
+    "guestAccessibilityNotAllowed",
+    "guestAgentBusy",
+    "guestAgentNeverAnswered",
+    "guestAgentSilent",
+    "guestAgentStalled",
+    "guestAgentUnavailable",
+    "guestConnectFailed",
+    "guestFeatureUnavailable",
+    "guestInputClosed",
+    "guestNotSignedIn",
+    "guestOutputDiscarded",
+    "guestProcessLost",
+    "guestPromptShows",
+    "guestRequestFailed",
+    "guestScreenLocked",
+    "hardwareModelUnsupported",
+    "identifierNotKept",
+    "imageCacheRefused",
+    "imageChanged",
+    "imageChecksumRequired",
+    "imageTransfer",
+    "imageUnavailable",
+    "importRefused",
+    "inputNotSent",
+    "installationEnded",
+    "installationFailed",
+    "installationFileNeeded",
+    "installationMediaRefused",
+    "insufficientSpace",
+    "invalidCredential",
+    "invalidEgressRule",
+    "invalidForward",
+    "invalidGuestRequest",
+    "invalidInput",
+    "invalidMachineName",
+    "invalidShare",
+    "invalidSpecification",
+    "jobCancelled",
+    "launchFailed",
+    "loginScreenKeptKeys",
+    "macOSMachineLimit",
+    "macOSUpdate",
+    "machineBeingDeleted",
+    "machineBeingMoved",
+    "machineBeingReverted",
+    "machineExists",
+    "machineIdentifierInUse",
+    "machineInUse",
+    "machineIsTemplate",
+    "machineNotRunning",
+    "machineOffline",
+    "machinePaused",
+    "machineRequestRefused",
+    "machineRunning",
+    "machineStopping",
+    "machineSuspended",
+    "managedByOrganization",
+    "mediaUnreadable",
+    "memoryNotSaved",
+    "networkNameTaken",
+    "networkUnavailable",
+    "noAgentTemplate",
+    "noDiscDrive",
+    "noEgressLog",
+    "noPassword",
+    "noSuchCredential",
+    "noSuchElementRead",
+    "noSuchGuestProcess",
+    "noSuchGuestTunnel",
+    "noSuchJob",
+    "noSuchMachine",
+    "noSuchRecording",
+    "noSuchSnapshot",
+    "noSuchUSBDevice",
+    "noWorkspace",
+    "notATemplate",
+    "notPaused",
+    "notPausedByPerson",
+    "notPermitted",
+    "notThisSessionsJob",
+    "notThisSessionsProcess",
+    "notTypeable",
+    "nothingToStartFrom",
+    "openAccessWithCredentials",
+    "otherBuild",
+    "previousWorkerRunning",
+    "recoveryRefused",
+    "remoteTokenRefused",
+    "remoteUnavailable",
+    "remoteViewUnavailable",
+    "restoreImageRefused",
+    "rosettaNeededBySavedMemory",
+    "rosettaNotOnThisMachine",
+    "secureBootNeedsSignedLoader",
+    "serviceUnreachable",
+    "sessionSnapshotChanged",
+    "settingNeedsStoppedMachine",
+    "settingOutOfRange",
+    "shareUnavailable",
+    "shortcutsNotOnThisGuest",
+    "snapshotFailed",
+    "snapshotNameInUse",
+    "soundNotOnThisMachine",
+    "sshHostKeyChanged",
+    "sshHostKeysUnreadable",
+    "sshUnavailable",
+    "staleElement",
+    "storageFailed",
+    "suspensionNotRestored",
+    "suspensionUnreadable",
+    "templateRefused",
+    "unknownImage",
+    "unknownMachine",
+    "unsupportedImage",
+    "updatePending",
+    "usbDeviceNotAttached",
+    "usbDeviceNotRemembered",
+    "usbDeviceRefused",
+    "usbNotNow",
+    "videoRefused",
+    "volumeFilled",
+    "volumeRefused",
+    "workerNotAnswering",
+    "workerNotReady",
+    "workspaceRefused"
+  ],
+  "errorKinds": [
+    "failed",
+    "temporary",
+    "wrongInput"
+  ],
+  "files": [
+    {
+      "form": "lines",
+      "name": "audit-export",
+      "path": "<folder>/osmates-audit-<UTC time>.jsonl",
+      "schema": "schemas/0/files/audit-export.json"
+    },
+    {
+      "form": "lines",
+      "name": "egress-log",
+      "path": "~/Library/Application Support/OSMates/Egress/<machine id>.jsonl",
+      "schema": "schemas/0/files/egress-log.json"
+    },
+    {
+      "form": "value",
+      "name": "team-mac-report",
+      "path": "~/Library/Application Support/OSMates/TeamReport/report.json",
+      "schema": "schemas/0/files/team-mac-report.json"
+    },
+    {
+      "form": "value",
+      "name": "trajectory-entry",
+      "path": "<folder>/<entry>/entry.json",
+      "schema": "schemas/0/files/trajectory-entry.json"
+    },
+    {
+      "form": "lines",
+      "name": "trajectory-events",
+      "path": "<folder>/<entry>/events.jsonl",
+      "schema": "schemas/0/files/trajectory-events.json"
+    },
+    {
+      "form": "value",
+      "name": "trajectory-manifest",
+      "path": "<export>/manifest.json",
+      "schema": "schemas/0/files/trajectory-manifest.json"
+    }
+  ],
+  "major": 0,
+  "mcp": {
+    "error": "schemas/0/mcp/error.json",
+    "resources": [
+      {
+        "schema": "schemas/0/mcp/resources/info.json",
+        "uriTemplate": "osmates://{vm}/info"
+      },
+      {
+        "schema": "schemas/0/mcp/resources/events.json",
+        "uriTemplate": "osmates://{vm}/events"
+      }
+    ],
+    "tools": [
+      {
+        "input": "schemas/0/mcp/tools/control_acquire/input.json",
+        "name": "control_acquire",
+        "output": "schemas/0/mcp/tools/control_acquire/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/control_release/input.json",
+        "name": "control_release",
+        "output": "schemas/0/mcp/tools/control_release/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/element_action/input.json",
+        "name": "element_action",
+        "output": "schemas/0/mcp/tools/element_action/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/input_actions/input.json",
+        "name": "input_actions",
+        "output": "schemas/0/mcp/tools/input_actions/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/job_cancel/input.json",
+        "name": "job_cancel",
+        "output": "schemas/0/mcp/tools/job_cancel/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/job_output/input.json",
+        "name": "job_output",
+        "output": "schemas/0/mcp/tools/job_output/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/job_status/input.json",
+        "name": "job_status",
+        "output": "schemas/0/mcp/tools/job_status/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/screen_capture/input.json",
+        "name": "screen_capture",
+        "output": "schemas/0/mcp/tools/screen_capture/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/screen_elements/input.json",
+        "name": "screen_elements",
+        "output": "schemas/0/mcp/tools/screen_elements/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/screen_text/input.json",
+        "name": "screen_text",
+        "output": "schemas/0/mcp/tools/screen_text/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/screen_wait/input.json",
+        "name": "screen_wait",
+        "output": "schemas/0/mcp/tools/screen_wait/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/type_text/input.json",
+        "name": "type_text",
+        "output": "schemas/0/mcp/tools/type_text/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_apps_only/input.json",
+        "name": "vm_apps_only",
+        "output": "schemas/0/mcp/tools/vm_apps_only/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_clone/input.json",
+        "name": "vm_clone",
+        "output": "schemas/0/mcp/tools/vm_clone/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_create/input.json",
+        "name": "vm_create",
+        "output": "schemas/0/mcp/tools/vm_create/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_delete/input.json",
+        "name": "vm_delete",
+        "output": "schemas/0/mcp/tools/vm_delete/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_egress/input.json",
+        "name": "vm_egress",
+        "output": "schemas/0/mcp/tools/vm_egress/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_events/input.json",
+        "name": "vm_events",
+        "output": "schemas/0/mcp/tools/vm_events/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_exec/input.json",
+        "name": "vm_exec",
+        "output": "schemas/0/mcp/tools/vm_exec/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_forward/input.json",
+        "name": "vm_forward",
+        "output": "schemas/0/mcp/tools/vm_forward/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_grow_disk/input.json",
+        "name": "vm_grow_disk",
+        "output": "schemas/0/mcp/tools/vm_grow_disk/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_import/input.json",
+        "name": "vm_import",
+        "output": "schemas/0/mcp/tools/vm_import/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_info/input.json",
+        "name": "vm_info",
+        "output": "schemas/0/mcp/tools/vm_info/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_list/input.json",
+        "name": "vm_list",
+        "output": "schemas/0/mcp/tools/vm_list/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_logs/input.json",
+        "name": "vm_logs",
+        "output": "schemas/0/mcp/tools/vm_logs/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_metrics/input.json",
+        "name": "vm_metrics",
+        "output": "schemas/0/mcp/tools/vm_metrics/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_pull/input.json",
+        "name": "vm_pull",
+        "output": "schemas/0/mcp/tools/vm_pull/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_push/input.json",
+        "name": "vm_push",
+        "output": "schemas/0/mcp/tools/vm_push/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_read_clipboard/input.json",
+        "name": "vm_read_clipboard",
+        "output": "schemas/0/mcp/tools/vm_read_clipboard/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_read_file/input.json",
+        "name": "vm_read_file",
+        "output": "schemas/0/mcp/tools/vm_read_file/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_rename/input.json",
+        "name": "vm_rename",
+        "output": "schemas/0/mcp/tools/vm_rename/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_resize/input.json",
+        "name": "vm_resize",
+        "output": "schemas/0/mcp/tools/vm_resize/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_revert/input.json",
+        "name": "vm_revert",
+        "output": "schemas/0/mcp/tools/vm_revert/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_run/input.json",
+        "name": "vm_run",
+        "output": "schemas/0/mcp/tools/vm_run/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_sign_in/input.json",
+        "name": "vm_sign_in",
+        "output": "schemas/0/mcp/tools/vm_sign_in/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_snapshot/input.json",
+        "name": "vm_snapshot",
+        "output": "schemas/0/mcp/tools/vm_snapshot/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_snapshots/input.json",
+        "name": "vm_snapshots",
+        "output": "schemas/0/mcp/tools/vm_snapshots/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_start/input.json",
+        "name": "vm_start",
+        "output": "schemas/0/mcp/tools/vm_start/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_stop/input.json",
+        "name": "vm_stop",
+        "output": "schemas/0/mcp/tools/vm_stop/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_suspend/input.json",
+        "name": "vm_suspend",
+        "output": "schemas/0/mcp/tools/vm_suspend/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_usb_attach/input.json",
+        "name": "vm_usb_attach",
+        "output": "schemas/0/mcp/tools/vm_usb_attach/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_usb_detach/input.json",
+        "name": "vm_usb_detach",
+        "output": "schemas/0/mcp/tools/vm_usb_detach/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_usb_devices/input.json",
+        "name": "vm_usb_devices",
+        "output": "schemas/0/mcp/tools/vm_usb_devices/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_workspace_diff/input.json",
+        "name": "vm_workspace_diff",
+        "output": "schemas/0/mcp/tools/vm_workspace_diff/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_workspace_push/input.json",
+        "name": "vm_workspace_push",
+        "output": "schemas/0/mcp/tools/vm_workspace_push/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_write_clipboard/input.json",
+        "name": "vm_write_clipboard",
+        "output": "schemas/0/mcp/tools/vm_write_clipboard/output.json"
+      },
+      {
+        "input": "schemas/0/mcp/tools/vm_write_file/input.json",
+        "name": "vm_write_file",
+        "output": "schemas/0/mcp/tools/vm_write_file/output.json"
+      }
+    ]
+  }
+}

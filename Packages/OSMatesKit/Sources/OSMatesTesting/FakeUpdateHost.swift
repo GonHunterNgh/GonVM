@@ -1,0 +1,62 @@
+import Foundation
+import OSMatesApplication
+import OSMatesDomain
+import Synchronization
+
+// osmatesd's side of an update as a test scripts it: its identity, what a message of another build makes of it, and the
+// announcements of workers of another build (ADR-0093).
+public final class FakeUpdateHost: UpdateHost {
+    private struct State {
+        var identity: ServiceIdentity
+        var plan = UpdatePlan(phase: .serving, room: 1 << 40, items: [])
+        var announcements: [ForeignWorker] = []
+        var drains: [(choices: [String: UpdateChoice], application: String, caller: String)] = []
+    }
+
+    private let state: Mutex<State>
+
+    public init(
+        identity: ServiceIdentity = ServiceIdentity(
+            build: AppBuild(version: "0.2.0", signature: "aaaa1111"), application: "/Applications/OSMates.app",
+            processIdentifier: 1, phase: .serving)
+    ) {
+        state = Mutex(State(identity: identity))
+    }
+
+    public var announcements: [ForeignWorker] { state.withLock { $0.announcements } }
+
+    public var drains: [(choices: [String: UpdateChoice], application: String, caller: String)] {
+        state.withLock { $0.drains }
+    }
+
+    public func identity() async -> ServiceIdentity {
+        state.withLock { $0.identity }
+    }
+
+    public func plan() async -> UpdatePlan {
+        state.withLock { $0.plan }
+    }
+
+    public func drain(_ choices: [String: UpdateChoice], application: String, caller: String) async throws
+        -> UpdatePlan
+    {
+        state.withLock { state in
+            state.drains.append((choices, application, caller))
+            return state.plan
+        }
+    }
+
+    public func bringBackStatus() async -> [BringBack] {
+        []
+    }
+
+    public func noteOtherBuild(_ build: String) async -> ServiceIdentity {
+        state.withLock { $0.identity }
+    }
+
+    public func announce(_ worker: ForeignWorker, control: any ForeignControl) async {
+        state.withLock { $0.announcements.append(worker) }
+    }
+
+    public func noteAppRequest() async {}
+}

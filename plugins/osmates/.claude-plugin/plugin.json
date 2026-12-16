@@ -1,0 +1,12 @@
+{
+  "name": "osmates",
+  "version": "0.1.0",
+  "description": "Drive macOS, Linux and Windows virtual machines on this Mac with the osmates agent commands.",
+  "author": {
+    "name": "Nguyen Thoai (GonHunterNgh)"
+  },
+  "homepage": "https://github.com/GonHunterNgh/GonVM",
+  "repository": "https://github.com/GonHunterNgh/GonVM",
+  "license": "MIT",
+  "keywords": ["virtual-machines", "macos", "cli", "computer-use", "skill"]
+}

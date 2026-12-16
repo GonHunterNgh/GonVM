@@ -1,0 +1,5 @@
+# Third-party files, kept byte for byte: their digests are in each folder's component.json.
+ThirdParty/** -text
+# Fuzz inputs, compared and merged as bytes (ADR-0103).
+Packages/OSMatesKit/Fuzz/** binary
+osmates-agent/fuzz/corpus/** binary

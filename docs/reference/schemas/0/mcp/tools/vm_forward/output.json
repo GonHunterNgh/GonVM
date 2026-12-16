@@ -1,0 +1,111 @@
+{
+  "$defs": {
+    "ForwardStatus": {
+      "properties": {
+        "connections": {
+          "type": "integer"
+        },
+        "dropped": {
+          "type": "integer"
+        },
+        "forward": {
+          "$ref": "#/$defs/PortForward"
+        },
+        "state": {
+          "$ref": "#/$defs/ForwardStatus.State"
+        }
+      },
+      "required": [
+        "connections",
+        "dropped",
+        "forward",
+        "state"
+      ],
+      "type": "object"
+    },
+    "ForwardStatus.State": {
+      "oneOf": [
+        {
+          "enum": [
+            "listening"
+          ],
+          "type": "string"
+        },
+        {
+          "properties": {
+            "unavailable": {
+              "properties": {
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "unavailable"
+          ],
+          "type": "object"
+        },
+        {
+          "enum": [
+            "stopped"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "ForwardTarget": {
+      "type": "string"
+    },
+    "ForwardTransport": {
+      "enum": [
+        "tcp",
+        "udp"
+      ],
+      "type": "string"
+    },
+    "PortForward": {
+      "properties": {
+        "guest": {
+          "$ref": "#/$defs/ForwardTarget"
+        },
+        "guestPort": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "hostPort": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "transport": {
+          "$ref": "#/$defs/ForwardTransport"
+        }
+      },
+      "required": [
+        "guest",
+        "guestPort",
+        "hostPort",
+        "transport"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://osmates.com/schemas/0/mcp/tools/vm_forward/output.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "forwards": {
+      "items": {
+        "$ref": "#/$defs/ForwardStatus"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "forwards"
+  ],
+  "type": "object"
+}

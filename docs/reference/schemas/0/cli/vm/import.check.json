@@ -1,0 +1,432 @@
+{
+  "$defs": {
+    "GuestOperatingSystem": {
+      "enum": [
+        "linux",
+        "macOS",
+        "windows",
+        "freeBSD"
+      ],
+      "type": "string"
+    },
+    "ImportController": {
+      "enum": [
+        "nvme",
+        "sata",
+        "scsi",
+        "ide",
+        "virtio"
+      ],
+      "type": "string"
+    },
+    "ImportFormat": {
+      "enum": [
+        "vmdkSparse",
+        "vmdkFlat",
+        "vmdkSplitSparse",
+        "vmdkSplitFlat",
+        "vmdkStream",
+        "vmdkVMFS",
+        "hddExpanding",
+        "hddPlain",
+        "qcow2",
+        "raw",
+        "asif"
+      ],
+      "type": "string"
+    },
+    "ImportLayout": {
+      "enum": [
+        "vmx",
+        "machinePlist",
+        "hddFolder",
+        "vmBundle",
+        "disk"
+      ],
+      "type": "string"
+    },
+    "ImportedBoot": {
+      "oneOf": [
+        {
+          "properties": {
+            "windows": {
+              "properties": {
+                "boot": {
+                  "$ref": "#/$defs/WindowsBoot"
+                }
+              },
+              "required": [
+                "boot"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "windows"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "linux": {
+              "properties": {
+                "boot": {
+                  "$ref": "#/$defs/LinuxBoot"
+                }
+              },
+              "required": [
+                "boot"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "linux"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "macOS": {
+              "properties": {
+                "boot": {
+                  "$ref": "#/$defs/MacBoot"
+                }
+              },
+              "required": [
+                "boot"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "macOS"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ImportedDisk": {
+      "properties": {
+        "controller": {
+          "$ref": "#/$defs/ImportController"
+        },
+        "estimate": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "file": {
+          "type": "string"
+        },
+        "format": {
+          "$ref": "#/$defs/ImportFormat"
+        },
+        "snapshotsBelow": {
+          "type": "integer"
+        },
+        "sparseOnly": {
+          "type": "boolean"
+        },
+        "virtualSize": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "estimate",
+        "file",
+        "format",
+        "snapshotsBelow",
+        "sparseOnly"
+      ],
+      "type": "object"
+    },
+    "LeftBehind": {
+      "oneOf": [
+        {
+          "properties": {
+            "tpm": {
+              "properties": {
+                "known": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "known"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "tpm"
+          ],
+          "type": "object"
+        },
+        {
+          "enum": [
+            "firmwareVariables"
+          ],
+          "type": "string"
+        },
+        {
+          "properties": {
+            "snapshots": {
+              "properties": {
+                "count": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "count"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "snapshots"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "savedStates": {
+              "properties": {
+                "count": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "count"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "savedStates"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "otherDisks": {
+              "properties": {
+                "names": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "names"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "otherDisks"
+          ],
+          "type": "object"
+        },
+        {
+          "enum": [
+            "guestTools"
+          ],
+          "type": "string"
+        },
+        {
+          "enum": [
+            "appSettings"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "LinuxBoot": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "firstLBA": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "partition": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "partitionGUID": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "sectors": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "description",
+        "firstLBA",
+        "sectors"
+      ],
+      "type": "object"
+    },
+    "MACAddress": {
+      "type": "string"
+    },
+    "MacBoot": {
+      "properties": {
+        "blocks": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "container": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "firstLBA": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "hasRecovery": {
+          "type": "boolean"
+        },
+        "partitionGUID": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "blocks",
+        "container",
+        "firstLBA",
+        "hasRecovery",
+        "partitionGUID"
+      ],
+      "type": "object"
+    },
+    "UUIDOrigin": {
+      "enum": [
+        "vmx",
+        "settingsPlist"
+      ],
+      "type": "string"
+    },
+    "WindowsBoot": {
+      "properties": {
+        "bitLockerPartitions": {
+          "items": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "firstLBA": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "hasRemovableLoader": {
+          "type": "boolean"
+        },
+        "machine": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "partition": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "partitionGUID": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "sectors": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bitLockerPartitions",
+        "firstLBA",
+        "hasRemovableLoader",
+        "machine",
+        "partition",
+        "partitionGUID",
+        "sectors"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://osmates.com/schemas/0/cli/vm/import.check.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "boot": {
+      "$ref": "#/$defs/ImportedBoot"
+    },
+    "cpuCount": {
+      "type": "integer"
+    },
+    "disk": {
+      "$ref": "#/$defs/ImportedDisk"
+    },
+    "layout": {
+      "$ref": "#/$defs/ImportLayout"
+    },
+    "leftBehind": {
+      "items": {
+        "$ref": "#/$defs/LeftBehind"
+      },
+      "type": "array"
+    },
+    "macAddress": {
+      "$ref": "#/$defs/MACAddress"
+    },
+    "memorySize": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "otherDisks": {
+      "items": {
+        "$ref": "#/$defs/ImportedDisk"
+      },
+      "type": "array"
+    },
+    "platformDigest": {
+      "type": "string"
+    },
+    "savedStates": {
+      "type": "integer"
+    },
+    "settingsEncrypted": {
+      "type": "boolean"
+    },
+    "sourceName": {
+      "type": "string"
+    },
+    "suggestedName": {
+      "type": "string"
+    },
+    "system": {
+      "$ref": "#/$defs/GuestOperatingSystem"
+    },
+    "systemUUID": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "uuidOrigin": {
+      "$ref": "#/$defs/UUIDOrigin"
+    }
+  },
+  "required": [
+    "disk",
+    "layout",
+    "leftBehind",
+    "otherDisks",
+    "savedStates",
+    "settingsEncrypted",
+    "sourceName",
+    "suggestedName",
+    "system"
+  ],
+  "type": "object"
+}

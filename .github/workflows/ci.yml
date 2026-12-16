@@ -1,0 +1,729 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# The Xcode 27 image runs macOS 27, the current macOS, on which every suite runs; the deployment target is 26.4. It is a
+# public preview as of 2026-10; see https://github.com/actions/runner-images/issues/14404.
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+
+jobs:
+  # A pull request's checkout is its merge, whose first parent is the base; --no-renames lists a moved file's old path.
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.changes.outputs.full }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: List the changed files
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          full=true
+          if [ "$EVENT" = pull_request ]; then
+            git diff --no-renames --name-only HEAD^1 HEAD | tee "$RUNNER_TEMP/changed"
+            grep -qvE '^(sdk|integrations)/' "$RUNNER_TEMP/changed" || full=false
+          fi
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+
+  # libtpms, the GPU renderer and DXMT, which the Swift and app jobs link, from GitHub's cache. A key the cache lacks is
+  # built here and saved as soon as it is built; without the renderer's cache this builds ANGLE first.
+  frameworks:
+    name: Frameworks
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 240
+    outputs:
+      libtpms: ${{ steps.libtpms.outputs.cache-primary-key }}
+      virgl: ${{ steps.virgl.outputs.cache-primary-key }}
+      dxmt: ${{ steps.dxmt.outputs.cache-primary-key }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 10
+        with:
+          persist-credentials: false
+
+      # libtpms and OpenSSL's libcrypto change only with the script that builds them and their manifests.
+      - name: Look up libtpms
+        id: libtpms
+        timeout-minutes: 5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: Packages/OSMatesKit/Frameworks/CLibTPMS.xcframework
+          key: libtpms-${{ hashFiles('scripts/build/build-libtpms.sh', 'ThirdParty/openssl/component.json', 'ThirdParty/libtpms/component.json') }}
+          lookup-only: true
+
+      - name: Build libtpms
+        if: steps.libtpms.outputs.cache-hit != 'true'
+        timeout-minutes: 30
+        run: |
+          brew install autoconf automake libtool
+          make libtpms
+
+      - name: Save libtpms
+        if: steps.libtpms.outputs.cache-hit != 'true'
+        timeout-minutes: 10
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: Packages/OSMatesKit/Frameworks/CLibTPMS.xcframework
+          key: ${{ steps.libtpms.outputs.cache-primary-key }}
+
+      # The renderer of accelerated Linux guests changes only with its script and manifests. Its build fetches and
+      # builds ANGLE, up to 30 GB and the longest step.
+      - name: Look up the GPU renderer
+        id: virgl
+        timeout-minutes: 5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            Packages/OSMatesKit/Frameworks/CVirgl.xcframework
+            Packages/OSMatesKit/Frameworks/libEGL.xcframework
+            Packages/OSMatesKit/Frameworks/libGLESv2.xcframework
+            Packages/OSMatesKit/Frameworks/libvulkan.xcframework
+            Packages/OSMatesKit/Frameworks/libvulkan_kosmickrisp.xcframework
+            Packages/OSMatesKit/Frameworks/RenderServer
+          key: virgl-${{ hashFiles('scripts/build/build-virgl.sh', 'scripts/build/virgl-requirements.txt', 'ThirdParty/angle/component.json', 'ThirdParty/libepoxy/component.json', 'ThirdParty/virglrenderer/component.json', 'ThirdParty/venus-protocol/component.json', 'ThirdParty/directx-native/component.json', 'ThirdParty/mesa/component.json', 'ThirdParty/vulkan-loader/component.json') }}
+          lookup-only: true
+
+      - name: Build the GPU renderer
+        if: steps.virgl.outputs.cache-hit != 'true'
+        timeout-minutes: 180
+        run: |
+          brew install meson ninja pkgconf cmake python@3.14 llvm spirv-llvm-translator spirv-tools
+          xcodebuild -downloadComponent MetalToolchain
+          make virgl
+
+      - name: Save the GPU renderer
+        if: steps.virgl.outputs.cache-hit != 'true'
+        timeout-minutes: 15
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            Packages/OSMatesKit/Frameworks/CVirgl.xcframework
+            Packages/OSMatesKit/Frameworks/libEGL.xcframework
+            Packages/OSMatesKit/Frameworks/libGLESv2.xcframework
+            Packages/OSMatesKit/Frameworks/libvulkan.xcframework
+            Packages/OSMatesKit/Frameworks/libvulkan_kosmickrisp.xcframework
+            Packages/OSMatesKit/Frameworks/RenderServer
+          key: ${{ steps.virgl.outputs.cache-primary-key }}
+
+      # DXMT and the LLVM libraries it links change only with its script and manifests; its build makes LLVM's
+      # libraries first.
+      - name: Look up DXMT
+        id: dxmt
+        timeout-minutes: 5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: Packages/OSMatesKit/Frameworks/libdxmt-native.xcframework
+          key: dxmt-${{ hashFiles('scripts/build/build-dxmt.sh', 'ThirdParty/dxmt/component.json', 'ThirdParty/directx-native/component.json', 'ThirdParty/llvm/component.json') }}
+          lookup-only: true
+
+      - name: Build DXMT
+        if: steps.dxmt.outputs.cache-hit != 'true'
+        timeout-minutes: 60
+        run: |
+          brew install meson ninja cmake
+          xcodebuild -downloadComponent MetalToolchain
+          make dxmt
+
+      - name: Save DXMT
+        if: steps.dxmt.outputs.cache-hit != 'true'
+        timeout-minutes: 10
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: Packages/OSMatesKit/Frameworks/libdxmt-native.xcframework
+          key: ${{ steps.dxmt.outputs.cache-primary-key }}
+
+  lint:
+    name: Lint
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 10
+        with:
+          persist-credentials: false
+
+      # The toolchain, components and targets that osmates-agent/rust-toolchain.toml pins, for clippy.
+      - name: Install Rust
+        timeout-minutes: 15
+        working-directory: osmates-agent
+        run: rustup toolchain install
+
+      # llvm-mingw's windres compiles the Windows agent's version resource; the lint fetches it unless the cache has it.
+      - name: Cache llvm-mingw
+        timeout-minutes: 10
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build/llvm-mingw
+          key: llvm-mingw-${{ hashFiles('scripts/build/fetch-llvm-mingw.sh') }}
+
+      # The Debian packages the Linux agent's PipeWire helper builds against, which the lint fetches otherwise.
+      - name: Cache the helper's packages
+        timeout-minutes: 10
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build/linux-sysroot.download
+          key: linux-sysroot-${{ hashFiles('ThirdParty/glibc/component.json', 'ThirdParty/pipewire/component.json', 'scripts/build/build-pipewire-helper.sh') }}
+
+      - name: Lint
+        timeout-minutes: 20
+        run: make lint
+
+  # The package's tests on one build: the unit tests, the repository checks and the fuzz corpus, each step after the
+  # others failed too. The bundles the macOS 26 job runs go first, with this Xcode's Swift Testing (ADR-0247).
+  swift-unit:
+    name: Unit tests
+    needs: frameworks
+    runs-on: xcode-27
+    timeout-minutes: 60
+    outputs:
+      previous-macos: ${{ steps.previous-macos.outcome }}
+      testing: ${{ steps.testing.outputs.cache-primary-key }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 10
+        with:
+          persist-credentials: false
+
+      - name: Restore the frameworks
+        timeout-minutes: 15
+        uses: ./.github/actions/frameworks
+        with:
+          libtpms: ${{ needs.frameworks.outputs.libtpms }}
+          virgl: ${{ needs.frameworks.outputs.virgl }}
+          dxmt: ${{ needs.frameworks.outputs.dxmt }}
+
+      # Swift concurrency's cooperative pool, which the tests share, has a thread per core.
+      - name: Show toolchain
+        id: toolchain
+        timeout-minutes: 5
+        run: |
+          sysctl hw.ncpu
+          sw_vers
+          xcodebuild -version
+          swift --version
+          echo "swift=$(swift --version 2>&1 | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "xcode=$(xcodebuild -version | awk '/^Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
+
+      # The dependencies' checkouts and builds. A checkout gives every source a new modification time, so the package's
+      # own modules build again.
+      - name: Restore the package build
+        id: swiftpm
+        timeout-minutes: 10
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: Packages/OSMatesKit/.build
+          key: swiftpm-${{ steps.toolchain.outputs.swift }}-${{ hashFiles('Packages/OSMatesKit/Package.resolved') }}
+
+      # The last release's docs/reference, which APIBaselineTests compare with (ADR-0130).
+      - name: Fetch the API baseline
+        timeout-minutes: 10
+        run: make api-baseline
+
+      - name: Build the tests
+        id: build
+        timeout-minutes: 45
+        run: make test-build
+
+      - name: Save the package build
+        if: steps.swiftpm.outputs.cache-hit != 'true' && steps.build.outcome == 'success'
+        timeout-minutes: 15
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: Packages/OSMatesKit/.build
+          key: ${{ steps.swiftpm.outputs.cache-primary-key }}
+
+      - name: Pack the tests for macOS 26
+        id: previous-macos
+        if: steps.build.outcome == 'success'
+        timeout-minutes: 5
+        run: scripts/test/previous-macos.sh pack
+
+      - name: Upload the tests for macOS 26
+        if: steps.previous-macos.outcome == 'success'
+        timeout-minutes: 10
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: previous-macos-tests
+          path: .build/previous-macos/tests.tar.gz
+          retention-days: 1
+          compression-level: 0
+
+      # Swift Testing is Xcode's, so it goes through GitHub's cache, which only this repository's runs read, and not an
+      # artifact anyone can download.
+      - name: Look up Swift Testing for macOS 26
+        id: testing
+        if: steps.previous-macos.outcome == 'success'
+        timeout-minutes: 5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build/previous-macos/testing
+          key: swift-testing-${{ steps.toolchain.outputs.xcode }}-${{ hashFiles('scripts/test/previous-macos.sh') }}
+          lookup-only: true
+
+      - name: Save Swift Testing for macOS 26
+        if: steps.testing.outcome == 'success' && steps.testing.outputs.cache-hit != 'true'
+        timeout-minutes: 5
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build/previous-macos/testing
+          key: ${{ steps.testing.outputs.cache-primary-key }}
+
+      - name: Unit tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 30
+        run: make test-swift
+
+      - name: Repository checks
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 10
+        run: make test-repository
+
+      - name: Fuzz corpus
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 30
+        run: make test-fuzz-corpus
+
+      # Swift Testing's events of each run, which name the tests a run started and never ended, and any sample.
+      - name: Upload the test results
+        if: failure()
+        timeout-minutes: 10
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: .build/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # The timing tests on a runner of their own, under the same bounds as make test-timing. A hosted runner's speed varies
+  # from run to run, so this job is not a required check (ADR-0107 point 7); its figures show in the log either way.
+  timing:
+    name: Timing
+    needs: frameworks
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 10
+        with:
+          persist-credentials: false
+
+      - name: Restore the frameworks
+        timeout-minutes: 15
+        uses: ./.github/actions/frameworks
+        with:
+          libtpms: ${{ needs.frameworks.outputs.libtpms }}
+          virgl: ${{ needs.frameworks.outputs.virgl }}
+          dxmt: ${{ needs.frameworks.outputs.dxmt }}
+
+      - name: Show toolchain
+        id: toolchain
+        timeout-minutes: 5
+        run: |
+          sysctl hw.ncpu
+          sw_vers
+          xcodebuild -version
+          swift --version
+          echo "swift=$(swift --version 2>&1 | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      # The Unit tests job saves this cache.
+      - name: Restore the package build
+        timeout-minutes: 10
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: Packages/OSMatesKit/.build
+          key: swiftpm-${{ steps.toolchain.outputs.swift }}-${{ hashFiles('Packages/OSMatesKit/Package.resolved') }}
+
+      - name: Build the tests
+        id: build
+        timeout-minutes: 45
+        run: make test-build
+
+      - name: Timing tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 15
+        run: make test-timing
+
+      - name: Show the figures
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 5
+        run: |
+          for figures in .build/test-results/activity-timing*.txt; do
+            [ -f "$figures" ] || continue
+            echo "== $figures"
+            xcrun swift-demangle --simplified < "$figures"
+            echo
+          done
+
+      - name: Upload the test results
+        if: failure()
+        timeout-minutes: 10
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: timing-test-results
+          path: .build/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # The guest agent's Rust tests, the tests of its capture package and of scripts/test/metal-probe, and the scripts'
+  # checks; nothing here builds the package.
+  agent:
+    name: Agent and scripts
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 10
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        timeout-minutes: 15
+        working-directory: osmates-agent
+        run: rustup toolchain install
+
+      - name: Agent tests
+        id: agent
+        timeout-minutes: 30
+        run: make test-agent
+
+      - name: Script checks
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        run: make test-scripts
+
+      - name: Upload the test results
+        if: failure()
+        timeout-minutes: 10
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-test-results
+          path: .build/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # The SDKs' and integrations' suites on the toolchains they need, so no suite skips for a missing tool; Ruby and
+  # rake are the image's. The tests that need the vendor SDKs or Hermes Agent still skip inside them (testing.md).
+  sdk:
+    name: SDKs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.18.0"
+
+      - name: SDK tests
+        shell: bash
+        run: |
+          ruby --version
+          set -o pipefail
+          make test-sdk 2>&1 | tee "$RUNNER_TEMP/sdk.log"
+          if grep -E '^test-[a-z-]+: skipped' "$RUNNER_TEMP/sdk.log"; then
+            echo "::error::a suite skipped for a missing tool"
+            exit 1
+          fi
+
+  # The agent's tests that run on Linux alone, the clipboard's and Hyprland's among them, on an arm64 Linux like the
+  # guests'.
+  agent-linux:
+    name: Agent on Linux
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        working-directory: osmates-agent
+        run: rustup toolchain install
+
+      - name: Agent tests
+        working-directory: osmates-agent
+        run: cargo test --locked
+
+  # Hosted runners have no signing identity. The integration suites need a signed build and real VMs, so they run
+  # locally with `make integration`; here their package only builds.
+  integration:
+    name: Integration build
+    needs: frameworks
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 10
+        with:
+          persist-credentials: false
+
+      - name: Restore the frameworks
+        timeout-minutes: 15
+        uses: ./.github/actions/frameworks
+        with:
+          libtpms: ${{ needs.frameworks.outputs.libtpms }}
+          virgl: ${{ needs.frameworks.outputs.virgl }}
+          dxmt: ${{ needs.frameworks.outputs.dxmt }}
+
+      - name: Build the integration suites
+        timeout-minutes: 45
+        run: swift build --package-path Packages/OSMatesIntegration --build-tests
+
+  app:
+    name: App
+    needs: frameworks
+    runs-on: xcode-27
+    timeout-minutes: 120
+    outputs:
+      previous-macos: ${{ steps.previous-macos.outcome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 10
+        with:
+          persist-credentials: false
+
+      # The build compiles the guest agents, with the toolchain osmates-agent/rust-toolchain.toml pins and llvm-mingw,
+      # and the Linux agent's PipeWire helper against Debian's packages.
+      - name: Install Rust
+        timeout-minutes: 15
+        working-directory: osmates-agent
+        run: rustup toolchain install
+
+      - name: Cache llvm-mingw
+        timeout-minutes: 10
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build/llvm-mingw
+          key: llvm-mingw-${{ hashFiles('scripts/build/fetch-llvm-mingw.sh') }}
+
+      - name: Cache the helper's packages
+        timeout-minutes: 10
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build/linux-sysroot.download
+          key: linux-sysroot-${{ hashFiles('ThirdParty/glibc/component.json', 'ThirdParty/pipewire/component.json', 'scripts/build/build-pipewire-helper.sh') }}
+
+      - name: Restore the frameworks
+        timeout-minutes: 15
+        uses: ./.github/actions/frameworks
+        with:
+          libtpms: ${{ needs.frameworks.outputs.libtpms }}
+          virgl: ${{ needs.frameworks.outputs.virgl }}
+          dxmt: ${{ needs.frameworks.outputs.dxmt }}
+
+      - name: Build
+        id: build
+        timeout-minutes: 60
+        run: make build XCODEBUILD_FLAGS=CODE_SIGNING_ALLOWED=NO
+
+      # The Debug build the macOS 26 job opens; tar keeps its links and modes.
+      - name: Pack the app for macOS 26
+        id: previous-macos
+        if: steps.build.outcome == 'success'
+        timeout-minutes: 5
+        run: tar -C .build/xcode/Build/Products/Debug -czf "$RUNNER_TEMP/OSMates.app.tar.gz" OSMates.app
+
+      - name: Upload the app for macOS 26
+        if: steps.previous-macos.outcome == 'success'
+        timeout-minutes: 10
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: previous-macos-app
+          path: ${{ runner.temp }}/OSMates.app.tar.gz
+          retention-days: 1
+          compression-level: 0
+
+      # docs/reference is what this build's osmates prints, which osmates.com renders (ADR-0092). The linker signs
+      # the unsigned build's osmates ad hoc, so it runs here.
+      - name: Check the generated reference
+        timeout-minutes: 30
+        run: |
+          make docs-reference XCODEBUILD_FLAGS=CODE_SIGNING_ALLOWED=NO
+          if [ -n "$(git status --porcelain -- docs/reference)" ]; then
+            git status --short -- docs/reference
+            git diff -- docs/reference
+            echo "::error::docs/reference is not what this build prints: run make docs-reference and commit it."
+            exit 1
+          fi
+
+      # Xcode and its MCP test tools reach the unit tests only through the OSMates scheme's test plan (ADR-0038).
+      # The UI tests' plan is compiled too, and runs only with `make uitest` (ADR-0047).
+      - name: Build tests for Xcode
+        if: ${{ !cancelled() }}
+        timeout-minutes: 60
+        run: make build-tests XCODEBUILD_FLAGS=CODE_SIGNING_ALLOWED=NO
+
+  # The host-side tests on macOS 26, from the Unit tests job's build: no Xcode on the macos-26 image has the macOS 27
+  # SDK, and Xcode 26.6's Swift Testing lacks symbols the bundles use. No virtual machine starts on a hosted runner, so
+  # the guest suites stay on the Mac. Then the App job's Debug build opens to its library window (ADR-0247).
+  previous-macos:
+    name: macOS 26
+    needs: [swift-unit, app]
+    if: ${{ !cancelled() && needs.swift-unit.outputs.previous-macos == 'success' }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 10
+        with:
+          persist-credentials: false
+
+      - name: Show the system
+        timeout-minutes: 5
+        run: |
+          sysctl hw.ncpu
+          sw_vers
+          xcodebuild -version
+
+      - name: Restore Swift Testing
+        timeout-minutes: 5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build/previous-macos/testing
+          key: ${{ needs.swift-unit.outputs.testing }}
+          fail-on-cache-miss: true
+
+      - name: Download the tests
+        timeout-minutes: 10
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: previous-macos-tests
+          path: .build/previous-macos
+
+      - name: Host tests
+        id: tests
+        timeout-minutes: 20
+        run: scripts/test/previous-macos.sh test
+
+      - name: Download the app
+        id: app
+        if: ${{ !cancelled() && needs.app.outputs.previous-macos == 'success' }}
+        timeout-minutes: 10
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: previous-macos-app
+          path: ${{ runner.temp }}
+
+      - name: Open the Debug app
+        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
+        timeout-minutes: 5
+        run: |
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/OSMates.app.tar.gz"
+          scripts/test/previous-macos.sh launch "$RUNNER_TEMP/OSMates.app"
+
+      - name: Upload the test results
+        if: failure()
+        timeout-minutes: 10
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: previous-macos-test-results
+          path: .build/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # Every published schema against JSON Schema 2020-12, with jsonschema's pinned wheels (ADR-0130).
+  schemas:
+    name: Schemas
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the schemas
+        run: |
+          python3 -m venv .build/schemas
+          .build/schemas/bin/pip install --quiet --disable-pip-version-check --require-hashes --only-binary=:all: \
+            --no-deps -r scripts/check/jsonschema-requirements.txt
+          .build/schemas/bin/pip check --disable-pip-version-check
+          .build/schemas/bin/python -I scripts/check/check-schemas.py docs/reference
+
+  # Local links and anchors in Markdown files; osmates.com checks external links.
+  guide-links:
+    name: Docs links
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: List Markdown files
+        shell: bash
+        run: |
+          git ls-files --cached --others --exclude-standard -z '*.md' |
+            while IFS= read -r -d '' path; do
+              if [ -f "$path" ]; then
+                printf '%s\n' "$path"
+              fi
+            done > "$RUNNER_TEMP/markdown-files"
+
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --offline --include-fragments --no-progress --files-from '${{ runner.temp }}/markdown-files'
+          fail: true
+
+  # The Developer Certificate of Origin in CONTRIBUTING.md (ADR-0229). GitHub's bots sign off with another address than
+  # their author's.
+  sign-off:
+    name: Sign-off
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check that every commit is signed off by its author
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          status=0
+          for commit in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            author="$(git show -s --format='%an <%ae>' "$commit")"
+            [[ "$author" == *'[bot]@users.noreply.github.com>' ]] && continue
+            if ! git show -s --format='%(trailers:key=Signed-off-by,valueonly)' "$commit" | grep -qixF -- "$author"; then
+              echo "::error::$(git show -s --format='%h %s' "$commit") has no Signed-off-by: $author"
+              status=1
+            fi
+          done
+          exit "$status"

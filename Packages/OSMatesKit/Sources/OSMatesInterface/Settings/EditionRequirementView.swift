@@ -1,0 +1,41 @@
+import OSMatesDomain
+import OSMatesPresentation
+import SwiftUI
+
+// The footer of a control the edition leaves out: what it needs, and the refusal's See Plans and Account Settings…;
+// no badge and no price (ADR-0164 point 13).
+public struct EditionRequirementView: View {
+    @Environment(\.openURL) private var openURL
+    @Environment(\.openWindow) private var openWindow
+    @Environment(SettingsNavigation.self) private var settings: SettingsNavigation?
+    private let requirement: EditionRequirement
+    private let identifier: String
+
+    public init(_ requirement: EditionRequirement, identifier: String) {
+        self.requirement = requirement
+        self.identifier = identifier
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: EditionWords.requires(requirement.feature))
+                .foregroundStyle(.primary)
+                .accessibilityIdentifier("\(identifier).requirement")
+            ButtonRow {
+                ForEach(requirement.actions, id: \.self) { action in
+                    Button(action.title()) { perform(action) }
+                        .buttonStyle(.link)
+                        .accessibilityIdentifier("\(identifier).\(action.kind.rawValue)")
+                }
+            }
+        }
+    }
+
+    private func perform(_ action: RecoveryAction) {
+        switch action {
+        case .openPage(let link): openURL(link.url)
+        case .accountSettings: SettingsNavigation.show(.account, in: settings, with: openWindow)
+        default: break
+        }
+    }
+}

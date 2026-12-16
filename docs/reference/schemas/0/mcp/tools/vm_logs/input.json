@@ -1,0 +1,43 @@
+{
+  "$id": "https://osmates.com/schemas/0/mcp/tools/vm_logs/input.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "max_bytes": {
+      "description": "Default 16384.",
+      "maximum": 32768,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "offset": {
+      "description": "Byte offset to read forward from; omit for the end.",
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "source": {
+      "description": "Default console.",
+      "enum": [
+        "console",
+        "worker",
+        "events",
+        "egress"
+      ],
+      "type": "string"
+    },
+    "vm": {
+      "description": "Name, host name or ID.",
+      "type": "string"
+    },
+    "wait_seconds": {
+      "description": "Seconds to wait for new bytes from offset; default 0.",
+      "maximum": 30,
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "vm"
+  ],
+  "type": "object"
+}

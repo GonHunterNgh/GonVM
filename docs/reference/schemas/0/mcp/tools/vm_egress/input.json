@@ -1,0 +1,38 @@
+{
+  "$id": "https://osmates.com/schemas/0/mcp/tools/vm_egress/input.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "mode": {
+      "description": "Narrower than the machine's now.",
+      "enum": [
+        "allowlist",
+        "blocked"
+      ],
+      "type": "string"
+    },
+    "reason": {
+      "description": "Why the task needs it, for the person.",
+      "type": "string"
+    },
+    "remove": {
+      "description": "Rules to take out, such as \"example.com\" or \"tcp host:8080\".",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "request": {
+      "description": "A rule to ask the person for, as \"pypi.org\".",
+      "type": "string"
+    },
+    "vm": {
+      "description": "Name, host name or ID.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "vm"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,67 @@
+{
+  "$id": "https://osmates.com/schemas/0/mcp/tools/screen_text/output.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "coordinateSpace": {
+      "enum": [
+        "display",
+        "screenshot",
+        "normalized_1000"
+      ],
+      "type": "string"
+    },
+    "display": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "frameId": {
+      "type": "string"
+    },
+    "lines": {
+      "properties": {
+        "guestData": {
+          "items": {
+            "properties": {
+              "box": {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 4,
+                "minItems": 4,
+                "type": "array"
+              },
+              "confidence": {
+                "type": "number"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "box",
+              "confidence",
+              "text"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "guestData"
+      ],
+      "type": "object"
+    },
+    "truncated": {
+      "enum": [
+        "budget"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "coordinateSpace",
+    "lines"
+  ],
+  "type": "object"
+}

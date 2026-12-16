@@ -1,0 +1,140 @@
+{
+  "$defs": {
+    "DeviceFingerprint": {
+      "type": "string"
+    },
+    "PairedMac": {
+      "properties": {
+        "fingerprint": {
+          "$ref": "#/$defs/DeviceFingerprint"
+        },
+        "id": {
+          "$ref": "#/$defs/RemoteDeviceID"
+        },
+        "lastSeenAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "pairedAt": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fingerprint",
+        "id",
+        "name",
+        "pairedAt"
+      ],
+      "type": "object"
+    },
+    "PasskeyListing": {
+      "properties": {
+        "addedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "fingerprint": {
+          "$ref": "#/$defs/DeviceFingerprint"
+        },
+        "id": {
+          "$ref": "#/$defs/RemoteDeviceID"
+        },
+        "lastSeenAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "notifications": {
+          "type": "integer"
+        },
+        "site": {
+          "$ref": "#/$defs/TailnetName"
+        }
+      },
+      "required": [
+        "addedAt",
+        "fingerprint",
+        "id",
+        "name",
+        "notifications",
+        "site"
+      ],
+      "type": "object"
+    },
+    "RemoteDeviceID": {
+      "type": "string"
+    },
+    "RemoteMac": {
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "$ref": "#/$defs/DeviceFingerprint"
+        },
+        "id": {
+          "$ref": "#/$defs/RemoteDeviceID"
+        },
+        "lastSeenAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "pairedAt": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "address",
+        "fingerprint",
+        "id",
+        "name",
+        "pairedAt"
+      ],
+      "type": "object"
+    },
+    "TailnetName": {
+      "type": "string"
+    }
+  },
+  "$id": "https://osmates.com/schemas/0/cli/remote/devices.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "paired": {
+      "items": {
+        "$ref": "#/$defs/PairedMac"
+      },
+      "type": "array"
+    },
+    "passkeys": {
+      "items": {
+        "$ref": "#/$defs/PasskeyListing"
+      },
+      "type": "array"
+    },
+    "reached": {
+      "items": {
+        "$ref": "#/$defs/RemoteMac"
+      },
+      "type": "array"
+    },
+    "thisMac": {
+      "$ref": "#/$defs/DeviceFingerprint"
+    }
+  },
+  "required": [
+    "paired",
+    "passkeys",
+    "reached"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,153 @@
+{
+  "launchAgent": {
+    "plist": "com.osmates.OSMates.Daemon.plist",
+    "folder": "Contents/Library/LaunchAgents",
+    "label": "com.osmates.OSMates.Daemon",
+    "bundleProgram": "Contents/Helpers/osmatesd",
+    "machServices": {
+      "app": "com.osmates.OSMates.Daemon.app",
+      "commandLine": "com.osmates.OSMates.Daemon.cli",
+      "worker": "com.osmates.OSMates.Daemon.worker",
+      "login": "com.osmates.OSMates.Daemon.login",
+      "remote": "com.osmates.OSMates.Daemon.remote",
+      "launcher": "com.osmates.OSMates.Daemon.launcher"
+    },
+    "signingIdentifiers": {
+      "app": "com.osmates.OSMates",
+      "commandLine": "com.osmates.OSMates.CLI",
+      "worker": "com.osmates.OSMates.Worker",
+      "login": "com.osmates.OSMates.Daemon",
+      "remote": "com.osmates.OSMates.Remote",
+      "daemon": "com.osmates.OSMates.Daemon"
+    }
+  },
+  "loginAgent": {
+    "plist": "com.osmates.OSMates.Login.plist",
+    "label": "com.osmates.OSMates.Login",
+    "bundleProgram": "Contents/Helpers/osmatesd",
+    "programArguments": ["osmatesd", "--login"]
+  },
+  "remoteAgent": {
+    "plist": "com.osmates.OSMates.Remote.plist",
+    "label": "com.osmates.OSMates.Remote",
+    "bundleProgram": "Contents/Helpers/osmates-remoted"
+  },
+  "envelope": {
+    "build": "build",
+    "bootstrap": "bootstrap"
+  },
+  "messages": {
+    "identity": {
+      "request": {"bootstrap": "identity", "build": "aaaa1111"},
+      "reply": {
+        "bootstrap": "identity", "build": "aaaa1111",
+        "identity": {
+          "version": "0.2.0", "signature": "aaaa1111", "engine": "e1",
+          "application": "/Applications/OSMates.app", "pid": 512, "phase": "outdated"
+        }
+      }
+    },
+    "plan": {
+      "request": {"bootstrap": "plan", "build": "bbbb2222"},
+      "reply": {
+        "bootstrap": "plan", "build": "aaaa1111",
+        "plan": {
+          "phase": "draining", "room": 107374182400,
+          "items": [
+            {
+              "id": "A1B2C3D4-0000-4000-8000-000000000001", "name": "debian", "kind": "machine",
+              "library": true, "engine": false, "engineRevision": "e1", "memory": 4294967296, "holds": true,
+              "state": "running", "step": "suspending"
+            },
+            {
+              "id": "job-0123456789ab", "name": "vm exec debian", "kind": "job",
+              "library": false, "engine": false, "memory": 0, "holds": true,
+              "state": "running on debian", "step": "holds"
+            },
+            {
+              "id": "A1B2C3D4-0000-4000-8000-000000000002", "name": "windows", "kind": "foreignMachine",
+              "library": true, "engine": true, "engineRevision": "e1", "memory": 8589934592, "holds": true,
+              "state": "running", "refusal": "it is still starting", "build": "0.1.0 (cccc3333)",
+              "step": "failed", "reason": "windows cannot be suspended: it is still starting."
+            }
+          ]
+        }
+      }
+    },
+    "drain": {
+      "request": {
+        "bootstrap": "drain", "build": "bbbb2222", "application": "/Applications/OSMates.app",
+        "choices": [
+          {"id": "A1B2C3D4-0000-4000-8000-000000000001", "choice": "suspend"},
+          {"id": "job-0123456789ab", "choice": "cancel"}
+        ]
+      }
+    },
+    "otherBuild": {
+      "reply": {
+        "bootstrap": "otherBuild", "build": "aaaa1111",
+        "identity": {
+          "version": "0.2.0", "signature": "aaaa1111", "engine": "e1",
+          "application": "/Applications/OSMates.app", "pid": 512, "phase": "restarting"
+        }
+      }
+    },
+    "foreignWorker": {
+      "request": {
+        "bootstrap": "foreignWorker", "build": "cccc3333", "machine": "A1B2C3D4-0000-4000-8000-000000000002",
+        "name": "windows", "pid": 900, "version": "0.1.0", "engineRevision": "e1", "state": "running",
+        "engine": true, "memory": 8589934592, "refusal": "it is still starting"
+      }
+    },
+    "remoteHandoff": {
+      "request": {
+        "bootstrap": "remoteHandoff", "build": "aaaa1111",
+        "sessions": [
+          {
+            "session": "0123456789abcdef0123456789abcdef", "token": "tok-0123456789ab", "era": "legacy",
+            "address": "127.0.0.1:52144", "mcpSession": "fedcba9876543210fedcba9876543210",
+            "handoff": "{\"answered\":[],\"lines\":[],\"replies\":[],\"unread\":\"\"}"
+          },
+          {
+            "session": "00112233445566778899aabbccddeeff", "token": "tok-0123456789ab", "era": "modern",
+            "address": "127.0.0.1:52150"
+          },
+          {
+            "session": "ffeeddccbbaa99887766554433221100", "device": "mac-0123456789ab",
+            "client": "identifier \"com.anthropic.claude-code\"", "clientKind": "team", "clientName": "claude",
+            "clientOrganization": "Anthropic PBC",
+            "clientSigner": "Developer ID Application: Anthropic PBC (Q6L2SF6YDW)",
+            "clientReportedName": "Claude Code", "profile": "operator", "era": "stdio",
+            "address": "192.168.1.20:52160",
+            "handoff": "{\"answered\":[],\"lines\":[],\"replies\":[],\"unread\":\"\"}"
+          },
+          {
+            "session": "0f1e2d3c4b5a69788796a5b4c3d2e1f0", "grant": "grant-0123456789ab", "era": "legacy",
+            "address": "funnel", "mcpSession": "00ff00ff00ff00ff00ff00ff00ff00ff"
+          }
+        ]
+      }
+    },
+    "end": {
+      "request": {"bootstrap": "end", "build": "aaaa1111", "way": "shutDown"},
+      "ending": {"bootstrap": "ending", "build": "cccc3333"},
+      "refused": {"bootstrap": "refused", "build": "cccc3333", "reason": "windows cannot be suspended: it is still starting."}
+    }
+  },
+  "values": {
+    "phase": ["serving", "outdated", "draining", "ready", "restarting"],
+    "kind": ["machine", "foreignMachine", "job", "creation"],
+    "step": ["holds", "suspending", "shuttingDown", "cancelling", "suspended", "stopped", "ended", "paused", "failed"],
+    "choice": ["suspend", "shutDown", "wait", "cancel"],
+    "way": ["suspend", "shutDown"],
+    "action": ["resume", "start"]
+  },
+  "files": {
+    "worker.lock": ["build", "machine", "name", "pid"],
+    "after-update.json": ["action", "signature", "version", "window", "withoutNetwork"]
+  },
+  "mcpHandoff": {
+    "variable": "OSMATES_MCP_HANDOFF",
+    "keys": ["answered", "lines", "replies", "unread"]
+  }
+}

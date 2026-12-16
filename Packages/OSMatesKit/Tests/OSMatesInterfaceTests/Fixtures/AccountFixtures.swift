@@ -1,0 +1,108 @@
+import AppKit
+import Foundation
+import OSMatesApplication
+import OSMatesDomain
+import OSMatesPresentation
+import OSMatesTesting
+import SwiftUI
+import Testing
+
+@testable import OSMatesInterface
+
+// Synthetic accounts and Macs: example.com addresses, made-up team and Mac names, a sample machine ID.
+@MainActor
+enum AccountFixtures {
+    nonisolated static let now = Date(timeIntervalSince1970: 1_800_000_000)
+    nonisolated static let held = now.addingTimeInterval(200 * 86_400)
+
+    static func model(_ status: AccountStatus, _ entitlement: Entitlement) async -> AccountModel {
+        let service = FakeAccountService(status: status, entitlement: entitlement)
+        let model = AccountModel(source: service, account: service, web: FakeWebAuthentication(.open), now: { now })
+        await model.refresh()
+        return model
+    }
+
+    static func view(_ model: AccountModel) -> some View {
+        AccountSettingsView(licenseAgreement: URL(string: "https://osmates.com/terms") ?? URL(filePath: "/"))
+            .environment(model)
+    }
+
+    static func signedIn(_ change: (inout AccountStatus) -> Void) -> AccountStatus {
+        var status = FakeAccountService.signedIn
+        change(&status)
+        return status
+    }
+
+    static var heldOffline: AccountStatus {
+        signedIn { $0.thisMac?.offlineUntil = held }
+    }
+
+    static var states: [(String, AccountStatus, Entitlement)] {
+        let updates = [
+            UpdateWindow(from: now.addingTimeInterval(-65 * 86_400), until: now.addingTimeInterval(300 * 86_400))
+        ]
+        let renewedLate = [
+            UpdateWindow(from: now.addingTimeInterval(-430 * 86_400), until: now.addingTimeInterval(-65 * 86_400)),
+            UpdateWindow(from: now.addingTimeInterval(-20 * 86_400), until: now.addingTimeInterval(345 * 86_400)),
+        ]
+        let confirmed = now.addingTimeInterval(14 * 86_400)
+        let pro = Self.pro(validThrough: confirmed, updateWindows: updates)
+        let team = Entitlement(
+            edition: .team, basis: .account, features: Set(EditionFeature.allCases), validThrough: confirmed)
+        let full = signedIn {
+            $0.thisMac = nil
+            $0.macsInUse = 3
+        }
+        return [
+            ("signed-out", FakeAccountService.signedOut, .free(.account)),
+            ("pro", FakeAccountService.signedIn, pro),
+            (
+                "pro-before-one", FakeAccountService.signedIn,
+                Self.pro(validThrough: confirmed, updateWindows: nil, updatesFrom: "1.0.0")
+            ),
+            ("team", signedIn { $0.teams = ["Acme"] }, team),
+            ("signed-in-free", FakeAccountService.signedIn, .free(.account)),
+            (
+                "renewed-late", FakeAccountService.signedIn,
+                Self.pro(validThrough: confirmed, updateWindows: renewedLate)
+            ),
+            ("held-offline", heldOffline, Self.pro(validThrough: held, updateWindows: updates)),
+            ("activated-offline", FakeAccountService.signedOut, Self.pro(validThrough: held, updateWindows: updates)),
+            ("ended", FakeAccountService.signedIn, .free(.account, lapse: .ended(on: now))),
+            (
+                "release-after-updates", FakeAccountService.signedIn,
+                .free(.account, lapse: .releaseAfterUpdates(updatesThrough: now))
+            ),
+            (
+                "release-between-updates", FakeAccountService.signedIn,
+                .free(
+                    .account,
+                    lapse: .releaseBetweenUpdates(
+                        ended: now.addingTimeInterval(-65 * 86_400), renewed: now.addingTimeInterval(-20 * 86_400)))
+            ),
+            ("mac-limit", full, .free(.account, lapse: .macLimit(holders: ["Studio", "Attic", "Office"]))),
+            (
+                "removed", FakeAccountService.signedOut,
+                .free(.account, lapse: .removedFromAccount(on: now.addingTimeInterval(-2 * 86_400)))
+            ),
+            ("locked", FakeAccountService.signedIn, .free(.account, lapse: .accountLocked)),
+            (
+                "unreachable", signedIn { $0.problem = .unreachable(since: now.addingTimeInterval(-3 * 86_400)) },
+                pro
+            ),
+            ("keychain-unavailable", signedIn { $0.problem = .keychainUnavailable }, pro),
+            (
+                "revoke-failed",
+                AccountStatus(availability: .signedOut, machineID: FakeHostIdentity.sampleID, problem: .revokeFailed),
+                .free(.account)
+            ),
+        ]
+    }
+
+    // Pro's own features, since an entitlement with a Team feature is Team.
+    static func pro(validThrough: Date, updateWindows: [UpdateWindow]?, updatesFrom: String? = nil) -> Entitlement {
+        Entitlement(
+            edition: .pro, basis: .account, features: Set(EditionFeature.allCases.filter { $0.edition == .pro }),
+            updateWindows: updateWindows, updatesFrom: updatesFrom, validThrough: validThrough)
+    }
+}

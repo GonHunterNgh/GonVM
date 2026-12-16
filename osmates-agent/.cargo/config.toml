@@ -1,0 +1,21 @@
+# Rust's own LLD and the target's bundled musl link a static binary without a cross toolchain.
+[target.aarch64-unknown-linux-musl]
+linker = "rust-lld"
+
+# llvm-mingw, which scripts/build/fetch-llvm-mingw.sh puts in the repository's .build folder, links the agent for
+# Windows on Arm. A static C runtime keeps libunwind in the executable; the UCRT comes with Windows. With it rustc
+# passes -no-pie, which clang ignores for this target and would warn about.
+# Rust cannot ask Windows on Arm which instructions the CPU has, so SHA-256 would run in software there. Every Mac
+# with Apple silicon has the SHA-2 instructions and gives them to its guests. Without a link time in its header,
+# building a source again gives the same executable, whose SHA-256 is the agent's build (ADR-0040).
+[target.aarch64-pc-windows-gnullvm]
+linker = "../.build/llvm-mingw/bin/aarch64-w64-mingw32-clang"
+rustflags = [
+    "-C", "target-feature=+crt-static,+sha2",
+    "-C", "link-arg=-Wno-unused-command-line-argument",
+    "-C", "link-arg=-Wl,--no-insert-timestamp",
+]
+
+# The PipeWire helper the Linux agent carries, which scripts/build/build-pipewire-helper.sh builds (ADR-0246).
+[env]
+OSMATES_PIPEWIRE_HELPER = { value = "../.build/pipewire-helper/osmates-agent-pipewire", relative = true }
