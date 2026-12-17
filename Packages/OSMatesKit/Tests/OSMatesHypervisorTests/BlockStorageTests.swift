@@ -100,6 +100,20 @@ import Testing
         }
     }
 
+    @Test func enablesNoCacheOnLocalDiskImages() throws {
+        try withFile(size: 8192) { url in
+            let readWrite = try FileBlockStorage(url: url, readOnly: false)
+            #expect(readWrite.usesNoCache)
+            #expect(readWrite.synchronize() == .done)
+            readWrite.close()
+
+            let readOnly = try FileBlockStorage(url: url, readOnly: true)
+            #expect(readOnly.usesNoCache)
+            #expect(readOnly.synchronize() == .done)
+            readOnly.close()
+        }
+    }
+
     // Waiters that arrive after a change, while one sync runs, share the next.
     @Test func synchronizationGroupServesWaitersThatArrivedBeforeItStarted() {
         let storage = ScriptedBlockStorage()

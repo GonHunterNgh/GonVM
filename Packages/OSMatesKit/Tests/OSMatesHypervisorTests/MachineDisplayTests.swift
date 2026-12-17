@@ -287,6 +287,33 @@ import Testing
             fallback: (1024, 768))
         #expect(earlier.isSatisfied, "a frame of another epoch is a change")
     }
+
+    @Test func releasesRetainedRamfbPixelsWhenGPUOwnsScanoutAndSkipsChecksWhileActive() {
+        setRamfbMode()
+        _ = display.frame
+        #expect(display.hasRetainedRamfbPixels, "ramfb mode retains baseline pixels for diffing")
+
+        present()
+        #expect(!display.hasRetainedRamfbPixels, "GPU ownership releases retained ramfb pixel buffer")
+
+        // While the GPU keeps presenting within sampleInterval, ramfb writes do not trigger fallback or pixel retention.
+        let frameAfterPresent = display.frame
+        memory.write(Data(repeating: 0xAA, count: 4096), at: 0x4000_1000)
+        clock.advance(by: .milliseconds(200))
+        present()
+        #expect(display.size?.width == 1920)
+        #expect(!display.hasRetainedRamfbPixels)
+        #expect(display.frame.number == frameAfterPresent.number + 1, "only the GPU present incremented the frame")
+
+        // Once the GPU goes quiet, a ramfb change still falls back cleanly.
+        clock.advance(by: .milliseconds(600))
+        #expect(display.size?.width == 1920, "baseline digest refreshes before quietInterval")
+        clock.advance(by: .seconds(2))
+        #expect(display.size?.width == 1920)
+        memory.write(Data(repeating: 0x33, count: 4096), at: 0x4000_1000)
+        clock.advance(by: .milliseconds(600))
+        #expect(display.size?.width == 64, "quiet GPU falls back to changed ramfb")
+    }
 }
 
 // The display's epoch is one size the window, size reads and screenshots take from one decision (ADR-0108).

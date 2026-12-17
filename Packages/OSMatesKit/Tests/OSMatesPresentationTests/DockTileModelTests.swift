@@ -238,4 +238,49 @@ import Testing
         await following.value
         #expect(tile.screen == nil)
     }
+
+    @Test func standardTimingBacksOffWhenFrameOrPixelsStayUnchanged() async throws {
+        #expect(DockTileModel.Timing.standard.interval == .seconds(3))
+        #expect(DockTileModel.Timing.standard.idleInterval == .seconds(5))
+
+        display.show(frame: Self.first, png: Data([1]))
+        let display = display
+        let tile = DockTileModel(
+            source: DockTileModel.Source(
+                countedFrame: { await display.countedFrame() },
+                picture: { try await display.picture(maxPixelSize: $0) }),
+            timing: DockTileModel.Timing(interval: .seconds(3), idleInterval: .seconds(5), clock: clock))
+        tile.show(Self.report(.running))
+        try await observing { tile.screen?.png == Data([1]) }
+        try #require(await clock.untilSleepers(1))
+        #expect(display.pictureSizes.count == 1)
+
+        // First look changed the screen, so the next check wakes after the active interval (3s).
+        clock.advance(by: .seconds(3))
+        try #require(await display.untilFrameReads(2))
+        try #require(await clock.untilSleepers(1))
+        #expect(display.pictureSizes.count == 1, "unchanged frame skipped picture readback")
+
+        // Unchanged frame backs off to idleInterval (5s): 3s is not enough yet.
+        display.show(frame: Self.second, png: Data([1]))
+        clock.advance(by: .seconds(3))
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(display.pictureSizes.count == 1, "still waiting out the 5s idle interval")
+
+        // Completing the 5s idle interval fetches the moved frame, but identical PNG bytes stay on idleInterval.
+        clock.advance(by: .seconds(2))
+        try #require(await display.untilPictures(2))
+        try #require(await clock.untilSleepers(1))
+
+        let third = FrameID(epoch: DisplayEpoch(rawValue: 7), number: 3)
+        display.show(frame: third, png: Data([3]))
+        clock.advance(by: .seconds(3))
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(display.pictureSizes.count == 2, "identical PNG stayed on the 5s idle interval")
+
+        clock.advance(by: .seconds(2))
+        try await observing { tile.screen?.png == Data([3]) }
+        #expect(display.pictureSizes.count == 3)
+        tile.show(nil)
+    }
 }

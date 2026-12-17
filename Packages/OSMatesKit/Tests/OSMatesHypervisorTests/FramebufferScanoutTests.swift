@@ -128,4 +128,25 @@ import Testing
         view.refresh()
         #expect(view.scanout == nil && view.layer?.contents != nil)
     }
+
+    @Test func appliesPerformanceProfileToFrameRateRangeAndScanoutView() throws {
+        let proMotion = FramePacing<ContinuousClock>.Range(minimum: 60, maximum: 120, preferred: 120)
+        let standard = FramebufferView.frameRateRange(for: proMotion, profile: .standard)
+        #expect(standard.minimum == 60 && standard.maximum == 120 && standard.preferred == 120)
+        let light = FramebufferView.frameRateRange(for: proMotion, profile: .debugLight)
+        #expect(light.minimum == 30 && light.maximum == 30 && light.preferred == 30)
+
+        let lightView = FramebufferView(display: display, input: { _ in }, performanceProfile: .debugLight)
+        lightView.frame = NSRect(x: 0, y: 0, width: 640, height: 400)
+        window.contentView?.addSubview(lightView)
+        draw()
+        lightView.refresh()
+        let scanout = try #require(lightView.scanout?.view)
+        #expect(scanout.performanceProfile == .debugLight)
+        let companion = try #require(lightView.companion() as? FramebufferView)
+        #expect(companion.performanceProfile == .debugLight)
+
+        lightView.performanceProfile = .standard
+        #expect(scanout.performanceProfile == .standard)
+    }
 }

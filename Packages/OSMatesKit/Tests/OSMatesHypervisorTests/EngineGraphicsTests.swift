@@ -168,6 +168,26 @@ import os
         let unasked = try #require(Self.graphics(linearTextures: nil))
         unasked.gpu.stop()
     }
+
+    @Test func appliesPerformanceProfileToGPULimits() throws {
+        let linuxLight = try #require(
+            HypervisorMachine.acceleratedGraphics(
+                for: Self.spec(), accelerated: true, displays: 1, limits: HypervisorLimitsTests.mac,
+                linearTextures: FakeLinearTextureSupport(), makeRenderer: Self.venus,
+                performanceProfile: .debugLight))
+        defer { linuxLight.gpu.stop() }
+        #expect(linuxLight.gpu.limits == GPULimits.forProfile(.debugLight, windows: false))
+        #expect(linuxLight.gpu.limits.resourceBytes == 512 << 20 && linuxLight.gpu.limits.serverContexts == 16)
+
+        let windowsLight = try #require(
+            HypervisorMachine.acceleratedGraphics(
+                for: Self.spec(system: .windows), accelerated: true, displays: 1, limits: HypervisorLimitsTests.mac,
+                linearTextures: FakeLinearTextureSupport(), makeRenderer: Self.direct3D,
+                performanceProfile: .debugLight))
+        defer { windowsLight.gpu.stop() }
+        #expect(windowsLight.gpu.limits == GPULimits.forProfile(.debugLight, windows: true))
+        #expect(windowsLight.gpu.limits.mappedBytes == 512 << 20 && windowsLight.gpu.limits.serverContexts == 16)
+    }
 }
 
 // ADR-0193: the 64-bit PCI window of a machine with the accelerated GPU, after its RAM, in the guest's addresses, the

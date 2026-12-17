@@ -10,11 +10,13 @@ final class RendererThread: Thread, @unchecked Sendable {
     private var isWoken = false
     private let watching = DispatchQueue(label: "com.osmates.gpu.fences", qos: .userInitiated)
     private let pollInterval: TimeInterval
+    private let maxPollInterval: TimeInterval
     var isWaiting: () -> Bool = { false }
     var poll: () -> Void = {}
 
-    init(name: String, pollInterval: TimeInterval = 0.001) {
+    init(name: String, pollInterval: TimeInterval = 0.001, maxPollInterval: TimeInterval? = nil) {
         self.pollInterval = pollInterval
+        self.maxPollInterval = max(pollInterval, maxPollInterval ?? 0.016)
         super.init()
         self.name = name
         // ANGLE compiles the guest's shaders on this thread.
@@ -63,17 +65,23 @@ final class RendererThread: Thread, @unchecked Sendable {
     }
 
     override func main() {
+        var nextPoll = pollInterval
         while true {
             condition.lock()
             if jobs.isEmpty, !isStopping, !isWoken {
                 if isWaiting() {
-                    _ = condition.wait(until: Date(timeIntervalSinceNow: pollInterval))
+                    let signaled = condition.wait(until: Date(timeIntervalSinceNow: nextPoll))
+                    nextPoll = signaled ? pollInterval : min(nextPoll * 2, maxPollInterval)
                 } else {
+                    nextPoll = pollInterval
                     condition.wait()
                 }
+            } else {
+                nextPoll = pollInterval
             }
             let batch = jobs
             jobs.removeAll(keepingCapacity: true)
+            let wasWoken = isWoken
             isWoken = false
             let ends = isStopping && batch.isEmpty
             condition.unlock()
@@ -82,7 +90,7 @@ final class RendererThread: Thread, @unchecked Sendable {
                 for job in batch {
                     job()
                 }
-                if isWaiting() {
+                if wasWoken || isWaiting() {
                     poll()
                 }
             }

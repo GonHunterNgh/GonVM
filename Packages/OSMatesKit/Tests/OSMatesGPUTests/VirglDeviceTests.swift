@@ -584,4 +584,31 @@ import Testing
         #expect(write(new[1], &byte, 1) == 1)
         #expect(woken.wait(timeout: .now() + 5) == .success, "the new descriptor wakes the thread")
     }
+
+    @Test func reportsUnwatchedFencesOnlyWhenNoDescriptorWatchCoversThem() throws {
+        var ends: [Int32] = [0, 0]
+        try #require(pipe(&ends) == 0)
+        defer {
+            close(ends[0])
+            close(ends[1])
+        }
+        try #require(fcntl(ends[0], F_SETFL, O_NONBLOCK) == 0)
+
+        let unwatched = makeDevice()
+        send(unwatched, R.contextCreate(1))
+        send(unwatched, R.submit(1, [0], fence: 1))
+        #expect(unwatched.counters.pendingFences == 1)
+        #expect(unwatched.hasUnwatchedFences && unwatched.isWaitingForFences)
+
+        renderer.update { $0.descriptor = ends[0] }
+        let queue = DispatchQueue(label: "test.fence-watch.unwatched")
+        let watched = makeDevice()
+        watched.watch = { descriptor in FenceWatch(descriptor: descriptor, queue: queue) {} }
+        send(watched, R.contextCreate(1))
+        send(watched, R.submit(1, [0], fence: 2))
+        #expect(watched.counters.pendingFences == 1)
+        #expect(!watched.hasUnwatchedFences && !watched.isWaitingForFences)
+        renderer.signal(2)
+        #expect(watched.counters.pendingFences == 0)
+    }
 }

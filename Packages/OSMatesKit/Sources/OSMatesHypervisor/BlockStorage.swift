@@ -47,12 +47,14 @@ enum SyncResult: Equatable, Sendable {
     case failed(Int32)
 }
 
-// Through the host's cache, synchronized with F_FULLFSYNC as VZDiskImageSynchronizationMode.full does.
+// Bypasses the host's buffer cache with F_NOCACHE so guest disk I/O is not double-cached, synchronized with F_FULLFSYNC
+// as VZDiskImageSynchronizationMode.full does.
 final class FileBlockStorage: BlockStorage {
     let size: UInt64
     let path: String
     let isReadOnly: Bool
     let deallocationBlock: UInt64?
+    let usesNoCache: Bool
     private let descriptor: Int32
     private let usesFsync = Atomic(false)
     private let isClosed = Atomic(false)
@@ -67,10 +69,17 @@ final class FileBlockStorage: BlockStorage {
             Darwin.close(descriptor)
             throw HypervisorError.diskUnavailable(url.path, reason)
         }
+        let noCache = fcntl(descriptor, F_NOCACHE, 1) != -1
+        if !noCache {
+            Self.logger.notice(
+                "The file system of \(url.path, privacy: .public) refused F_NOCACHE (\(String(cString: strerror(errno)), privacy: .public)); disk I/O uses the host cache"
+            )
+        }
         self.descriptor = descriptor
         size = UInt64(max(0, status.st_size))
         path = url.path
         isReadOnly = readOnly
+        usesNoCache = noCache
         deallocationBlock = readOnly ? nil : Self.deallocationBlock(of: descriptor)
         if !readOnly, deallocationBlock == nil {
             Self.logger.notice(

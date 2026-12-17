@@ -346,4 +346,48 @@ struct ANGLEQuery {
         #expect(polls.polled.wait(timeout: .now() + 0.2) == .timedOut, "no poll after the watch ends")
         #expect(polls.count.withLock { $0 } == before)
     }
+
+    @Test func blocksWithoutTimedPollingWhenAllFencesAreWatched() throws {
+        var ends: [Int32] = [0, 0]
+        try #require(pipe(&ends) == 0)
+        defer {
+            close(ends[0])
+            close(ends[1])
+        }
+        _ = fcntl(ends[0], F_SETFL, fcntl(ends[0], F_GETFL) | O_NONBLOCK)
+        let polls = Polls()
+        let thread = RendererThread(name: "test.renderer.watched", pollInterval: 0.001)
+        thread.isWaiting = { false }
+        thread.poll = {
+            polls.count.withLock { $0 += 1 }
+            polls.polled.signal()
+        }
+        thread.start()
+        defer { thread.finish() }
+        let watch = thread.watch(ends[0])
+        defer { watch.cancel() }
+        Thread.sleep(forTimeInterval: 0.04)
+        #expect(polls.count.withLock { $0 } == 0, "no 1 kHz polling while watched fences wait")
+        var byte: UInt8 = 1
+        #expect(write(ends[1], &byte, 1) == 1)
+        #expect(polls.polled.wait(timeout: .now() + 5) == .success, "descriptor wake still polls")
+        #expect(polls.count.withLock { $0 } == 1)
+    }
+
+    @Test func backsOffPollingIntervalForUnwatchedFences() {
+        let polls = Polls()
+        let thread = RendererThread(name: "test.renderer.backoff", pollInterval: 0.002, maxPollInterval: 0.032)
+        thread.isWaiting = { true }
+        thread.poll = {
+            polls.count.withLock { $0 += 1 }
+            polls.polled.signal()
+        }
+        thread.start()
+        defer { thread.finish() }
+        thread.async {}
+        #expect(polls.polled.wait(timeout: .now() + 5) == .success)
+        Thread.sleep(forTimeInterval: 0.12)
+        let count = polls.count.withLock { $0 }
+        #expect(count > 1 && count < 20, "exponential backoff avoided 500 Hz polling (got \(count))")
+    }
 }

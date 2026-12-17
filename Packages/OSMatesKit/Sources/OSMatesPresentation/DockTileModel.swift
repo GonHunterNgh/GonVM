@@ -29,12 +29,20 @@ public final class DockTileModel {
 
     public struct Timing: Sendable {
         public var interval: Duration
+        public var idleInterval: Duration
         public var clock: any Clock<Duration>
 
-        public init(interval: Duration = .seconds(1), clock: any Clock<Duration> = ContinuousClock()) {
+        public init(
+            interval: Duration = .seconds(3), idleInterval: Duration? = nil,
+            clock: any Clock<Duration> = ContinuousClock()
+        ) {
             self.interval = interval
+            self.idleInterval = idleInterval ?? interval
             self.clock = clock
         }
+
+        // Active changes check every 3 s; unchanged frames or pixels back off to 5 s.
+        public static let standard = Timing(interval: .seconds(3), idleInterval: .seconds(5))
     }
 
     // The Dock's largest tile, 128 points, on a Retina screen.
@@ -47,7 +55,7 @@ public final class DockTileModel {
     @ObservationIgnored private let source: Source
     @ObservationIgnored private let timing: Timing
 
-    public init(source: Source, timing: Timing = Timing()) {
+    public init(source: Source, timing: Timing = .standard) {
         self.source = source
         self.timing = timing
     }
@@ -95,20 +103,21 @@ public final class DockTileModel {
 
     private func refresh() async {
         while !Task.isCancelled {
-            await update()
-            try? await timing.clock.sleep(for: timing.interval)
+            let changed = await update()
+            try? await timing.clock.sleep(for: changed ? timing.interval : timing.idleInterval)
         }
     }
 
     // The frame is read before the picture, so a change between the two is taken at the next look.
-    private func update() async {
+    // Returns whether the tile's screen changed; unchanged frames or pixels calm the next look to `idleInterval`.
+    private func update() async -> Bool {
         let frame = await source.countedFrame()
         guard !Task.isCancelled, frame == nil || frame != shownFrame,
             let taken = try? await source.picture(Self.pixelSize), !Task.isCancelled
-        else { return }
+        else { return false }
         shownFrame = frame
-        if taken.png != screen?.png {
-            screen = taken
-        }
+        guard taken.png != screen?.png else { return false }
+        screen = taken
+        return true
     }
 }

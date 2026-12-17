@@ -34,6 +34,13 @@ final class FramebufferView: NSView, NSDraggingSource, NSFilePromiseProviderDele
     private var sampler: Timer?
     private var schedule = RedrawSchedule()
     private var pacing = FramePacing(clock: ContinuousClock())
+    var performanceProfile: PerformanceProfile {
+        didSet {
+            guard performanceProfile != oldValue else { return }
+            scanout?.view.performanceProfile = performanceProfile
+            apply()
+        }
+    }
     private var loggedRange: FramePacing<ContinuousClock>.Range?
     private var shownFrame: FrameID?
     private var shownFramebuffer: (width: Int, height: Int, isGPU: Bool)?
@@ -83,7 +90,8 @@ final class FramebufferView: NSView, NSDraggingSource, NSFilePromiseProviderDele
         display: MachineDisplay, index: Int = 0, input: @escaping @Sendable (WindowInput) -> Void,
         wheelResolution: @escaping @Sendable (_ ofMouse: Bool) -> USBInput.WheelResolution = { _ in .whole },
         guestCursor: @escaping @Sendable () -> DisplayPoint? = { nil }, cursorShapes: GuestCursorShapes? = nil,
-        macPointer: MacPointer = .system, dropFiles: FileDropHandler? = nil, dragOut: FileDragOut? = nil
+        macPointer: MacPointer = .system, dropFiles: FileDropHandler? = nil, dragOut: FileDragOut? = nil,
+        performanceProfile: PerformanceProfile = .standard
     ) {
         self.display = display
         self.index = index
@@ -94,6 +102,7 @@ final class FramebufferView: NSView, NSDraggingSource, NSFilePromiseProviderDele
         self.macPointer = macPointer
         self.dropFiles = dropFiles
         self.dragOut = dragOut
+        self.performanceProfile = performanceProfile
         super.init(frame: .zero)
         wantsLayer = true
         layer?.contentsGravity = .resizeAspect
@@ -314,7 +323,7 @@ final class FramebufferView: NSView, NSDraggingSource, NSFilePromiseProviderDele
             return scanout.view
         }
         scanout?.view.removeFromSuperview()
-        let view = ScanoutView(source: source, refreshesItself: false)
+        let view = ScanoutView(source: source, refreshesItself: false, performanceProfile: performanceProfile)
         view.presenter.drawsCursor = look.drawsCursorIn
         addSubview(view)
         scanout = (view, ObjectIdentifier(source))
@@ -337,18 +346,33 @@ final class FramebufferView: NSView, NSDraggingSource, NSFilePromiseProviderDele
         apply()
     }
 
+    var displayLinkFrameRateRange: CAFrameRateRange? {
+        link?.preferredFrameRateRange
+    }
+
+    static func frameRateRange(
+        for pacing: FramePacing<ContinuousClock>.Range, profile: PerformanceProfile
+    ) -> CAFrameRateRange {
+        switch profile {
+        case .standard:
+            return CAFrameRateRange(
+                minimum: Float(pacing.minimum), maximum: Float(pacing.maximum), preferred: Float(pacing.preferred))
+        case .debugLight:
+            let rate = Float(min(pacing.maximum, profile.maxFrameRate))
+            return CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
+        }
+    }
+
     private func apply() {
         switch schedule.link {
         case .paused:
             link?.isPaused = true
         case .everyFrame:
-            let range = pacing.range
-            link?.preferredFrameRateRange = CAFrameRateRange(
-                minimum: Float(range.minimum), maximum: Float(range.maximum), preferred: Float(range.preferred))
+            link?.preferredFrameRateRange = Self.frameRateRange(for: pacing.range, profile: performanceProfile)
             link?.isPaused = false
         case .steady(let rate):
-            let rate = Float(rate)
-            link?.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
+            let capped = Float(min(rate, performanceProfile.maxFrameRate))
+            link?.preferredFrameRateRange = CAFrameRateRange(minimum: capped, maximum: capped, preferred: capped)
             link?.isPaused = false
         }
         guard let interval = schedule.ramfbSampling else {
@@ -407,7 +431,7 @@ final class FramebufferView: NSView, NSDraggingSource, NSFilePromiseProviderDele
     func companion() -> any HypervisorDisplayView {
         let view = FramebufferView(
             display: display, index: index, input: input, wheelResolution: wheelResolution, guestCursor: guestCursor,
-            cursorShapes: cursorShapes, macPointer: macPointer)
+            cursorShapes: cursorShapes, macPointer: macPointer, performanceProfile: performanceProfile)
         view.isCompanion = true
         return view
     }

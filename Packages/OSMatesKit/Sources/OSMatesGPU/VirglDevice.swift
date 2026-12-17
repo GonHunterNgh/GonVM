@@ -332,7 +332,19 @@ final class VirglDevice {
         staging?.deallocate()
     }
 
-    var isWaitingForFences: Bool { !pending.isEmpty || !ringPending.isEmpty }
+    // Pending fences that no active descriptor watch signals on; watched fences wake the renderer's thread through
+    // `FenceWatch` without timed polling.
+    var hasUnwatchedFences: Bool {
+        if rendererWatch == nil, pending.contains(where: { !$0.isSignaled && $0.fence != nil }) {
+            return true
+        }
+        return ringPending.contains { entry in
+            guard !entry.isSignaled, let ring = entry.ring else { return false }
+            return contextWatches[ring.ring.context] == nil
+        }
+    }
+
+    var isWaitingForFences: Bool { hasUnwatchedFences }
 
     var scanout: GPUScanout? { scanouts[0] }
 

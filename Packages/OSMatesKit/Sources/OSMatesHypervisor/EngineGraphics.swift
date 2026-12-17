@@ -24,7 +24,8 @@ extension HypervisorMachine {
     static func acceleratedGraphics(
         for spec: VirtualMachineSpec, accelerated: Bool, displays: Int, connected: Int? = nil,
         screenRate: Int? = nil, limits: HypervisorLimits,
-        linearTextures: (any LinearTextureSupport)?, makeRenderer: HypervisorEngine.GPURendererMaker?
+        linearTextures: (any LinearTextureSupport)?, makeRenderer: HypervisorEngine.GPURendererMaker?,
+        performanceProfile: PerformanceProfile = .standard
     ) -> EngineGraphics? {
         guard accelerated, spec.hasVirtioGPU, let display = spec.display, displays > 0 else { return nil }
         let name = spec.name
@@ -68,8 +69,8 @@ extension HypervisorMachine {
             graphicsLogger.notice("The GPU has no host-visible region: \(reason, privacy: .public)")
         }
         let gpu = VirglGPU(
-            displays: initial, limits: windows ? .windows : .standard, hostVisible: highWindow != nil,
-            direct3D: windows, highDynamicRange: spec.highDynamicRange == true)
+            displays: initial, limits: GPULimits.forProfile(performanceProfile, windows: windows),
+            hostVisible: highWindow != nil, direct3D: windows, highDynamicRange: spec.highDynamicRange == true)
         let sharesImages = sharesImages(spec)
         if sharesImages {
             graphicsLogger.notice("\(name, privacy: .public) keeps the images its 3D driver shares in shared memory")

@@ -95,8 +95,10 @@ final class MachineDisplay: Sendable {
         var presented: ContinuousClock.Instant?
         // When the heuristic last looked at the ramfb, and its changes then.
         var sampled: (time: ContinuousClock.Instant, changes: UInt64)?
-        // The ramfb's pixels, which no driver announces changes to, as last compared.
+        // The ramfb's pixels, which no driver announces changes to, as last compared while the ramfb shows.
         var ramfbFrame = FrameChange()
+        // Lightweight digest of the ramfb while the GPU owns the scanout, avoiding a retained full-frame pixel copy.
+        var ramfbDigest: (count: Int, hash: UInt64)?
         var compared: ContinuousClock.Instant?
         var ramfbChanges: UInt64 = 0
         // The GPU's last drawn frame and size, and since when its scanout is gone or not drawn on.
@@ -172,6 +174,8 @@ final class MachineDisplay: Sendable {
             let mode = self.ramfb?.mode
             state.withLock { state in
                 state.showsGPU = false
+                state.ramfbDigest = nil
+                state.sampled = nil
                 // Only the firmware sets the ramfb up, which starts its display over: no fall back.
                 Self.forgetBoot(&state)
                 if let mode {
@@ -286,10 +290,20 @@ final class MachineDisplay: Sendable {
             throw DeviceState.invalid("the display", "has a firmware framebuffer, which only the first display has")
         }
         let drew = state.withLock { $0.gpu }?.isDrawn ?? false
+        let initialDigest = saved.showsGPU ? currentRamfbDigest() : nil
         state.withLock { state in
+            let time = now()
             state.showsGPU = saved.showsGPU
             state.scale = saved.scale
-            state.presented = saved.showsGPU ? now() : nil
+            state.presented = saved.showsGPU ? time : nil
+            if saved.showsGPU {
+                state.ramfbFrame = FrameChange()
+                state.ramfbDigest = initialDigest
+                state.sampled = (time, state.ramfbChanges)
+            } else {
+                state.ramfbDigest = nil
+                state.sampled = nil
+            }
             // What showed at the save was reported then.
             state.drewThisBoot = drew
             state.firmwareSince = nil
@@ -364,8 +378,15 @@ final class MachineDisplay: Sendable {
     func gpuPresented(width: Int, height: Int, isDrawn: Bool) {
         let time = now()
         takeSize(width: width, height: height, isDrawn: isDrawn) { state in
+            let tookOver = !state.showsGPU
             state.showsGPU = true
             state.presented = time
+            if tookOver {
+                state.ramfbFrame = FrameChange()
+                state.ramfbDigest = currentRamfbDigest()
+                state.sampled = (time, state.ramfbChanges)
+                state.compared = time
+            }
             if isDrawn {
                 state.drewThisBoot = true
             }
@@ -481,12 +502,63 @@ final class MachineDisplay: Sendable {
     // While the GPU is shown, a change of the ramfb's pixels after the GPU was quiet shows the ramfb again.
     private func sampleRamfb(_ state: inout State, at time: ContinuousClock.Instant) {
         guard state.showsGPU, state.sampled.map({ time - $0.time >= Self.sampleInterval }) ?? true else { return }
-        compareRamfb(&state, at: time)
+        // Skip ramfb checks while the GPU presented recently.
+        guard state.presented.map({ time - $0 >= Self.sampleInterval }) ?? true else { return }
+        compareRamfbDigest(&state, at: time)
         let quiet = state.presented.map { time - $0 >= Self.quietInterval } ?? true
         if let sampled = state.sampled, sampled.changes != state.ramfbChanges, quiet {
             state.showsGPU = false
+            state.ramfbDigest = nil
+            state.compared = nil
         }
         state.sampled = (time, state.ramfbChanges)
+    }
+
+    private func compareRamfbDigest(_ state: inout State, at time: ContinuousClock.Instant) {
+        guard state.compared.map({ time - $0 >= Self.frameInterval }) ?? true else { return }
+        state.compared = time
+        guard let digest = currentRamfbDigest() else { return }
+        if let existing = state.ramfbDigest {
+            if existing != digest {
+                state.ramfbDigest = digest
+                state.ramfbChanges += 1
+            }
+        } else {
+            state.ramfbDigest = digest
+        }
+    }
+
+    private func currentRamfbDigest() -> (count: Int, hash: UInt64)? {
+        ramfb?.withPixels { Self.digest($0) }
+    }
+
+    // Fast 64-bit FNV-1a digest over the ramfb's bytes; samples every 64 bytes on large framebuffers so quiet
+    // fallback checks stay cheap without retaining a full pixel copy.
+    static func digest(_ bytes: UnsafeRawBufferPointer) -> (count: Int, hash: UInt64) {
+        let count = bytes.count
+        guard let base = bytes.baseAddress, count > 0 else { return (count, 0) }
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        let prime: UInt64 = 0x0000_0100_0000_01b3
+        let step = count > 65_536 ? 64 : 8
+        var offset = 0
+        while offset + 8 <= count {
+            let word = base.loadUnaligned(fromByteOffset: offset, as: UInt64.self)
+            hash = (hash ^ word) &* prime
+            offset += step
+        }
+        if count >= 8, offset - step != count - 8 {
+            let tail = base.loadUnaligned(fromByteOffset: count - 8, as: UInt64.self)
+            hash = (hash ^ tail) &* prime
+        } else if count < 8 {
+            for index in 0..<count {
+                hash = (hash ^ UInt64(bytes[index])) &* prime
+            }
+        }
+        return (count, hash)
+    }
+
+    var hasRetainedRamfbPixels: Bool {
+        state.withLock { $0.ramfbFrame.pixels != nil }
     }
 
     private func compareRamfb(_ state: inout State, at time: ContinuousClock.Instant) {
@@ -607,7 +679,9 @@ final class MachineDisplay: Sendable {
     private func number(cursor: Bool = true) -> UInt64 {
         let time = now()
         let (gpu, ramfbChanges, epochStarts) = state.withLock { state in
-            compareRamfb(&state, at: time)
+            if !state.showsGPU {
+                compareRamfb(&state, at: time)
+            }
             return (state.gpu, state.ramfbChanges, state.epochStarts)
         }
         let frames = cursor ? gpu?.frameCount : gpu?.pictureCount
