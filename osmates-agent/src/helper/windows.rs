@@ -1,7 +1,7 @@
 // Windows' session helpers (ADR-0041, ADR-0045, ADR-0058, ADR-0145); their wire builds in every system's tests.
 
 use std::collections::BTreeMap;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use osmates_agent::helper_wire::Reply;
 use serde::{Deserialize, Serialize};
@@ -171,6 +171,39 @@ fn idles(
             || since_accessibility.is_none_or(|since| since >= osmates_agent::tree::walk::KEEP))
 }
 
+fn idle_deadline(
+    last_call: Instant,
+    open_call: bool,
+    parked: bool,
+    busy: bool,
+    holds_refs: bool,
+    last_accessibility: Option<Instant>,
+) -> Option<Instant> {
+    if open_call || parked || busy {
+        return None;
+    }
+    let call_idle = last_call + IDLE;
+    Some(if holds_refs {
+        last_accessibility.map_or(call_idle, |last| {
+            call_idle.max(last + osmates_agent::tree::walk::KEEP)
+        })
+    } else {
+        call_idle
+    })
+}
+
+fn wait_millis(now: Instant, until: Option<Instant>) -> u32 {
+    let Some(until) = until else {
+        return IDLE.as_millis() as u32;
+    };
+    let remaining = until.saturating_duration_since(now);
+    if remaining.is_zero() {
+        0
+    } else {
+        remaining.as_nanos().div_ceil(1_000_000).min(60_000) as u32
+    }
+}
+
 #[cfg(windows)]
 pub use pipe::{
     Helper, Resident, read_login_focus, read_login_keyboard, serve, serve_logon, serve_resident,
@@ -243,8 +276,8 @@ mod pipe {
     };
 
     use super::{
-        IDLE, Mode, Request, StartReply, StartRequest, display_reply, drag_reply, drop_reply,
-        idles, start_reply,
+        Mode, Request, StartReply, StartRequest, display_reply, drag_reply, drop_reply,
+        idle_deadline, idles, start_reply, wait_millis,
     };
     use crate::accessibility::queue::Queue;
     use crate::accessibility::{ActParams, TreeParams};
@@ -1507,6 +1540,12 @@ mod pipe {
         }
         loop {
             let now = Instant::now();
+            let any_parked =
+                !parked.is_empty() || !parked_windows.is_empty() || !parked_apps.is_empty();
+            let holds_refs = accessibility.as_ref().is_some_and(Accessible::holds_refs);
+            let busy = accessibility.as_ref().is_some_and(|uia| uia.queue.busy())
+                || listing
+                || !asked.is_empty();
             let until = parked
                 .iter()
                 .map(|parked| {
@@ -1516,14 +1555,20 @@ mod pipe {
                         parked.until + SETTLE
                     }
                 })
-                .chain([last_call + IDLE])
+                .chain(idle_deadline(
+                    last_call,
+                    calls.is_open(),
+                    any_parked,
+                    busy,
+                    holds_refs,
+                    last_accessibility,
+                ))
                 .chain((!parked.is_empty() && settled > now).then_some(settled))
                 .chain(
                     accessibility
                         .as_ref()
                         .and_then(|uia| uia.queue.next_deadline()),
                 )
-                .chain(last_accessibility.map(|last| last + osmates_agent::tree::walk::KEEP))
                 .chain(parked_windows.iter().map(|parked| parked.until))
                 .chain((!parked_windows.is_empty()).then_some(next_read))
                 .chain(parked_apps.iter().map(|parked| {
@@ -1534,9 +1579,8 @@ mod pipe {
                     }
                 }))
                 .chain(asked.iter().map(|(_, deadline)| *deadline))
-                .min()
-                .unwrap_or(now);
-            let milliseconds = until.saturating_duration_since(now).as_millis().min(60_000) as u32;
+                .min();
+            let milliseconds = wait_millis(now, until);
             let handles = [reading.as_raw_handle(), answered.as_raw_handle()];
             // SAFETY: the events are open.
             let waited = unsafe {
@@ -2458,5 +2502,40 @@ mod tests {
         ));
         assert!(idles(minute, false, false, true, Some(minute * 10)));
         assert!(idles(minute, false, false, false, Some(minute)), "no refs");
+    }
+
+    #[test]
+    fn resident_idle_deadline_does_not_busy_spin_while_holding_refs() {
+        let base = Instant::now();
+        let minute = Duration::from_secs(60);
+        let keep = osmates_agent::tree::walk::KEEP;
+
+        // Past IDLE (70s) while UIA refs are still held (< KEEP = 10 min): must NOT return 0 ms!
+        let deadline = idle_deadline(base, false, false, false, true, Some(base));
+        assert_eq!(deadline, Some(base + keep));
+        assert_eq!(wait_millis(base + Duration::from_secs(70), deadline), 60_000);
+        // Once KEEP is reached, wait drops to 0 ms so the loop reaches idles() == true and exits.
+        assert_eq!(wait_millis(base + keep, deadline), 0);
+
+        // Recent non-accessibility call near KEEP expiry extends deadline to max(last_call + IDLE, last_acc + KEEP).
+        let late_call = base + keep - Duration::from_secs(20);
+        let extended = idle_deadline(late_call, false, false, false, true, Some(base));
+        assert_eq!(extended, Some(late_call + IDLE));
+        assert_eq!(wait_millis(base + keep, extended), 40_000);
+
+        // Parked watch, busy work, or open multi-frame call suppresses idle-exit deadline and falls back to 60s wait.
+        assert_eq!(idle_deadline(base, false, true, false, true, Some(base)), None);
+        assert_eq!(idle_deadline(base, false, false, true, true, Some(base)), None);
+        assert_eq!(idle_deadline(base, true, false, false, false, None), None);
+        assert_eq!(wait_millis(base + keep + minute, None), 60_000);
+
+        // Without held refs, idle deadline stays last_call + IDLE and sub-millisecond remainders round up to 1 ms.
+        let no_refs = idle_deadline(base, false, false, false, false, Some(base));
+        assert_eq!(no_refs, Some(base + IDLE));
+        assert_eq!(
+            wait_millis(base + IDLE - Duration::from_micros(250), no_refs),
+            1
+        );
+        assert_eq!(wait_millis(base + IDLE, no_refs), 0);
     }
 }
