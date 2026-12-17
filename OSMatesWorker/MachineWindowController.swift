@@ -55,8 +55,8 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     var agentPointer: AgentPointerOverlay? {
         didSet { followAgentPointer() }
     }
-    // False for a machine started without its window, which a lease leaves closed (ADR-0071 point 13).
-    var showsForLease = true
+    // False by default: an agent lease never pops open a closed window or pulls it forward.
+    var showsForLease = false
     // Once its Start has the machine running in a new worker, the window goes and hands the person over to it.
     var handOver: (_ worker: Int32) -> Void = { _ in }
     // Opens a link in the app the worker belongs to (ADR-0079, ADR-0155).
@@ -167,12 +167,13 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         nil
     }
 
-    // Without `activating`, the window comes forward without taking the focus from the app the person is using.
+    // Without `activating`, an unopened window opens behind the person's active apps and a visible one keeps its Z-order.
     func show(activating: Bool) {
+        machineWindow.level = .normal
         if activating {
             machineWindow.makeKeyAndOrderFront(nil)
-        } else {
-            machineWindow.orderFront(nil)
+        } else if !machineWindow.isVisible, !machineWindow.isMiniaturized {
+            machineWindow.orderBack(nil)
         }
         followAgentPointer()
         let model = model

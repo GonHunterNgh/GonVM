@@ -57,6 +57,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     private var terminationSignal: TerminationSignal?
     // osmatesd's showWindow came, for a window made now or later: the person asked for it (ADR-0074).
     private var attentionAsked = false
+    private let launchedAt = ProcessInfo.processInfo.systemUptime
     // The app in use before the worker, which the log names when the worker becomes active without the person.
     private var appBefore = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
     private var activations: (any NSObjectProtocol)?
@@ -591,9 +592,11 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             Task { await runner.show(agentPointer: agentPointers) }
         }
         windowController = controller
-        controller.showsForLease = opensWindow
-        if opensWindow || attentionAsked {
-            controller.show(activating: attentionAsked && NSApp.isActive)
+        controller.showsForLease = false
+        if attentionAsked {
+            controller.show(activating: NSApp.isActive)
+        } else if opensWindow {
+            controller.show(activating: false)
         }
     }
 
@@ -794,6 +797,22 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     // person has yet to come to says how to type in it, and the log names the app in use before (ADR-0074).
     func applicationDidBecomeActive(_ notification: Notification) {
         guard appsOnly?.isOn != true else { return }
+        if !attentionAsked, ProcessInfo.processInfo.systemUptime - launchedAt < 3.0 {
+            if opensWindow {
+                windowController?.show(activating: false)
+            }
+            logger.notice(
+                "became active without the person at launch; yielding back to \(self.appBefore ?? "unknown", privacy: .public)"
+            )
+            if let previous = appBefore,
+                let app = NSRunningApplication.runningApplications(withBundleIdentifier: previous)
+                    .first(where: { !$0.isTerminated && $0 != .current })
+            {
+                NSApp.yieldActivation(to: app)
+                _ = app.activate(from: .current)
+            }
+            return
+        }
         windowController?.show(activating: true)
         if windowController?.becameActive() == true {
             logger.notice(

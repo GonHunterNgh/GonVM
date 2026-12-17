@@ -70,17 +70,36 @@ if [ "$MODE" = "--bundle-app" ]; then
     echo "local-dev-build: building 3-platform Rust guest agents..."
     bash "$WS_ROOT/scripts/build/build-guest-agent.sh" "$WS_ROOT/.build/agent"
 
-    BUILDER="$WS_ROOT/.build/app-builder"
-    rm -rf "$BUILDER/Sources"
-    mkdir -p "$BUILDER/Sources"
-    ln -sfn "$WS_ROOT/OSMates" "$BUILDER/Sources/OSMatesMain"
-    ln -sfn "$WS_ROOT/OSMatesWorker" "$BUILDER/Sources/OSMatesWorker"
-    ln -sfn "$WS_ROOT/OSMatesDaemon" "$BUILDER/Sources/OSMatesDaemon"
-    ln -sfn "$WS_ROOT/OSMatesCLI" "$BUILDER/Sources/OSMatesCLI"
-    ln -sfn "$WS_ROOT/OSMatesRemoteHelper" "$BUILDER/Sources/OSMatesRemoteHelper"
-    ln -sfn "$WS_ROOT/OSMatesAppLauncher" "$BUILDER/Sources/OSMatesAppLauncher"
+    write_if_changed() {
+        dest="$1"
+        tmp="$dest.tmp.$$"
+        cat > "$tmp"
+        if [ -f "$dest" ] && cmp -s "$tmp" "$dest"; then
+            rm -f "$tmp"
+        else
+            mv "$tmp" "$dest"
+        fi
+    }
 
-    cat > "$BUILDER/osmatesd-Info.plist" <<EOF
+    BUILDER="$WS_ROOT/.build/app-builder"
+    mkdir -p "$BUILDER/Sources"
+    for pair in \
+        "OSMates:OSMatesMain" \
+        "OSMatesWorker:OSMatesWorker" \
+        "OSMatesDaemon:OSMatesDaemon" \
+        "OSMatesCLI:OSMatesCLI" \
+        "OSMatesRemoteHelper:OSMatesRemoteHelper" \
+        "OSMatesAppLauncher:OSMatesAppLauncher"; do
+        src_name="${pair%%:*}"
+        dst_name="${pair##*:}"
+        dst_link="$BUILDER/Sources/$dst_name"
+        src_path="$WS_ROOT/$src_name"
+        if [ ! -L "$dst_link" ] || [ "$(readlink "$dst_link")" != "$src_path" ]; then
+            ln -sfn "$src_path" "$dst_link"
+        fi
+    done
+
+    write_if_changed "$BUILDER/osmatesd-Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -95,7 +114,7 @@ if [ "$MODE" = "--bundle-app" ]; then
 </plist>
 EOF
 
-    cat > "$BUILDER/osmates-Info.plist" <<EOF
+    write_if_changed "$BUILDER/osmates-Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -112,7 +131,7 @@ EOF
 </plist>
 EOF
 
-    cat > "$BUILDER/osmates-remoted-Info.plist" <<EOF
+    write_if_changed "$BUILDER/osmates-remoted-Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -132,7 +151,7 @@ EOF
         ARG_PARSER_DEP='.package(path: "../xcode-local/SourcePackages/checkouts/swift-argument-parser")'
     fi
 
-    cat > "$BUILDER/Package.swift" <<EOF
+    write_if_changed "$BUILDER/Package.swift" <<EOF
 // swift-tools-version: 6.2
 import PackageDescription
 
@@ -300,17 +319,19 @@ let package = Package(
 )
 EOF
 
-    echo "local-dev-build: compiling all 6 Release targets via SwiftPM with -DOSMATES_LOCAL_ADHOC..."
-    swift build -c release --package-path "$BUILDER" -Xswiftc -DOSMATES_LOCAL_ADHOC
-    BIN=$(swift build -c release --package-path "$BUILDER" -Xswiftc -DOSMATES_LOCAL_ADHOC --show-bin-path)
+    JOBS=$(sysctl -n hw.ncpu 2>/dev/null || echo 8)
+    echo "local-dev-build: compiling all 6 Release targets via SwiftPM ($JOBS parallel threads, -DOSMATES_LOCAL_ADHOC)..."
+    swift build -c release -j "$JOBS" --package-path "$BUILDER" -Xswiftc -DOSMATES_LOCAL_ADHOC -Xswiftc -num-threads -Xswiftc "$JOBS"
+    BIN=$(swift build -c release -j "$JOBS" --package-path "$BUILDER" -Xswiftc -DOSMATES_LOCAL_ADHOC -Xswiftc -num-threads -Xswiftc "$JOBS" --show-bin-path)
 
-    echo "local-dev-build: generating GonVM.icns from .github/images/gonvm-icon.svg..."
     ICON_PNG="$WS_ROOT/.build/gonvm-1024.png"
     ICONSET="$WS_ROOT/.build/GonVM.iconset"
     ICNS="$WS_ROOT/.build/GonVM.icns"
-    rm -rf "$ICONSET" "$ICON_PNG" "$ICNS"
-    mkdir -p "$ICONSET"
-    swift - "$WS_ROOT/.github/images/gonvm-icon.svg" "$ICON_PNG" <<'SWIFT_EOF'
+    if [ ! -s "$ICNS" ] || [ "$WS_ROOT/.github/images/gonvm-icon.svg" -nt "$ICNS" ]; then
+        echo "local-dev-build: generating GonVM.icns from .github/images/gonvm-icon.svg..."
+        rm -rf "$ICONSET" "$ICON_PNG" "$ICNS"
+        mkdir -p "$ICONSET"
+        swift - "$WS_ROOT/.github/images/gonvm-icon.svg" "$ICON_PNG" <<'SWIFT_EOF'
 import AppKit
 import Foundation
 
@@ -348,17 +369,18 @@ guard let png = rep.representation(using: .png, properties: [:]) else {
 }
 try png.write(to: URL(fileURLWithPath: args[2]))
 SWIFT_EOF
-    sips -z 16 16     "$ICON_PNG" --out "$ICONSET/icon_16x16.png" >/dev/null
-    sips -z 32 32     "$ICON_PNG" --out "$ICONSET/icon_16x16@2x.png" >/dev/null
-    sips -z 32 32     "$ICON_PNG" --out "$ICONSET/icon_32x32.png" >/dev/null
-    sips -z 64 64     "$ICON_PNG" --out "$ICONSET/icon_32x32@2x.png" >/dev/null
-    sips -z 128 128   "$ICON_PNG" --out "$ICONSET/icon_128x128.png" >/dev/null
-    sips -z 256 256   "$ICON_PNG" --out "$ICONSET/icon_128x128@2x.png" >/dev/null
-    sips -z 256 256   "$ICON_PNG" --out "$ICONSET/icon_256x256.png" >/dev/null
-    sips -z 512 512   "$ICON_PNG" --out "$ICONSET/icon_256x256@2x.png" >/dev/null
-    sips -z 512 512   "$ICON_PNG" --out "$ICONSET/icon_512x512.png" >/dev/null
-    cp "$ICON_PNG"    "$ICONSET/icon_512x512@2x.png"
-    iconutil -c icns -o "$ICNS" "$ICONSET"
+        sips -z 16 16     "$ICON_PNG" --out "$ICONSET/icon_16x16.png" >/dev/null
+        sips -z 32 32     "$ICON_PNG" --out "$ICONSET/icon_16x16@2x.png" >/dev/null
+        sips -z 32 32     "$ICON_PNG" --out "$ICONSET/icon_32x32.png" >/dev/null
+        sips -z 64 64     "$ICON_PNG" --out "$ICONSET/icon_32x32@2x.png" >/dev/null
+        sips -z 128 128   "$ICON_PNG" --out "$ICONSET/icon_128x128.png" >/dev/null
+        sips -z 256 256   "$ICON_PNG" --out "$ICONSET/icon_128x128@2x.png" >/dev/null
+        sips -z 256 256   "$ICON_PNG" --out "$ICONSET/icon_256x256.png" >/dev/null
+        sips -z 512 512   "$ICON_PNG" --out "$ICONSET/icon_256x256@2x.png" >/dev/null
+        sips -z 512 512   "$ICON_PNG" --out "$ICONSET/icon_512x512.png" >/dev/null
+        cp "$ICON_PNG"    "$ICONSET/icon_512x512@2x.png"
+        iconutil -c icns -o "$ICNS" "$ICONSET"
+    fi
 
     echo "local-dev-build: assembling .build/GON VM.app..."
     BUNDLE="$WS_ROOT/.build/GON VM.app"

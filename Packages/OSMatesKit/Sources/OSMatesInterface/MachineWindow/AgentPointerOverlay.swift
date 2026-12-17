@@ -36,12 +36,12 @@ public final class AgentPointerOverlay: AgentPointerPresenter {
         isShown = true
         let window = self.window ?? Self.makeWindow()
         self.window = window
+        window.level = parent.level
         window.contentView = content
         window.setFrame(area, display: false)
         if window.parent == nil {
             parent.addChildWindow(window, ordered: .above)
         }
-        window.orderFront(nil)
     }
 
     public func hide() {

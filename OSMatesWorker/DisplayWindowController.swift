@@ -115,7 +115,12 @@ final class DisplayWindowController: NSWindowController, NSWindowDelegate {
 
     func show() {
         hidesOutOfFullScreen = false
-        window?.orderFront(nil)
+        displayWindow.level = .normal
+        if NSApp.isActive {
+            window?.orderFront(nil)
+        } else if window?.isVisible != true, window?.isMiniaturized != true {
+            window?.orderBack(nil)
+        }
         machine?.displayWindowMoved(self)
     }
 
