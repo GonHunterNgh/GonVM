@@ -450,6 +450,9 @@ import Testing
         #expect(commands.contains { $0.contains("DisableWindowsConsumerFeatures") })
         #expect(commands.contains { $0.contains("AllowTelemetry") })
         #expect(commands.contains { $0.contains("TurnOffWindowsCopilot") })
+        #expect(commands.contains { $0.contains("Add-MpPreference -ExclusionPath 'C:\\Program Files\\OSMates'") })
+        #expect(commands.contains { $0.contains("dmwappushservice") })
+        #expect(commands.contains { $0.contains("$prov = Get-AppxProvisionedPackage -Online") })
         #expect(commands.contains { $0.contains("Remove-AppxPackage") })
         #expect(commands.allSatisfy { $0.count <= 1024 }, "\(commands.map(\.count).max() ?? 0)")
         for command in commands {

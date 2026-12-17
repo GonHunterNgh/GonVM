@@ -138,7 +138,7 @@ public struct VirtualMachineToolbox: MCPToolbox {
             case "vm_rename": return .result(try await renameMachine(arguments))
             case "vm_delete":
                 return try await runJob(.deleteMachine(try Self.string(arguments, "vm")), arguments, context)
-            case "vm_start": return try await runJob(startRequest(arguments), arguments, context)
+            case "vm_start": return try await startMachine(arguments, context)
             case "vm_grow_disk": return try await runJob(try growDisk(arguments), arguments, context)
             case "vm_stop": return .result(try await stopMachine(arguments))
             case "vm_suspend":
@@ -194,7 +194,8 @@ public struct VirtualMachineToolbox: MCPToolbox {
     // Starts the job and answers with its result if it ends within the call's wait, or else with the job, as a task
     // to a client that takes tasks. A refused wait_seconds starts nothing.
     func runJob(
-        _ request: JobRequest, _ arguments: [String: JSONValue], _ context: MCPCallContext, media: HandedSource? = nil
+        _ request: JobRequest, _ arguments: [String: JSONValue], _ context: MCPCallContext, media: HandedSource? = nil,
+        eventScope: (machine: VirtualMachineID, after: UInt64?)? = nil
     ) async throws -> MCPToolOutcome {
         let asked = Duration.seconds(try Self.waitSeconds(arguments))
         let wait: Duration =
@@ -204,9 +205,9 @@ public struct VirtualMachineToolbox: MCPToolbox {
             case .unsupported: asked
             }
         let started = try await jobs.startJob(request, media: media)
-        let status = try await follow(started.id, for: wait, progress: context.progress)
+        let status = try await follow(started, for: wait, progress: context.progress)
         if status.state.isFinal {
-            return .result(try await render(status))
+            return .result(try await render(status, eventScope: eventScope))
         }
         if context.tasks != .unsupported {
             return .task(task(of: status, result: nil))
@@ -217,18 +218,29 @@ public struct VirtualMachineToolbox: MCPToolbox {
     // Waits for the job up to `wait`, reporting its progress to a client that asked for it.
     func follow(_ id: JobID, for wait: Duration, progress: MCPCallContext.Progress?) async throws -> JobStatus {
         let clock = clock
-        return try await follow(id, for: wait, on: clock, progress: progress)
+        let initial = try await jobs.job(id, waiting: progress == nil ? wait : .zero)
+        if progress == nil || initial.state.isFinal || wait <= .zero {
+            return initial
+        }
+        return try await follow(initial, for: wait, on: clock, progress: progress)
+    }
+
+    func follow(_ initial: JobStatus, for wait: Duration, progress: MCPCallContext.Progress?) async throws -> JobStatus {
+        let clock = clock
+        return try await follow(initial, for: wait, on: clock, progress: progress)
     }
 
     private func follow<C: Clock<Duration>>(
-        _ id: JobID, for wait: Duration, on clock: C, progress: MCPCallContext.Progress?
+        _ initial: JobStatus, for wait: Duration, on clock: C, progress: MCPCallContext.Progress?
     ) async throws -> JobStatus {
         let deadline = clock.now.advanced(by: wait)
-        var status = try await jobs.job(id, waiting: .zero)
+        var status = initial
         var follower = JobProgressFollower()
         var reports = 0.0
         while !status.state.isFinal, clock.now < deadline {
-            status = try await jobs.job(id, waiting: min(clock.now.duration(to: deadline), .seconds(1)))
+            let remaining = clock.now.duration(to: deadline)
+            let step = progress == nil ? remaining : min(remaining, .seconds(1))
+            status = try await jobs.job(status.id, waiting: step)
             guard let progress else { continue }
             // Each step since the last read, or the progress again, which tells the client the job still runs.
             let news = follower.news(in: status)

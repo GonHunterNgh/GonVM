@@ -20,7 +20,7 @@ struct VirtualMachineCommand: AsyncParsableCommand {
             Info.self, Settings.self,
             Disc.self, USB.self, RemountShares.self,
             Suspend.self,
-            Stop.self, Restart.self, Pause.self, Resume.self, Control.self, UndoSession.self, Delete.self,
+            Stop.self, Restart.self, Show.self, Pause.self, Resume.self, Control.self, UndoSession.self, Delete.self,
             Compact.self, UpdateMacOS.self, UpdateFirmware.self, Egress.self, Isolate.self,
             Images.self, SignIn.self, Password.self, Resize.self, AppsOnly.self, Logs.self, Events.self,
             Screenshot.self, Text.self, Elements.self, Act.self, Wait.self, TypeText.self, Key.self, Move.self,
@@ -544,6 +544,23 @@ struct VirtualMachineCommand: AsyncParsableCommand {
             } else if let reason = result.notSavedBecause {
                 print("Nothing was saved first: \(reason)")
             }
+        }
+    }
+
+    struct Show: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(
+            commandName: "show",
+            abstract: "Reveal a running virtual machine's window.",
+            discussion: "Brings a hidden or backgrounded machine's window onto screen.")
+
+        @Argument(help: MachineArgument.help)
+        var machine: String
+
+        func run() async throws {
+            let service = makeService()
+            let status = try await runningMachine(machine, in: service)
+            try await service.showWindow(of: status.id)
+            print("Showing \(status.name)'s window.")
         }
     }
 

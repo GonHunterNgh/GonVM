@@ -4,11 +4,14 @@ import Security
 
 // The login keychain may ignore a query's attributes (2026-11-04), so items are used by reference alone.
 public struct KeychainSecretStore: ReplaceableSecretStore {
+    public static let defaultPasswordService = "com.osmates.OSMates.guest-password"
+    public static let fallbackPasswordService = "gonvm.vm.password"
+
     private let service: String
     private let quiet: Bool
 
     // Quiet: no dialog; a skipped item reads as nil, and one it can't read or replace throws SecretLocked.
-    public init(service: String = "com.osmates.OSMates.guest-password", quiet: Bool = false) {
+    public init(service: String = KeychainSecretStore.defaultPasswordService, quiet: Bool = false) {
         self.service = service
         self.quiet = quiet
     }
@@ -45,6 +48,18 @@ public struct KeychainSecretStore: ReplaceableSecretStore {
         return Self.value(from: answer as? [CFString: Any] ?? [:], service: service, key: key).map {
             String(decoding: $0, as: UTF8.self)
         }
+    }
+
+    public func fallbackSecret(forKeys keys: [String]) throws -> String? {
+        guard service == Self.defaultPasswordService else { return nil }
+        let store = KeychainSecretStore(service: Self.fallbackPasswordService, quiet: quiet)
+        var seen = Set<String>()
+        for key in keys where !key.isEmpty && seen.insert(key).inserted {
+            if let found = try store.secret(for: key), !found.isEmpty {
+                return found
+            }
+        }
+        return nil
     }
 
     public func removeSecret(for key: String) throws {

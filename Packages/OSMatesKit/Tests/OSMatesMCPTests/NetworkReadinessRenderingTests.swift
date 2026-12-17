@@ -29,14 +29,16 @@ import Testing
         let start = try #require(VirtualMachineToolbox.allTools.first { $0.name == "vm_start" })
         #expect(start.inputSchema["properties"]?["network"]?["type"] == "boolean")
         let request = try toolbox.startRequest(["name": "dev", "network": false])
-        // An agent's macOS start waits in line unless it asks to be refused (ADR-0104).
+        // An agent's start defaults to hidden stealth mode and waits in line unless asked to refuse (ADR-0104).
         #expect(
             request
                 == .startMachine(
-                    name: "dev", readiness: .running, options: StartOptions(withoutNetwork: true, queue: true)))
+                    name: "dev", readiness: .running,
+                    options: StartOptions(opensWindow: false, withoutNetwork: true, queue: true)))
         #expect(
             try toolbox.startRequest(["name": "dev"])
-                == .startMachine(name: "dev", readiness: .running, options: StartOptions(queue: true)))
+                == .startMachine(
+                    name: "dev", readiness: .running, options: StartOptions(opensWindow: false, queue: true)))
     }
 
     @Test func aStartSaysWhatWarnsAndCarriesTheReadiness() throws {

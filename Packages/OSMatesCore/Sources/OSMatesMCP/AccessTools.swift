@@ -131,9 +131,17 @@ extension VirtualMachineToolbox {
 
     func releaseControl(_ arguments: [String: JSONValue]) async throws -> MCPToolResult {
         let name = try Self.string(arguments, "vm")
+        let showWindow = arguments["show_window"]?.boolValue ?? false
         try await service.releaseControl(of: name)
-        return MCPToolResult(
-            content: [.text("This session no longer drives \(name).")], structuredContent: ["vm": .string(name)])
+        var text = "This session no longer drives \(name)."
+        var fields: [String: JSONValue] = ["vm": .string(name)]
+        if showWindow {
+            let running = try await machine(named: arguments)
+            try await service.showWindow(of: running.id)
+            text += " Revealed \(running.name)'s window."
+            fields["windowShown"] = true
+        }
+        return MCPToolResult(content: [.text(text)], structuredContent: .object(fields))
     }
 
     // What this client may do with each machine, for vm_list.

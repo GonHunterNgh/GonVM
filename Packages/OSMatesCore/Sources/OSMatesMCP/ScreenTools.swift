@@ -41,9 +41,16 @@ extension VirtualMachineToolbox {
         let corners = try CoordinateSpace.corners(arguments)
         let index = try Self.displayIndex(arguments)
         let machine = try await machine(named: arguments)
-        let space = try await coordinateSpace(kind, of: machine, display: index)
-        let region = try corners.map(space.displayRegion)
-        let shot = try await service.screenshot(of: machine.id, display: index)
+        let region: DisplayRegion?
+        if let corners {
+            let space = try await coordinateSpace(kind, of: machine, display: index)
+            region = try space.displayRegion(corners)
+        } else {
+            _ = try display(of: machine)
+            region = nil
+        }
+        let shot = try await service.screenshot(
+            of: machine.id, display: index, maxPixelSize: region == nil ? options.maxLongEdge : nil)
         return try screenshotResult(shot, of: machine, options: options, region: region)
     }
 
@@ -111,7 +118,7 @@ extension VirtualMachineToolbox {
         }
         let wait = try await service.waitForDisplay(
             of: machine.id, display: index, until: condition, timeout: .seconds(seconds))
-        let outcome =
+        var outcome =
             switch (condition, wait.isSatisfied, wait.state.undrawn) {
             case (.changed, true, _): "The screen changed: it is at frame_id \(wait.state.frame)."
             case (.stable, true, _): "The screen is still at frame_id \(wait.state.frame)."
@@ -125,14 +132,16 @@ extension VirtualMachineToolbox {
             "frameId": .string(wait.state.frame.description), "satisfied": .bool(wait.isSatisfied),
         ]
         if wait.isSatisfied, let region = wait.changedRegion {
-            waitFields["changedRegion"] = .array(
-                [region.x, region.y, region.x + region.width, region.y + region.height].map { .number(Double($0)) })
+            let box = [region.x, region.y, region.x + region.width, region.y + region.height]
+            waitFields["changedRegion"] = .array(box.map { .number(Double($0)) })
+            outcome += " Changed region: [\(box.map(String.init).joined(separator: ", "))]."
         }
-        guard arguments["screenshot"]?.boolValue ?? true else {
+        guard wait.isSatisfied, arguments["screenshot"]?.boolValue ?? true else {
             return MCPToolResult(content: [.text(outcome)], structuredContent: .object(waitFields))
         }
         let shot = try await screenshotResult(
-            service.screenshot(of: machine.id, display: index), of: machine, options: options, region: nil)
+            service.screenshot(of: machine.id, display: index, maxPixelSize: options.maxLongEdge),
+            of: machine, options: options, region: nil)
         if let screenshotFields = shot.structuredContent {
             waitFields["screenshot"] = screenshotFields
         }
@@ -298,7 +307,8 @@ extension VirtualMachineToolbox {
         }
         var text = "Performed \(actions.count) action(s) on \(machine.name)."
         var fields: [String: JSONValue] = ["performed": .number(Double(actions.count))]
-        if inputs > 0 {
+        let verify = arguments["verify"]?.boolValue ?? true
+        if inputs > 0, verify {
             let verification = await verifyChange(of: machine, since: shown.frame, display: display)
             text += " \(verification)"
             fields["verification"] = try JSONValue(encoding: verification)
@@ -307,8 +317,9 @@ extension VirtualMachineToolbox {
             output.add(
                 StepOutput(
                     try screenshotResult(
-                        try await service.screenshot(of: machine.id, display: display), of: machine,
-                        options: options, region: nil)))
+                        try await service.screenshot(
+                            of: machine.id, display: display, maxPixelSize: options.maxLongEdge),
+                        of: machine, options: options, region: nil)))
         }
         if let cursor = output.cursor {
             fields["cursor"] = ["x": .number(Double(cursor.x)), "y": .number(Double(cursor.y))]
@@ -387,7 +398,8 @@ extension VirtualMachineToolbox {
             let position = space.coordinates(of: pointer)
             return StepOutput(content: [.text("X=\(position.x), Y=\(position.y)")], cursor: position)
         case .screenshot(let region):
-            let shot = try await service.screenshot(of: machine.id, display: display)
+            let shot = try await service.screenshot(
+                of: machine.id, display: display, maxPixelSize: region == nil ? options.maxLongEdge : nil)
             // A zoom's region was read against its display.
             if region != nil, let frame, shot.frame?.epoch != frame.epoch {
                 throw ServiceError.frameOutdated(
@@ -433,7 +445,9 @@ extension VirtualMachineToolbox {
             throw ToolError(String(describing: error))
         }
         var method = if case .type = entry { "keys" } else { "paste" }
-        let before = try await signposted("display") { try await service.displayState(of: machine.id).frame }
+        let verify = arguments["verify"]?.boolValue ?? true
+        let before: FrameID? =
+            verify ? try await signposted("display") { try await service.displayState(of: machine.id).frame } : nil
         do {
             try await signposted("step", actions.caseNames) { try await service.perform(actions, on: machine.id) }
         } catch ServiceError.notTypeable where arguments["method"]?.stringValue ?? "auto" == "auto" {
@@ -442,16 +456,17 @@ extension VirtualMachineToolbox {
             try await signposted("step", pasted.caseNames) { try await service.perform(pasted, on: machine.id) }
             method = "paste"
         }
-        let verification = await verifyChange(of: machine, since: before)
-        let how =
+        var summary =
             method == "keys"
             ? "Typed \(text.count) characters as keystrokes on the guest's keyboard layout."
             : "Pasted \(text.count) characters through the guest's clipboard."
-        return MCPToolResult(
-            content: [.text("\(how) \(verification)")],
-            structuredContent: [
-                "method": .string(method), "verification": try JSONValue(encoding: verification),
-            ])
+        var fields: [String: JSONValue] = ["method": .string(method)]
+        if let before {
+            let verification = await verifyChange(of: machine, since: before)
+            summary += " \(verification)"
+            fields["verification"] = try JSONValue(encoding: verification)
+        }
+        return MCPToolResult(content: [.text(summary)], structuredContent: .object(fields))
     }
 }
 

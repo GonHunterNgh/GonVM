@@ -387,6 +387,21 @@ import Testing
         try await access.authorize(.input(dev), for: session, on: dev)
     }
 
+    @Test func endingOneClientsSessionDoesNotLockOutAnotherClient() async throws {
+        let claude = try await world.session()
+        let codex = try await world.session(501, client: AgentWorld.codex, clientProcess: 301, reportedName: "Codex")
+        let dev = try await world.facts(world.machine())
+        try await world.grant([.observe, .input], on: .machine("dev"), for: .always)
+        try await world.grant([.observe, .input], on: .machine("dev"), to: AgentWorld.codex.executable, for: .always)
+
+        try await access.sessionEnded(on: dev.id, holder: claude.id, creator: nil)
+
+        // Ending claude's session requires confirmation for claude only; codex's permanent grant stays active.
+        let ticket = try await world.ticket { try await access.authorize(.observe(dev), for: claude, on: dev) }
+        #expect(try await world.question(ticket).subject == .useAgain(machine: dev.id, name: "dev"))
+        try await access.authorize(.input(dev), for: codex, on: dev)
+    }
+
     // `osmates agents allow` answers the question it covers, after End Session too, and leaves a wider one open.
     @Test func aGrantFromTheCommandLineAnswersWhatItCovers() async throws {
         let session = try await world.session()

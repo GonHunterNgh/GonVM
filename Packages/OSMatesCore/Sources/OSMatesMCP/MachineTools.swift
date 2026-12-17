@@ -1625,6 +1625,22 @@ extension VirtualMachineToolbox {
         if let refusal { throw ServiceError.machineRequestRefused(refusal) }
     }
 
+    func startMachine(_ arguments: [String: JSONValue], _ context: MCPCallContext) async throws -> MCPToolOutcome {
+        let request = try startRequest(arguments)
+        // Reveal-on-finish: vm_start with open_window: true on an already-running VM reveals its window directly.
+        if arguments["open_window"]?.boolValue == true, arguments["recovery"]?.boolValue != true,
+            let name = arguments["name"]?.stringValue, !name.isEmpty,
+            let listed = try? await service.virtualMachines(),
+            let running = MachineReference(name).resolve(listed.filter { $0.state == .running || $0.state == .paused })
+        {
+            try await service.showWindow(of: running.id)
+            var rendered = Self.render(.started(running, guest: nil, readiness: nil), of: running.name)
+            rendered.content = [.text("\(running.name) is already running; revealed its window.")]
+            return .result(rendered)
+        }
+        return try await runJob(request, arguments, context)
+    }
+
     func startRequest(_ arguments: [String: JSONValue]) throws -> JobRequest {
         let readiness: MachineReadiness =
             switch arguments["wait_for"]?.stringValue ?? "running" {
@@ -1632,9 +1648,10 @@ extension VirtualMachineToolbox {
             case "agent": .agent
             default: throw ToolError("wait_for must be running or agent.")
             }
+        // Stealth agent mode: agent-started VMs default to open_window: false (hidden) unless explicitly requested.
         // An agent's macOS machine waits for one of the two that run to stop, unless it asks to be refused (ADR-0104).
         let options = StartOptions(
-            opensWindow: arguments["open_window"]?.boolValue ?? true,
+            opensWindow: arguments["open_window"]?.boolValue ?? false,
             withoutNetwork: arguments["network"]?.boolValue == false, queue: arguments["queue"]?.boolValue ?? true,
             inRecovery: arguments["recovery"]?.boolValue ?? false)
         return .startMachine(name: try Self.string(arguments, "name"), readiness: readiness, options: options)

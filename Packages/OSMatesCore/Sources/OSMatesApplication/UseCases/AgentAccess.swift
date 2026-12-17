@@ -1005,18 +1005,36 @@ public actor AgentAccess {
         try change { $0.grants.removeAll { $0.target == .machine(id) } }
     }
 
-    // End Session and Undo: the holder's grants for this session go, and every client asks the person again before it
-    // uses the machine, the creator too (ADR-0077 point 9).
-    public func sessionEnded(on machine: VirtualMachineID, holder: AgentSessionID?, creator: String?) throws {
+    // End Session and Undo: the holder's grants for this session go, and the ended holder's client asks the person
+    // again before it uses the machine without locking out unrelated clients holding permanent grants. When no active
+    // holder is present, every client on the machine asks again (ADR-0077 point 9).
+    public func sessionEnded(
+        on machine: VirtualMachineID, holder: AgentSessionID?, holderClient: String? = nil, creator: String?
+    ) throws {
+        let endedClient: String? =
+            if let holderClient {
+                holderClient
+            } else if let holder {
+                sessions[holder]?.client.key
+            } else {
+                nil
+            }
         sessionGrants.removeAll { $0.session == holder && $0.target == .machine(machine) }
-        for index in sessionGrants.indices where sessionGrants[index].target == .machine(machine) {
+        for index in sessionGrants.indices
+        where sessionGrants[index].target == .machine(machine)
+            && (endedClient == nil || sessionGrants[index].clientKey == endedClient)
+        {
             sessionGrants[index].needsConfirmation = true
         }
         try change { book in
-            for index in book.grants.indices where book.grants[index].target == .machine(machine) {
+            for index in book.grants.indices
+            where book.grants[index].target == .machine(machine)
+                && (endedClient == nil || book.grants[index].clientKey == endedClient)
+            {
                 book.grants[index].needsConfirmation = true
             }
-            if let creator, !book.grants.contains(where: { $0.clientKey == creator && $0.target == .machine(machine) })
+            if let creator, endedClient == nil || creator == endedClient,
+                !book.grants.contains(where: { $0.clientKey == creator && $0.target == .machine(machine) })
             {
                 book.grants.append(
                     PermissionGrant(clientKey: creator, target: .machine(machine), scopes: [], needsConfirmation: true))

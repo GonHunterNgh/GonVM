@@ -5,7 +5,9 @@ import OSMatesDomain
 // A finished job reads as the result of the tool that started it, whichever call asks for it. What the guest made in
 // it is marked and bounded (ADR-0102).
 extension VirtualMachineToolbox {
-    func render(_ status: JobStatus) async throws -> MCPToolResult {
+    func render(
+        _ status: JobStatus, eventScope: (machine: VirtualMachineID, after: UInt64?)? = nil
+    ) async throws -> MCPToolResult {
         switch status.state {
         case .running:
             return pending(status)
@@ -24,7 +26,7 @@ extension VirtualMachineToolbox {
             var budget = GuestMarkup.Budget()
             switch result {
             case .process(let exit):
-                return try await renderProcess(exit, of: status, budget: &budget)
+                return try await renderProcess(exit, of: status, budget: &budget, eventScope: eventScope)
             case .run(let run):
                 return try await renderRun(run, of: status, budget: &budget)
             case .machine(let machine) where status.kind == .createMachine || status.kind == .resumeCreation:
@@ -388,14 +390,15 @@ extension VirtualMachineToolbox {
     // MARK: - Programs
 
     // The exit, and as much of each stream as the budget and 16 KiB leave, stdout first; the rest stays with the job.
-    private func renderProcess(_ exit: GuestProcessState, of status: JobStatus, budget: inout GuestMarkup.Budget)
-        async throws -> MCPToolResult
-    {
+    private func renderProcess(
+        _ exit: GuestProcessState, of status: JobStatus, budget: inout GuestMarkup.Budget,
+        eventScope: (machine: VirtualMachineID, after: UInt64?)? = nil
+    ) async throws -> MCPToolResult {
         let output = try await page(.standardOutput, of: status, budget: &budget)
         let errors = try await page(.standardError, of: status, budget: &budget)
         var text = "\(status.summary): it \(Self.ending(of: exit)). Verified: the guest agent reported how it ended."
         // Before the output, which a model reads as a network fault without it (ADR-0242).
-        let refusals = await refusals(during: status)
+        let refusals = await refusals(during: status, eventScope: eventScope)
         if !refusals.isEmpty {
             let listed = refusals.map(\.text).joined(separator: "; ")
             text += "\n" + GuestData.text("While it ran, " + listed + ". ") + Self.refusalWords
@@ -423,12 +426,28 @@ extension VirtualMachineToolbox {
         return MCPToolResult(content: [.text(text)], structuredContent: .object(structured))
     }
 
-    // The filter records a destination's first refusal at once (ADR-0086 decision 16). Read across machines, which
-    // leaves out the ones a session doesn't observe rather than asking the person for the scope (ADR-0242).
-    private func refusals(during status: JobStatus) async -> [EgressBlock] {
-        guard status.kind == .execute,
-            let events = try? await service.events(after: nil, of: nil, waiting: .zero)
-        else { return [] }
+    func canObserve(_ machine: VirtualMachineID) async -> Bool {
+        guard let access else { return true }
+        guard let granted = try? await access.machineAccess(),
+            let entry = granted.first(where: { $0.machine == machine })
+        else { return false }
+        return !entry.needsConfirmation && entry.scopes.contains(.observe)
+    }
+
+    // The filter records a destination's first refusal at once (ADR-0086 decision 16). Scoped to the machine and
+    // sequence cursor recorded at job start when the session observes it, avoiding approval prompts (ADR-0242).
+    private func refusals(
+        during status: JobStatus, eventScope: (machine: VirtualMachineID, after: UInt64?)? = nil
+    ) async -> [EgressBlock] {
+        guard status.kind == .execute else { return [] }
+        let events: [VirtualMachineEvent]?
+        if let scope = eventScope {
+            guard await canObserve(scope.machine) else { return [] }
+            events = try? await service.events(after: scope.after, of: scope.machine.description, waiting: .zero)
+        } else {
+            events = try? await service.events(after: nil, of: nil, waiting: .zero)
+        }
+        guard let events else { return [] }
         let window = status.createdAt.addingTimeInterval(-1)...status.updatedAt.addingTimeInterval(1)
         return events.compactMap { event in
             guard event.name == status.machine || event.machine.description == status.machine,

@@ -307,6 +307,12 @@ public protocol SecretStore: Sendable {
     func store(_ secret: String, for key: String) throws
     func secret(for key: String) throws -> String?
     func removeSecret(for key: String) throws
+    // Optional fallback lookup (e.g. user-managed Keychain items keyed by machine name or identifier).
+    func fallbackSecret(forKeys keys: [String]) throws -> String?
+}
+
+extension SecretStore {
+    public func fallbackSecret(forKeys keys: [String]) throws -> String? { nil }
 }
 
 public struct LibraryVolume: Hashable, Sendable {

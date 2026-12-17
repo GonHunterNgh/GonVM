@@ -743,8 +743,8 @@ struct Router: Sendable {
                 return (.usbDeviceChange(try await service.attachUSB(device, to: machine)), nil)
             case .detachUSB(let device, let machine):
                 return (.usbDeviceChange(try await service.detachUSB(device, from: machine)), nil)
-            case .screenshot(let id, let display):
-                return (.screenshot(try await service.screenshot(of: id, display: display)), nil)
+            case .screenshot(let id, let display, let maxPixelSize):
+                return (.screenshot(try await service.screenshot(of: id, display: display, maxPixelSize: maxPixelSize)), nil)
             case .displayState(let id, let display):
                 return (.displayState(try await service.displayState(of: id, display: display)), nil)
             case .waitForDisplay(let id, let display, let condition, let timeout):

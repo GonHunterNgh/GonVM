@@ -238,7 +238,8 @@ extension VirtualMachineSupervisor {
             await showControl(on: id)
             await markSessionEnded(lease.holder.session, on: [id])
         }
-        try? await access?.sessionEnded(on: id, holder: lease?.holder.session, creator: machine?.creator)
+        try? await access?.sessionEnded(
+            on: id, holder: lease?.holder.session, holderClient: lease?.holder.clientKey, creator: machine?.creator)
     }
 
     // The book's lease once the reads are done, so a change during them is not undone.

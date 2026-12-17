@@ -34,6 +34,7 @@ public protocol VirtualMachineService: Sendable {
     // Displays count from 0; a machine of display ports, or a Windows machine on the engine, may have up to 4
     // (ADR-0188, ADR-0226).
     func screenshot(of id: VirtualMachineID, display: Int) async throws -> Screenshot
+    func screenshot(of id: VirtualMachineID, display: Int, maxPixelSize: Int?) async throws -> Screenshot
     func displayState(of id: VirtualMachineID, display: Int) async throws -> DisplayState
     func waitForDisplay(of id: VirtualMachineID, display: Int, until condition: DisplayCondition, timeout: Duration)
         async throws -> DisplayWait
@@ -180,6 +181,10 @@ extension VirtualMachineService {
 
     public func screenshot(of id: VirtualMachineID) async throws -> Screenshot {
         try await screenshot(of: id, display: 0)
+    }
+
+    public func screenshot(of id: VirtualMachineID, display: Int, maxPixelSize: Int?) async throws -> Screenshot {
+        try await screenshot(of: id, display: display)
     }
 
     public func displayState(of id: VirtualMachineID) async throws -> DisplayState {

@@ -32,7 +32,7 @@ extension VirtualMachineToolbox {
             return try AccessibilityReadRequest.make(
                 scope: scope, ref: arguments["ref"]?.stringValue, depth: arguments["max_depth"]?.intValue,
                 elements: arguments["max_elements"]?.intValue, offscreen: arguments["include_offscreen"]?.boolValue,
-                mode: mode, since: since, timeout: timeout)
+                mode: since == nil ? (mode ?? .interactive) : mode, since: since, timeout: timeout)
         } catch let error as AccessibilityError {
             throw ToolError(error.description)
         }

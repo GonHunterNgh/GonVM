@@ -59,13 +59,18 @@ import Testing
         _ = try book.acquire(machine, by: first, at: start)
         let pausing = book.pause(machine, at: minutes(2))
         let again = book.pause(machine, at: minutes(3))
-        // A paused lease waits for the person, however long.
+        // A paused lease waits for the person for up to 24 hours, then expires if abandoned.
         let expired = book.expire(at: minutes(600))
         let paused = try #require(pausing)
         #expect(paused.pausedSince == minutes(2))
         #expect(again == nil)
         #expect(expired.isEmpty)
         #expect(throws: LeaseError.held(paused)) { try book.acquire(machine, by: second, at: minutes(600)) }
+
+        let abandoned = book.expire(at: minutes(2 + 24 * 60))
+        #expect(abandoned.map(\.holder) == [first])
+        let next = try book.acquire(machine, by: second, at: minutes(2 + 24 * 60))
+        #expect(next.lease.holder == second)
     }
 
     // The supervisor pauses a lease whose worker saw the person's input within 30 seconds.

@@ -348,7 +348,12 @@ public actor MachineLibrary {
 
     // The account's password, which the Keychain keeps for signing in (ADR-0034).
     public func password(of machine: MachineConfiguration) throws -> String? {
-        try mapStorageErrors { try secrets.secret(for: machine.id.description) }
+        if let stored = try mapStorageErrors({ try secrets.secret(for: machine.id.description) }), !stored.isEmpty {
+            return stored
+        }
+        return try mapStorageErrors {
+            try secrets.fallbackSecret(forKeys: [machine.name, machine.id.description])
+        }
     }
 
     public func setPassword(_ password: String, of machine: MachineConfiguration) throws {

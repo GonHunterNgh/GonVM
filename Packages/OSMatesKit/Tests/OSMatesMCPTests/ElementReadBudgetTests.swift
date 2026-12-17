@@ -101,7 +101,7 @@ import Testing
     func leanReadsAreSmallerThanTheWholeTree(_ window: String) async throws {
         let (harness, _) = try await Self.reader(try Self.tree(window))
 
-        let full = Self.size(try await Self.read(harness, [:]))
+        let full = Self.size(try await Self.read(harness, ["mode": "full"]))
 
         for mode in [AccessibilityReadMode.interactive, .skeleton] {
             let lean = Self.size(try await Self.read(harness, ["mode": .string(mode.rawValue)]))

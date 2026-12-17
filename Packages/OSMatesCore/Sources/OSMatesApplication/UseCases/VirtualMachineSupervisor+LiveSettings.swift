@@ -608,10 +608,24 @@ extension VirtualMachineSupervisor {
     }
 
     public func screenshot(of id: VirtualMachineID, display: Int) async throws -> Screenshot {
+        try await screenshot(of: id, display: display, maxPixelSize: nil)
+    }
+
+    public func screenshot(of id: VirtualMachineID, display: Int, maxPixelSize: Int?) async throws -> Screenshot {
         let control = try await machineShowingItsScreen(id, display: display)
-        return try await answered(by: id, call: "the screenshot", within: timing.screenshotAnswer) {
-            try await control.screenshot(display: display, maxPixelSize: nil)
+        var shot = try await answered(by: id, call: "the screenshot", within: timing.screenshotAnswer) {
+            try await control.screenshot(display: display, maxPixelSize: maxPixelSize)
         }
+        // Preserve full display dimensions and frame ID when the worker downscaled the image bytes.
+        if maxPixelSize != nil, shot.frame == nil {
+            let state = try await displayState(of: id, with: control, display: display)
+            shot.frame = state.frame
+            if state.width >= shot.width, state.height >= shot.height {
+                shot.width = state.width
+                shot.height = state.height
+            }
+        }
+        return shot
     }
 
     public func displayState(of id: VirtualMachineID, display: Int) async throws -> DisplayState {

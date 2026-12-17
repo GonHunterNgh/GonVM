@@ -37,7 +37,15 @@ extension VirtualMachineToolbox {
         let request = JobRequest.execute(
             machine: machine.name, process: try process(arguments, background: background),
             input: arguments["stdin"]?.stringValue.map { Data($0.utf8) })
-        guard background else { return try await runJob(request, arguments, context) }
+        guard background else {
+            let after: UInt64? =
+                if await canObserve(machine.id) {
+                    try? await service.events(after: nil, of: machine.id.description, waiting: .zero).last?.sequence
+                } else {
+                    nil
+                }
+            return try await runJob(request, arguments, context, eventScope: (machine.id, after))
+        }
         _ = try Self.waitSeconds(arguments)
         let status = try await jobs.startJob(request)
         return .result(
@@ -147,7 +155,7 @@ extension VirtualMachineToolbox {
             }
             parts = [part]
         }
-        let options = try ScreenshotOptions(arguments, format: .png)
+        let options = try ScreenshotOptions(arguments, format: .jpeg)
         let clipboard = ServiceGuestClipboard(service: service, machine: machine.id)
         let state = try await clipboard.state()
         var structured: [String: JSONValue] = [

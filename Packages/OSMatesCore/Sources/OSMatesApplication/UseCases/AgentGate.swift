@@ -212,8 +212,12 @@ extension AgentGate: VirtualMachineService {
     }
 
     public func screenshot(of id: VirtualMachineID, display: Int) async throws -> Screenshot {
+        try await screenshot(of: id, display: display, maxPixelSize: nil)
+    }
+
+    public func screenshot(of id: VirtualMachineID, display: Int, maxPixelSize: Int?) async throws -> Screenshot {
         try await observe(id)
-        return try await supervisor.screenshot(of: id, display: display)
+        return try await supervisor.screenshot(of: id, display: display, maxPixelSize: maxPixelSize)
     }
 
     public func displayState(of id: VirtualMachineID, display: Int) async throws -> DisplayState {
@@ -237,9 +241,11 @@ extension AgentGate: VirtualMachineService {
         try await perform(actions, on: id, by: .osmatesd, frame: frame)
     }
 
-    // A window shown for the person takes their keys (ADR-0074 point 8).
+    // Reveals a running machine's window to the person (e.g. reveal-on-finish after stealth agent work).
     public func showWindow(of id: VirtualMachineID) async throws {
-        throw Self.personOnly("Showing a machine's window")
+        let facts = try await lookUp(id)
+        try await access.authorize(.control(facts), for: session, on: facts)
+        try await supervisor.showWindow(of: id)
     }
 
     public func resizeDisplay(of machine: String, display: Int, width: Int, height: Int, scale: Int?) async throws

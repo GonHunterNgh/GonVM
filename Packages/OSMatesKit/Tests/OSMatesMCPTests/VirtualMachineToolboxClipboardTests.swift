@@ -39,7 +39,7 @@ extension VirtualMachineToolboxTests {
         let screenshot = try Self.png(width: 64, height: 32)
         control.guest.copyInGuest(ClipboardContent(image: try ClipboardImage(png: screenshot.png)))
         let image = try await harness.callTool("vm_read_clipboard", ["vm": "alpine"])
-        #expect(image["content"]?.arrayValue?.contains { $0["type"] == "image" } == true)
+        #expect(image["content"]?.arrayValue?.contains { $0["type"] == "image" && $0["mimeType"] == "image/jpeg" } == true)
         #expect(self.text(image).contains("An image of 64 x 32 pixels"))
 
         control.guest.copyInGuest(ClipboardContent(files: ["C:\\Users\\me\\a.txt"]))

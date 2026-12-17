@@ -257,15 +257,86 @@ import Testing
     }
 
     // A display macOS draws nothing of: the actions go, and the check says it cannot see the screen (ADR-0071).
-    // open_window reaches the worker through the job and osmatesd (ADR-0071).
+    // open_window defaults to false (stealth mode) and reaches the worker through the job and osmatesd (ADR-0071).
     @Test func startsAMachineWithItsWindowClosed() async throws {
         let machine = try await harness.supervisor.createMachine(
             MachineRequest(name: "dev", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30))
-        _ = try await harness.callTool("vm_start", ["name": "dev", "open_window": false, "wait_seconds": 0])
+        _ = try await harness.callTool("vm_start", ["name": "dev", "wait_seconds": 0])
         #expect(await harness.launcher.untilLaunches(1))
 
         let assignment = try await harness.supervisor.checkIn(machine.id, worker: 9, control: control)
         #expect(!assignment.opensWindow)
+    }
+
+    @Test func startsWithWindowOpenWhenRequestedAndRevealsAlreadyRunningVM() async throws {
+        var request = MachineRequest(name: "dev", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30)
+        request.display = DisplaySpec(width: 1024, height: 768)
+        let machine = try await harness.supervisor.createMachine(request)
+        _ = try await harness.callTool("vm_start", ["name": "dev", "open_window": true, "wait_seconds": 0])
+        #expect(await harness.launcher.untilLaunches(1))
+
+        let assignment = try await harness.supervisor.checkIn(machine.id, worker: 9, control: control)
+        #expect(assignment.opensWindow)
+        try await harness.supervisor.report(.running, detail: nil, for: machine.id)
+
+        // Calling vm_start with open_window: true on an already-running VM reveals its window.
+        let revealed = try await harness.callTool("vm_start", ["name": "dev", "open_window": true])
+        #expect(revealed["isError"] != true, "\(text(revealed))")
+        #expect(text(revealed).contains("revealed its window"), "\(text(revealed))")
+        #expect(control.windowShows == 1)
+    }
+
+    @Test func controlReleaseCanRevealWindowOnFinish() async throws {
+        let gated = try await GatedHarness()
+        var request = MachineRequest(
+            name: "desk", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30)
+        request.display = DisplaySpec(width: 1024, height: 768)
+        let desk = try await gated.supervisor.createMachine(request)
+        _ = try await gated.supervisor.startMachine(named: "desk", options: StartOptions(opensWindow: false))
+        _ = try await gated.supervisor.checkIn(desk.id, worker: 7, control: control)
+        try await gated.supervisor.report(.running, detail: nil, for: desk.id)
+        _ = try await PersonAccess(gated.access, machines: gated.supervisor).grant(
+            GrantRequest(client: "claude-code", target: .machine("desk"), scopes: [.observe, .input], duration: .day))
+
+        let acquired = try #require(
+            try await gated.call(
+                1, "control_acquire", ["vm": "desk", "minutes": 5], meta: GatedHarness.meta(url: false))["result"])
+        #expect(acquired["isError"] == nil)
+
+        let released = try #require(
+            try await gated.call(
+                2, "control_release", ["vm": "desk", "show_window": true], meta: GatedHarness.meta(url: false))[
+                    "result"])
+        #expect(released["isError"] == nil, "\(text(released))")
+        #expect(released["structuredContent"]?["windowShown"] == true)
+        #expect(text(released).contains("Revealed desk's window."))
+        #expect(control.windowShows == 1)
+    }
+
+    @Test func signInUsesFallbackKeychainSecretWhenPrimaryMissing() async throws {
+        final class FallbackOnlySecretStore: SecretStore, @unchecked Sendable {
+            let fallback: [String: String]
+            init(_ fallback: [String: String]) { self.fallback = fallback }
+            func store(_ secret: String, for key: String) throws {}
+            func secret(for key: String) throws -> String? { nil }
+            func removeSecret(for key: String) throws {}
+            func fallbackSecret(forKeys keys: [String]) throws -> String? {
+                keys.compactMap { fallback[$0] }.first
+            }
+        }
+        let secrets = FallbackOnlySecretStore(["win": "fallback-test-token"])
+        let library = MachineLibrary(
+            store: FakeMachineStore(), images: FakeImageProvider(), restoreImages: FakeRestoreImageCatalog(),
+            secrets: secrets, hostNetwork: FakeHostNetwork(), bundleLock: FakeBundleLock(),
+            settings: FakeLibrarySettings(), hostLocale: FakeHostLocale(), importer: FakeMachineImporter(),
+            exporter: FakeDiskExporter(), hostXcode: FakeHostXcode(), host: .fake, defaultUser: "me",
+            sshCommand: FakeSSHKeys.command, personSSH: FakePersonSSHConfiguration(), macName: "dats-mac",
+            discClones: URL(filePath: "/fake/Discs", directoryHint: .isDirectory))
+        var config = MachineConfiguration(
+            name: "win", operatingSystem: .windows, cpuCount: 2, memorySize: 4 << 30, diskSize: 32 << 30,
+            network: nil, account: GuestAccount(user: "me"))
+        config.display = DisplaySpec(width: 1024, height: 768)
+        #expect(try await library.password(of: config) == "fallback-test-token")
     }
 
     // ADR-0237: recovery reaches osmatesd, whose refusals say the same as the command line's; a wait for the agent

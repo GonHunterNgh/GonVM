@@ -218,9 +218,9 @@ struct AgentElements: AgentToolCommand {
 
     @Option(
         help: """
-            full, interactive or skeleton. Default: full. interactive reads windows, the focused element and those \
-            that take an action other than focus and scroll_into_view. skeleton reads the first levels, each element \
-            with its count of children.
+            interactive, full or skeleton. Default: interactive. interactive reads windows, the focused element and \
+            those that take an action other than focus and scroll_into_view. skeleton reads the first levels, each \
+            element with its count of children.
             """)
     var mode: String?
 

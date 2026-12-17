@@ -91,7 +91,7 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     case attachUSB(USBDeviceSelector, machine: String)
     case detachUSB(USBDeviceSelector, machine: String)
     // Displays count from 0 (ADR-0188).
-    case screenshot(VirtualMachineID, display: Int)
+    case screenshot(VirtualMachineID, display: Int, maxPixelSize: Int? = nil)
     case displayState(VirtualMachineID, display: Int)
     case waitForDisplay(VirtualMachineID, display: Int, until: DisplayCondition, timeout: Duration)
     // A frame keeps pointer actions to its epoch (ADR-0108).
@@ -407,10 +407,9 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
         // An agent's session within its profile and grants, which its gate checks (ADR-0191).
         case .usbDevices, .attachUSB, .detachUSB:
             [.app, .person, .worker, .agent]
-        // Only the library, its menu bar extra and the machine's window ask for it for the person (ADR-0074 point 8,
-        // ADR-0111).
+        // The app, worker, CLI (`vm show`), and agents (reveal-on-finish) may reveal a running machine's window.
         case .showWindow:
-            [.app, .worker]
+            [.app, .person, .worker, .agent]
         case .machineAccess, .acquireControl, .releaseControl, .waitForApproval:
             [.agent]
         case .library:

@@ -38,7 +38,7 @@ extension VirtualMachineToolboxTests {
         let id = try #require(result["structuredContent"]?["readId"]?.stringValue)
         #expect(
             text.contains(
-                "Elements of alpine at frame_id 5e0c9b21-1, boxes [x0, y0, x1, y1] in display coordinates, mode full, "
+                "Elements of alpine at frame_id 5e0c9b21-1, boxes [x0, y0, x1, y1] in display coordinates, mode interactive, "
                     + "read \(id), scope focused: 3 listed of 9 walked in 84 ms:\n<guest-data source=\"elements\" "
                     + "bytes=\""),
             "\(text)")
@@ -455,7 +455,7 @@ extension VirtualMachineToolboxTests {
 
         let structured = try #require(changes["structuredContent"])
         let newID = try readID(changes)
-        #expect(newID != id && structured["since"] == .string(id) && structured["mode"] == "full")
+        #expect(newID != id && structured["since"] == .string(id) && structured["mode"] == "interactive")
         #expect(structured["unchanged"] == 1)
         let entries = listed(changes)
         #expect(entries.map { $0["change"] } == ["changed", "added"])
@@ -465,7 +465,7 @@ extension VirtualMachineToolboxTests {
         #expect(removed.map { $0["ref"] } == ["kqzxw3"] && removed.first?["inside"] == 0)
         let text = self.text(changes)
         #expect(
-            text.contains("mode full, read \(newID), since \(id): 1 added, 1 changed, 1 removed, 1 unchanged; scope "),
+            text.contains("mode interactive, read \(newID), since \(id): 1 added, 1 changed, 1 removed, 1 unchanged; scope "),
             "\(text)")
         #expect(text.contains("; more changed than not, so a read without since may be smaller:\n"), "\(text)")
         #expect(structured["sinceTruncated"] == nil)
@@ -512,7 +512,7 @@ extension VirtualMachineToolboxTests {
         ])
         #expect(nulls["structuredContent"]?["since"] == .string(id), "\(text(nulls))")
         let plain = try await read(["since": .null, "scope": .null, "mode": .null])
-        #expect(plain["structuredContent"]?["mode"] == "full" && plain["structuredContent"]?["scope"] == "focused")
+        #expect(plain["structuredContent"]?["mode"] == "interactive" && plain["structuredContent"]?["scope"] == "focused")
         let timed = try await read(["since": .string(id), "timeout_seconds": 9, "coordinate_space": "normalized_1000"])
         #expect(timed["isError"] != true && control.guest.treeRequests.last?.request.timeout == .seconds(9))
     }
@@ -566,7 +566,7 @@ extension VirtualMachineToolboxTests {
     @Test func aCutResultHasNoReadID() async throws {
         try await withElements(HostileGuest.tree(elements: 300, atTheLimits: true))
 
-        let result = try await read([:])
+        let result = try await read(["mode": "full"])
 
         #expect(result["structuredContent"]?["truncated"] == "budget")
         #expect(result["structuredContent"]?["readId"] == nil && result["structuredContent"]?["mode"] == "full")
@@ -579,7 +579,7 @@ extension VirtualMachineToolboxTests {
     // A changes read the budget cut is no base: the read before it still lists what the agent did not see.
     @Test func aChangeCutByTheBudgetIsNotLost() async throws {
         try await withElements()
-        let id = try readID(try await read([:]))
+        let id = try readID(try await read(["mode": "full"]))
         var grown = HostileGuest.tree(elements: 300, atTheLimits: true)
         grown.elements =
             Self.elements.elements

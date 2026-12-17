@@ -160,6 +160,62 @@ import Testing
 
         #expect(waited["structuredContent"]?["satisfied"] == true)
         #expect(waited["structuredContent"]?["changedRegion"] == [64, 128, 160, 192])
+        let contentText = waited["content"]?.arrayValue?.first?["text"]?.stringValue ?? ""
+        #expect(contentText.contains("Changed region: [64, 128, 160, 192]."), "\(contentText)")
+
+        // With screenshot: true, MCP strips structuredContent, so changedRegion must still be visible in text.
+        control.nextChangedRegion = DisplayRegion(x: 64, y: 128, width: 96, height: 64)
+        let withImage = try await harness.callTool(
+            "screen_wait",
+            [
+                "vm": "alpine", "until": "changed", "since_frame": .string(before.description),
+                "screenshot": true, "timeout_seconds": 1, "max_long_edge": 512,
+            ])
+        let imageText = withImage["content"]?.arrayValue?.first?["text"]?.stringValue ?? ""
+        #expect(imageText.contains("Changed region: [64, 128, 160, 192]."), "\(imageText)")
+        #expect(control.screenshotSizes.last == 512)
+    }
+
+    @Test func screenWaitSkipsScreenshotOnTimeout() async throws {
+        try await startMachine()
+        let beforeShots = control.screenshots
+
+        let waited = try await call(
+            "screen_wait", ["vm": "alpine", "until": "changed", "screenshot": true, "timeout_seconds": 0])
+
+        #expect(waited.structuredContent?["satisfied"] == false)
+        #expect(waited.structuredContent?["screenshot"] == nil)
+        #expect(control.screenshots == beforeShots)
+    }
+
+    @Test func screenCaptureThreadsMaxPixelSizeAndSkipsDisplayStateWithoutRegion() async throws {
+        try await startMachine()
+        let full = try await call("screen_capture", ["vm": "alpine", "max_long_edge": 512])
+        #expect(control.screenshotSizes.last == 512)
+        #expect(full.structuredContent?["frameId"] == "5e0c9b21-1")
+        #expect(full.structuredContent?["displayWidth"] == 1024 && full.structuredContent?["width"] == 512)
+
+        _ = try await call("screen_capture", ["vm": "alpine", "region": [0, 0, 256, 256], "max_long_edge": 512])
+        #expect(control.screenshotSizes.last == .some(nil))
+    }
+
+    @Test func inputActionsAndTypeTextRespectVerifyFalse() async throws {
+        try await startMachine()
+        let beforeWaits = control.displayWaits.count
+        let moved = try await call(
+            "input_actions",
+            ["vm": "alpine", "actions": [["action": "key", "text": "Escape"]], "verify": false])
+        #expect(moved.structuredContent?["performed"] == 1)
+        #expect(moved.structuredContent?["verification"] == nil)
+        #expect(control.displayWaits.count == beforeWaits)
+
+        let beforeReads = control.displayStateReads
+        let typed = try await call(
+            "type_text", ["vm": "alpine", "text": "hi", "method": "keys", "verify": false])
+        #expect(typed.structuredContent?["method"] == "keys")
+        #expect(typed.structuredContent?["verification"] == nil)
+        #expect(control.displayWaits.count == beforeWaits)
+        #expect(control.displayStateReads == beforeReads)
     }
 
     @Test func encodesCGImageDirectlyWithOptionalRegionCrop() throws {

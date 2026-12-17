@@ -53,37 +53,33 @@ extension VirtualMachineToolbox {
     private static let vm = string("Name, host name or ID.")
     private static let usbDevice = string("vendor:product in hex.")
     private static let usbSerial = string("If two share the ID.")
-    private static let queue = boolean(
-        "Waits while two macOS machines run, Apple's limit; false refuses. Default true.")
-    private static let waitSeconds = integer("Seconds to wait before answering with a job; default 20.", 0...30)
+    private static let queue = boolean("Wait when 2 macOS VMs run (Apple limit); false refuses. Default true.")
+    private static let waitSeconds = integer("Seconds to wait before returning a job; default 20.", 0...30)
     private static let coordinateSpace = string(
-        "display: pixels of what the display shows now (default). screenshot: pixels of a scaled screenshot "
-            + "screenshot_width wide. normalized_1000: 0 to 999 across each side.", CoordinateSpace.Kind.names)
-    private static let screenshotWidth = integer("The width of the screenshot the coordinates are in.", 1...8192)
-    private static let display = integer(
-        "Which display, from 0 (default). A Linux machine can have up to 4, and on Apple Virtualization that "
-            + "needs 3D acceleration.",
-        0...(DisplaySpec.counts.upperBound - 1))
+        "display (default): display pixels; screenshot: scaled to screenshot_width; normalized_1000: 0..999.",
+        CoordinateSpace.Kind.names)
+    private static let screenshotWidth = integer("Scaled screenshot width for screenshot coordinates.", 1...8192)
+    private static let display = integer("Display index from 0 (default).", 0...(DisplaySpec.counts.upperBound - 1))
     private static let inputDisplay = integer(
-        "The display the coordinates, frame_id and screenshot_after are of, from 0 (default). Displays after 0 take "
-            + "the pointer once the guest agent reports the desktop's layout.", 0...(DisplaySpec.counts.upperBound - 1))
-    private static let maxLongEdge = integer("Longest side of the image in pixels; default 1280.", 256...2576)
+        "Display index for coordinates, frame_id and screenshot_after; default 0.",
+        0...(DisplaySpec.counts.upperBound - 1))
+    private static let maxLongEdge = integer("Max image long edge in pixels; default 1280.", 256...2576)
     private static let format = string("Default jpeg.", ["jpeg", "png"])
     private static let region: JSONValue = [
         "type": "array", "items": ["type": "number"], "minItems": 4, "maxItems": 4,
-        "description": "[x0, y0, x1, y1], top-left and bottom-right corners in coordinate_space.",
+        "description": "[x0, y0, x1, y1] in coordinate_space.",
     ]
-    private static let environment = strings("Variables to add to the environment, as NAME=value.")
+    private static let environment = strings("Extra env vars as NAME=value.")
     private static let copies: JSONValue = [
         "type": "array",
         "items": object(
             [
-                "host_path": string("An absolute path on this Mac."),
-                "guest_path": string("An absolute path in the guest."),
+                "host_path": string("Absolute path on this Mac."),
+                "guest_path": string("Absolute path in the guest."),
             ], required: ["host_path", "guest_path"]),
     ]
     private static let copiesOut: JSONValue = copies.merging([
-        "description": "Copied to the Mac afterwards; what arrives is quarantined, as a download is."
+        "description": "Copied back to this Mac afterwards (quarantined)."
     ])
 
     private static let machineTools: [MCPTool] = [
@@ -164,153 +160,100 @@ extension VirtualMachineToolbox {
         MCPTool(
             name: "vm_create", title: "Create a virtual machine",
             description: """
-                Creates a virtual machine from an image: a Linux image such as debian-13, an arm64 Linux disk image by \
-                https URL with checksum or by path, macos for the newest macOS this Mac runs or one from an IPSW file, \
-                or windows for Windows 11 from an ISO image. ubuntu-26.04-desktop (GNOME), debian-13-desktop (Xfce), \
-                omarchy (Hyprland) and fedora-44-workstation-iso (GNOME) are desktops that sign in by themselves and \
-                need a password. Other images ending in -iso install from the distribution's official ISO; linux-iso is \
-                the person's to install by hand. Resources left out take the image's defaults. The first machine from \
-                an image downloads it; macos downloads tens of GB, installs for minutes and boots once to set up its \
-                account, agent, locale and U.S. keyboard; windows installs for about 20 minutes. start starts it once \
-                made, waiting for a place. An interrupted creation, which vm_list shows, goes on with resume or goes \
-                with vm_delete.
+                Creates a VM from a catalog image (debian-13, ubuntu-26.04-desktop, debian-13-desktop, omarchy, \
+                fedora-44-workstation-iso, -iso images), an arm64 Linux disk image URL+checksum or host path, macos \
+                (newest or IPSW), or windows (Windows 11 arm64 ISO). Desktop images auto sign in and need a password. \
+                The first macos creation downloads its image and sets up account, agent and locale; windows installs \
+                in ~20 min. Use start to boot once created, or resume for an interrupted creation.
                 """,
             inputSchema: object(
                 [
-                    "name": string("Any name, such as \"Build Server\"."),
-                    "image": string(
-                        "A catalog image (default debian-13), the https URL of an arm64 Linux disk image (qcow2, RAW, "
-                            + "xz or ASIF), or its absolute path on this Mac, which asks the person."),
-                    "checksum": string(
-                        "With an image URL: sha256:<hex>, sha512:<hex>, or the https URL of the vendor's checksum file. "
-                            + "Required; a missing one's error names the file found beside the image."),
+                    "name": string("VM name, e.g. \"Build Server\"."),
+                    "image": string("Catalog ID (default debian-13), arm64 Linux https URL, or host path."),
+                    "checksum": string("For URL images: sha256:<hex>, sha512:<hex>, or checksum file https URL."),
                     "user_data": [
                         "type": "string", "maxLength": .number(Double(GuestUserData.maximumSize)),
-                        "description": .string(
-                            "Linux, but not omarchy or an -iso image: cloud-init user-data, such as a #cloud-config "
-                                + "document, applied at the first boot with the account and agent OSMates sets up."),
+                        "description": .string("Linux cloud-init user-data (not omarchy or -iso images)."),
                     ],
                     "password": string(
-                        "The account's password. macos and windows: kept in the Keychain for vm_sign_in; required for "
-                            + "windows, and for macos unless an IPSW older than macOS 27 is handed or the Mac is older "
-                            + "than macOS 27. linux: hashed, never kept; required for a desktop, optional for a server; "
-                            + "SSH takes keys only."),
-                    "installation_media": string(
-                        "windows: the path of Microsoft's Windows 11 multi-edition ISO for Arm64, read before its "
-                            + "copy. macos: an IPSW file instead of the newest macOS. With resume: the file again."),
-                    "edition": string(
-                        "windows: pro (default), home, home-single-language, pro-workstations, pro-education, "
-                            + "education or enterprise; the last four install Pro and upgrade at its first sign-in."),
-                    "product_key": string(
-                        "windows: the user's product key, only when they give one; required for home."),
-                    "language": string(
-                        "macos: languages, comma-separated, such as en-GB,fr, the first the menus'; default the Mac's. "
-                            + "linux: one, such as de; default the Mac's. windows: a display language the ISO holds, "
-                            + "such as de-DE; default the ISO's."),
-                    "region": string(
-                        "macos and linux: a region such as GB, or a locale such as en_GB. windows: region formats, "
-                            + "such as en-DE. Default the Mac's."),
-                    "keyboard": string(
-                        "Comma-separated, the first in use; default US. macos: Apple's layouts, such as Dvorak or "
-                            + "com.apple.keylayout.French. linux: at most 4 layouts such as fr or us(dvorak). windows: "
-                            + "keyboard IDs (0000040C), LANGID:KLID pairs or languages (fr)."),
-                    "time_zone": string(
-                        "An IANA time zone, such as Europe/Berlin, or for windows a Windows one; default the Mac's."),
-                    "resume": boolean("Go on with the interrupted creation of this name."),
-                    "start": boolean("Default false."),
+                        "Account password. macos/windows: kept in Keychain for vm_sign_in. linux: hashed, required for desktops."),
+                    "installation_media": string("windows: Win11 arm64 ISO path. macos: IPSW path. Pass again with resume."),
+                    "edition": string("windows: pro (default), home, home-single-language, pro-workstations, pro-education, education, enterprise."),
+                    "product_key": string("windows: user's product key (required for home)."),
+                    "language": string("Display language (macos: comma-separated; linux: de; windows: ISO tag like de-DE)."),
+                    "region": string("Region/locale (e.g. GB, en_GB, en-DE). Default: Mac's."),
+                    "keyboard": string("Comma-separated keyboard layouts (default US)."),
+                    "time_zone": string("IANA time zone (or Windows zone for windows). Default: Mac's."),
+                    "resume": boolean("Resume interrupted creation of this name."),
+                    "start": boolean("Start after creating; default false."),
                     "engine": string(
-                        "Linux: hypervisor for the OSMates engine or virtualization for Apple Virtualization. Default: "
-                            + "hypervisor for a desktop or an ISO installed by hand, virtualization otherwise. The "
-                            + "OSMates engine has 3D on every macOS, sound, a camera and a security key; Apple "
-                            + "Virtualization has Rosetta.",
+                        "Linux engine: hypervisor (3D/sound/camera) or virtualization (Rosetta).",
                         VirtualMachineEngineKind.allCases.map(\.rawValue)),
-                    "remote_login": boolean("macos: turn on Remote Login (SSH)."),
-                    "cpus": integer("The image's default: 4.", 1...32),
-                    "memory_gib": integer("The image's default: 4, or 8 for macos and windows.", 1...256),
+                    "remote_login": boolean("macos: enable Remote Login (SSH)."),
+                    "cpus": integer("vCPUs; default 4.", 1...32),
+                    "memory_gib": integer("RAM GiB; default 4 (8 for macos/windows).", 1...256),
                     "disk_gib": integer(
-                        "The image's default: 32, or 64 for macos and windows.",
+                        "Disk GiB; default 32 (64 for macos/windows).",
                         Int(
                             MachineConfiguration.minimumDiskSize >> 30)...Int(
                                 MachineConfiguration.maximumDiskSize >> 30)),
                     "display": object(
                         [
-                            "width": integer(
-                                "Pixels; on windows a multiple of 8, at least 1024 times the scale.", 320...8192),
-                            "height": integer("Pixels; on windows at least 720 times the scale.", 320...8192),
-                            "scale": integer(
-                                "2 draws at 200% in a window of half as many points, 1 at 100%. Default 1.", 1...2),
+                            "width": integer("Pixels (windows: multiple of 8, >= 1024*scale).", 320...8192),
+                            "height": integer("Pixels (windows: >= 720*scale).", 320...8192),
+                            "scale": integer("1 (100%, default) or 2 (200%).", 1...2),
                         ],
-                        required: ["width", "height"], description: "windows: 2880x1800 at scale 2 when left out."),
+                        required: ["width", "height"], description: "Default on windows: 2880x1800 scale 2."),
                     "egress": object(
                         [
                             "mode": string("Default open.", EgressMode.allCases.map(\.rawValue)),
-                            "allow": strings("allowlist's rules, such as \"example.com\" or \"preset:packages\"."),
-                        ], required: ["mode"], description: "Its network access from its first boot."),
+                            "allow": strings("Allowlist rules, e.g. \"example.com\" or \"preset:packages\"."),
+                        ], required: ["mode"], description: "Initial network egress policy."),
                     "wait_seconds": waitSeconds,
                 ], required: ["name"]),
             annotations: annotations(readOnly: false, openWorld: true), supportsTasks: true),
         MCPTool(
             name: "vm_import", title: "Import a machine from another app",
             description: """
-                Imports a Windows 11 for Arm, Linux for Arm or macOS machine another Mac app made, from its folder or \
-                a disk file, without starting it. Its disks' current state is converted; the source is not changed, \
-                and the person approves the path each time. It keeps its identity unless new_identity. Windows' TPM \
-                stays behind, and BitLocker asks for its recovery key unless the old machine ran the preparation \
-                first. check reads it and says what was found, what stays behind and the preparation, creating \
-                nothing.
+                Imports a Windows 11 Arm, Linux Arm or macOS VM from another Mac app (folder or disk file) without \
+                starting it. Converts disks without modifying the source; the person approves the path. Pass check \
+                true to survey without creating.
                 """,
             inputSchema: object(
                 [
-                    "path": string(
-                        "The machine's folder or disk file, an absolute path on this Mac: VMDK with a VMX file, a "
-                            + ".hdd folder, a config.plist bundle, or a folder with HardwareModel, MachineIdentifier, "
-                            + "AuxiliaryStorage and Disk.img."),
-                    "name": string("Default: from its settings or folder name."),
-                    "new_identity": boolean(
-                        "Windows a new system UUID, Linux a new MAC address, macOS a new machine identifier. Default "
-                            + "false."),
-                    "system_uuid": string(
-                        "Windows: the UUID Prepare for OSMates printed, when its settings do not give it."),
-                    "user": string("Linux and macOS: its account in the guest. Default: the first one signed in."),
-                    "other_disks": boolean("Its other disks come along as disk 2 and on. Default true."),
-                    "cpus": integer("Default: its settings', at least 4 for macOS, within this Mac's.", 1...32),
-                    "memory_gib": integer("Default: its settings', within this Mac's.", 1...256),
-                    "password": string(
-                        "The Windows or macOS account's password, kept in the Keychain for vm_sign_in."),
-                    "check": boolean("Read it and create nothing; default false."),
-                    "resume": boolean("Run the interrupted import of name again from path; default false."),
+                    "path": string("Absolute Mac path to VM folder or disk (VMDK+VMX, .hdd, config.plist, or Apple VM folder)."),
+                    "name": string("Default: from settings or folder name."),
+                    "new_identity": boolean("Generate new system UUID / MAC / machine ID; default false."),
+                    "system_uuid": string("Windows UUID from Prepare for OSMates if absent in settings."),
+                    "user": string("Linux/macOS guest account; default first signed-in."),
+                    "other_disks": boolean("Import additional disks; default true."),
+                    "cpus": integer("Default: source settings (min 4 for macOS).", 1...32),
+                    "memory_gib": integer("Default: source settings.", 1...256),
+                    "password": string("Windows/macOS account password, kept in Keychain for vm_sign_in."),
+                    "check": boolean("Survey only without creating; default false."),
+                    "resume": boolean("Resume interrupted import of name from path; default false."),
                     "wait_seconds": waitSeconds,
                 ], required: ["path"]),
             annotations: annotations(readOnly: false), supportsTasks: true),
         MCPTool(
             name: "vm_clone", title: "Clone a virtual machine",
             description: """
-                Makes a new machine from another, as it is now or as one of its snapshots was, without copying its \
-                disk. A running source keeps running, held while its disk is copied. The clone has a new name and \
-                MAC address, a new identity unless keep_identifier, keeps its source's shared folders of the Mac, \
-                which it can change, does not share the clipboard, has none of its source's forwards of this Mac's \
-                ports, and is muted on the Mac. A template's clone is a machine like any other.
+                Clones a machine or snapshot without copying disk blocks. Gets a new name, MAC address and identity \
+                (unless keep_identifier), clipboard off, muted audio, and no port forwards.
                 """,
             inputSchema: object(
                 [
-                    "source": string("The machine to clone; default the template for agents."),
-                    "snapshot": string("A snapshot of it to clone instead of its current state."),
-                    "name": string("The clone's name."),
-                    "ephemeral": boolean("Delete the clone once it stops; default false."),
-                    "bind_to_session": boolean("Stop the clone when this MCP session ends; default false."),
-                    "keep_identifier": boolean(
-                        "Keep a macOS source's machine identifier, so Xcode's provisioning UDID stays; only one "
-                            + "machine with it runs at a time. Default false."),
+                    "source": string("Machine to clone; default agent template."),
+                    "snapshot": string("Snapshot of source to clone."),
+                    "name": string("Clone name."),
+                    "ephemeral": boolean("Delete clone on stop; default false."),
+                    "bind_to_session": boolean("Stop clone when MCP session ends; default false."),
+                    "keep_identifier": boolean("Keep macOS machine ID (for Xcode UDID; one runs at a time). Default false."),
                     "preset": string(
-                        "Settings the clone takes together. agent-sandbox: ephemeral, no shares, the clipboard off, "
-                            + "the screen kept on and unlocked, and a network never open: the source's allowlist "
-                            + "without rules that reach this Mac or a local network, or package registries, GitHub and "
-                            + "model APIs for an open source.", MachinePreset.allCases.map(\.rawValue)),
-                    "egress_mode": string(
-                        "The source's rules, or a sandbox's, under a narrower mode; default the source's network "
-                            + "access, or a sandbox's.",
-                        ["allowlist", "blocked"]),
-                    "force": boolean("Go ahead even if it may stall Windows; default false."),
+                        "agent-sandbox: ephemeral, no shares, clipboard off, screen unlocked, restricted egress.",
+                        MachinePreset.allCases.map(\.rawValue)),
+                    "egress_mode": string("Narrower egress mode than source/sandbox.", ["allowlist", "blocked"]),
+                    "force": boolean("Proceed even if it may stall Windows; default false."),
                 ], required: ["name"]),
             annotations: annotations(readOnly: false)),
         MCPTool(
@@ -348,21 +291,17 @@ extension VirtualMachineToolbox {
         MCPTool(
             name: "vm_start", title: "Start a virtual machine",
             description: """
-                Starts a machine by name, or from a spec file, as a job; a suspended machine resumes where it was, \
-                with its clock set. wait_for agent also waits for the guest agent, which vm_exec uses, and returns \
-                the guest's addresses, network and clock. A machine whose network did not start fails with why. \
-                open_window false starts it with its window closed, its screen and input working. A macOS machine \
-                waits while two run, and the job's progress says for which.
+                Starts a machine (or resumes a suspended one) as a job. Defaults to hidden stealth mode \
+                (open_window false) with screen and input active; pass open_window true on a running machine to \
+                reveal its window. wait_for agent waits for the guest agent.
                 """,
             inputSchema: object(
                 [
-                    "name": string("The name of a machine that vm_list shows."),
+                    "name": string("Machine name from vm_list."),
                     "wait_for": string("Default running.", MachineReadiness.allCases.map(\.rawValue)),
-                    "open_window": boolean("Default true."),
-                    "network": boolean(
-                        "false starts the machine once without its network device, as after a network failure; "
-                            + "default true."),
-                    "recovery": boolean("Once in macOS Recovery, for a shut-down macOS machine."),
+                    "open_window": boolean("Open or reveal the VM window; default false (hidden stealth mode)."),
+                    "network": boolean("false starts once without network device; default true."),
+                    "recovery": boolean("Start a stopped macOS machine once in Recovery."),
                     "queue": queue,
                     "wait_seconds": waitSeconds,
                 ], required: ["name"]),
@@ -370,46 +309,29 @@ extension VirtualMachineToolbox {
         MCPTool(
             name: "vm_stop", title: "Shut a virtual machine down",
             description: """
-                Asks a machine's guest to shut down and returns at once; a guest still running 30 seconds later is \
-                turned off, which vm_info and the events say. During a snapshot the 30 seconds start once it ends, \
-                up to 2 minutes later. A Windows whose guest agent took the shutdown, or that shows it is installing \
-                updates, is waited for while it makes progress, up to 2 hours; vm_info's status says how far it is. \
-                A guest turned off loses its unsaved work. An ephemeral machine with a workspace takes its diff while \
-                it stops, and the answer names where the patch goes; one whose diff cannot be taken, that the host \
-                holds paused, or that is forced off, is kept until vm_workspace_diff takes it or vm_delete drops it. \
-                A suspended machine is refused unless discard_memory is true, which throws its saved memory away.
+                Asks a guest to shut down and returns at once; forces off after 30s (up to 2h for Windows updates). \
+                Ephemeral workspace VMs take their diff on stop. Suspended VMs require discard_memory true.
                 """,
             inputSchema: object(
                 [
                     "vm": vm,
-                    "force": boolean(
-                        "Powers the machine off at once without asking the guest; it loses what it has not written "
-                            + "and, while Windows installs updates, can leave Windows unable to start."),
-                    "discard_memory": boolean(
-                        "Stops a suspended machine by throwing its saved memory away; what it had not written to its "
-                            + "disks is lost. Default false."),
+                    "force": boolean("Power off immediately without guest shutdown; loses unsaved state."),
+                    "discard_memory": boolean("Stop a suspended VM by discarding saved memory; default false."),
                 ], required: ["vm"]),
             annotations: annotations(readOnly: false, destructive: true)),
         MCPTool(
             name: "vm_suspend", title: "Suspend a virtual machine",
             description: """
-                Saves a running machine's memory and devices to its bundle and turns it off, as a job; vm_start \
-                resumes it where it was, also after the Mac restarts. The guest agent writes the guest's cached \
-                data to its disks first when it answers. The result says when the memory was saved and how much it \
-                takes. It needs the machine's memory and 1 GiB more free on the Mac. A temporary machine, one that \
-                is still starting or one paused because its volume is full cannot be suspended, nor a Linux machine \
-                whose guest has no driver for its USB controller; the refusal says why.
+                Saves a running VM's memory and devices to disk and stops it, as a job; vm_start resumes it. Requires \
+                VM RAM + 1 GiB free disk space.
                 """,
             inputSchema: object(["vm": vm, "wait_seconds": waitSeconds], required: ["vm"]),
             annotations: annotations(readOnly: false), supportsTasks: true),
         MCPTool(
             name: "control_acquire", title: "Take a virtual machine's lease",
             description: """
-                Takes the machine's lease, which one session holds at a time, or renews this session's, for minutes \
-                (default 30). Changes take it by themselves when it is free, and each call of its holder renews it; \
-                this waits up to wait_seconds for another session's to end, and names the holder when it does not. \
-                The first lease of a session starts with a snapshot of the machine's disks. The person can pause it \
-                from the machine's window.
+                Takes or renews the machine's lease (default 30 min), waiting up to wait_seconds if held. First lease \
+                of a session snapshots disks. The person can pause control from the window.
                 """,
             inputSchema: object(
                 [
@@ -420,48 +342,36 @@ extension VirtualMachineToolbox {
         MCPTool(
             name: "control_release", title: "Give a virtual machine's lease back",
             description:
-                "Ends this session's lease of the machine, so that another session or the person can drive it.",
-            inputSchema: object(["vm": vm], required: ["vm"]),
+                "Ends this session's lease of the machine. Pass show_window true to reveal a hidden VM window to the user.",
+            inputSchema: object(
+                [
+                    "vm": vm,
+                    "show_window": boolean("Reveal the VM window to the user on release; default false."),
+                ], required: ["vm"]),
             annotations: annotations(readOnly: false)),
         MCPTool(
             name: "vm_sign_in", title: "Sign in to a virtual machine",
             description: """
-                Types the account's password, which OSMates keeps in the Keychain, at a macOS or Windows machine's \
-                login or lock screen, and reports whether the guest agent then sees the account signed in. The \
-                password never appears in a result. Nothing is typed when the account is already signed in. On \
-                Windows it types once the login screen's password box has the keyboard, which can take up to a \
-                minute after a slow start. macOS does not tell whether its screen is locked: look at the screen, and \
-                pass locked when it shows the lock screen.
+                Types the account's Keychain password at a macOS or Windows login/lock screen (works while hidden) and \
+                verifies sign-in. Passwords never appear in results. Pass locked true on macOS lock screens.
                 """,
             inputSchema: object(
                 [
                     "vm": vm,
-                    "locked": boolean("The screen shows the lock screen, for a guest that cannot tell. Default false."),
+                    "locked": boolean("Screen shows lock screen (for guests that cannot report lock state); default false."),
                 ], required: ["vm"]), annotations: annotations(readOnly: false)),
         MCPTool(
             name: "vm_resize", title: "Resize a virtual machine's display",
             description: """
-                Resizes a machine's display in pixels, and a Windows or Linux machine's scale (1 for 100%, 2 for \
-                200%). Running Windows resizes at the desktop or lock screen (waiting at login or UAC) and applies a \
-                new scale at next sign-in. Linux X11 changes mode at one scale; GNOME, Plasma and Hyprland take both \
-                per display; Linux consoles add bars; macOS keeps its window's scale. Stopped machines apply display \
-                0 on next start. Reports whether applied or waiting; take a new screenshot for updated coordinates.
+                Resizes a machine's display in pixels and optional scale (1=100%, 2=200%). Take a new screenshot \
+                after resizing for updated coordinates.
                 """,
             inputSchema: object(
                 [
                     "vm": vm,
-                    "width": integer(
-                        """
-                        Pixels, a multiple of 8 for Linux and on the OSMates engine, at most 4088 there; for Windows \
-                        8184, and 16777216 pixels in all; on the OSMates engine at least 640, and for Windows \
-                        at least 1024 times the scale.
-                        """, 320...8192),
-                    "height": integer(
-                        """
-                        Pixels; for Linux and on the OSMates engine at most 4095, even for Linux at scale 2; for \
-                        Windows 8184; on the OSMates engine at least 480, and for Windows at least 720 times the scale.
-                        """, 320...8192),
-                    "scale": integer("Windows and Linux: 1 for 100%, 2 for 200%; default the machine's.", 1...2),
+                    "width": integer("Pixels (multiple of 8 on Linux/engine; Windows >= 1024*scale).", 320...8192),
+                    "height": integer("Pixels (Windows >= 720*scale).", 320...8192),
+                    "scale": integer("Windows/Linux: 1 (100%) or 2 (200%).", 1...2),
                     "display": display,
                 ], required: ["vm", "width", "height"]),
             annotations: annotations(readOnly: false)),
@@ -559,15 +469,13 @@ extension VirtualMachineToolbox {
     ]
 
     private static let commandProperties: [String: JSONValue] = [
-        "argv": strings("The program and its arguments. No shell interprets them: pass [\"sh\", \"-c\", \"...\"]."),
-        "user": string("The guest account to run as; default root; in Windows only with desktop."),
-        "cwd": string("Working directory; default the account's home, C:\\, or the user's profile with desktop."),
+        "argv": strings("Program and args without shell; pass [\"sh\", \"-c\", \"...\"] for shell."),
+        "user": string("Guest account; default root (Windows: with desktop only)."),
+        "cwd": string("Working directory."),
         "env": environment,
-        "timeout_seconds": integer("Killed after this long; default 600, none in the background.", 1...3600),
-        "desktop": boolean(
-            "Run as the user signed in at the screen, on their desktop; user then names the account expected there. "
-                + "Default false."),
-        "architecture": string("Which code of a program built for several architectures runs.", ["arm64", "x64"]),
+        "timeout_seconds": integer("Kill timeout; default 600 (none if background).", 1...3600),
+        "desktop": boolean("Run on the signed-in user's desktop; default false."),
+        "architecture": string("Binary architecture to run.", ["arm64", "x64"]),
     ]
 
     private static let guestTools: [MCPTool] = [
@@ -620,16 +528,14 @@ extension VirtualMachineToolbox {
         MCPTool(
             name: "vm_read_clipboard", title: "Read a virtual machine's clipboard",
             description: """
-                Reads the clipboard of the user signed in at a running Windows, macOS or Linux machine's screen: \
-                text, the first 32 KiB of it with its full length; an image, scaled as screen_capture scales one; or \
-                the paths of files. A Linux machine's holds text only. It never reads the Mac's pasteboard, and \
-                withholds what was pasted from the Mac and what a program marked as concealed.
+                Reads the signed-in guest user's clipboard (text up to 32 KiB, scaled image, or file paths; Linux text \
+                only). It never reads the Mac's pasteboard, and withholds Mac-pasted or concealed items.
                 """,
             inputSchema: object(
                 [
                     "vm": vm,
-                    "part": string("Which part to read; default all it holds.", ClipboardPart.allCases.map(\.rawValue)),
-                    "max_long_edge": maxLongEdge, "format": string("Default png.", ["png", "jpeg"]),
+                    "part": string("Part to read; default all.", ClipboardPart.allCases.map(\.rawValue)),
+                    "max_long_edge": maxLongEdge, "format": format,
                 ], required: ["vm"]),
             annotations: annotations(readOnly: true)),
         MCPTool(
@@ -789,51 +695,36 @@ extension VirtualMachineToolbox {
         MCPTool(
             name: "input_actions", title: "Use a virtual machine's keyboard and pointer",
             description: """
-                Performs keyboard and pointer actions in order, stops at the first that fails, and says whether the \
-                screen changed. Pass the frameId of the coordinates' screenshot as frame_id; without it the call \
-                holds to the display it finds first. Actions take the names and arguments of Anthropic's, OpenAI's \
-                and Gemini's computer tools; action lists the names. Key names follow xdotool, browsers and those \
-                tools: Return, ENTER, ctrl, CMD, super, Page_Up, ARROWLEFT, and the W3C codes of keys a US keyboard \
-                lacks: IntlBackslash, IntlYen, IntlRo, Lang1, Lang2. Keys go as named, whatever the window's \
-                shortcuts; a letter or digit with ctrl, alt or win on Windows, or cmd or ctrl on macOS, follows the \
-                guest's layout. Text types on the guest's layout; type_text pastes what it cannot. Keys and buttons \
-                a session holds go up when it ends. A click, scroll or key of the person in the machine's window \
-                pauses this session.
+                Performs keyboard and pointer actions in order, stopping at the first failure. Pass the frameId of the \
+                coordinates' screenshot as frame_id. Accepts Anthropic, OpenAI and Gemini action/key names, including \
+                IntlBackslash, IntlYen, IntlRo, Lang1, Lang2 (see osmates://guide). Keys go as named, whatever the \
+                window's shortcuts; a letter with a modifier follows the guest's layout. Use type_text to paste.
                 """,
             inputSchema: object(
                 [
                     "vm": vm,
                     "actions": [
                         "type": "array", "minItems": 1, "items": actionSchema,
-                        "description": .string(
-                            "A call types at most 30 seconds of keys, counted at the keyboard's pace, and 27 when it "
-                                + "also moves the pointer."),
+                        "description": .string("Ordered actions (at most 30s of typing per call)."),
                     ],
-                    "frame_id": string(
-                        "The frameId of the screenshot the coordinates come from, such as 5e0c9b21-1287. A pointer "
-                            + "action is refused once the display has shown another size, or the machine started "
-                            + "again, since that frame."),
+                    "frame_id": string("Screenshot frameId for pointer coordinates; refused if display resized."),
                     "coordinate_space": coordinateSpace, "screenshot_width": screenshotWidth,
-                    "screenshot_after": boolean("Return a screenshot taken after the actions."),
+                    "screenshot_after": boolean("Capture a screenshot after the actions."),
+                    "verify": boolean("Wait up to 1s to verify screen change; default true."),
                     "max_long_edge": maxLongEdge, "format": format, "display": inputDisplay,
                 ], required: ["vm", "actions"]),
             annotations: annotations(readOnly: false, destructive: true, openWorld: true)),
         MCPTool(
             name: "type_text", title: "Type text in a virtual machine",
-            description: """
-                Types text into the focused field as keys, about 40 characters a second and at most 30 seconds of \
-                them a call, or by pasting it; method says which.
-                """,
+            description: "Types or pastes text into the focused field.",
             inputSchema: object(
                 [
-                    "vm": vm, "text": string("The text."),
+                    "vm": vm, "text": string("Text to enter."),
                     "method": string(
-                        "keys: keystrokes on the guest's layout, refusing with nothing typed what it cannot type or "
-                            + "anything under a macOS input method. paste: the guest's clipboard and paste shortcut, "
-                            + "for any layout and characters; needs a signed-in user and, in macOS or Windows, the "
-                            + "guest agent. auto (default): keys for what fits in 30 seconds, paste for what is longer "
-                            + "or the layout cannot type.", ["auto", "keys", "paste"]),
-                    "submit": boolean("Press Return after the text; default false."),
+                        "auto (default): keys if short/typeable else paste; keys: keystrokes only; paste: clipboard paste.",
+                        ["auto", "keys", "paste"]),
+                    "submit": boolean("Press Return after text; default false."),
+                    "verify": boolean("Wait up to 1s to verify screen change; default true."),
                 ], required: ["vm", "text"]),
             annotations: annotations(readOnly: false, destructive: true, openWorld: true)),
     ]
@@ -844,37 +735,25 @@ extension VirtualMachineToolbox {
         MCPTool(
             name: "screen_elements", title: "List the controls on a virtual machine's screen",
             description: """
-                Lists the controls of a guest's windows, through UI Automation in Windows, AX in macOS and AT-SPI on a \
-                Linux desktop, one line per element indented by depth: its role, name, value, ref, box [x0, y0, x1, \
-                y1] in coordinate_space, states and actions. Each read gives new refs, which act with element_action \
-                until their element changes or goes or they expire; boxes go to input_actions as they are. A User \
-                Account Control prompt or a locked screen fails the call. macOS asks a person once to allow OSMates \
-                Agent, and clones of the machine keep it; until then the call fails saying so while macOS shows its \
-                request on the machine's screen, which you leave to the person: do not click or type into it. GTK 4 \
-                and some Wayland desktops lack boxes.
+                Lists window controls through UI Automation in Windows, AX in macOS and AT-SPI on a Linux desktop: \
+                role, name, value, ref (for element_action), box [x0, y0, x1, y1], states and actions. Fails on UAC \
+                or locked screens. macOS asks a person once to allow OSMates Agent; do not click or type into it. \
+                GTK 4 and some Wayland desktops lack boxes.
                 """,
             inputSchema: object(
                 [
                     "vm": vm,
                     "scope": string(
-                        "focused (default): the window with the focus and its menus and popups. screen: every window "
-                            + "front to back. element: the subtree of ref.",
+                        "focused (default), screen (all windows), or element (subtree of ref).",
                         ["focused", "screen", "element"]),
-                    "ref": string("With scope element: the ref whose subtree to read."),
-                    "max_depth": integer("Default 30. With mode skeleton default 3, at most 99.", 1...100),
-                    "max_elements": integer("Every element read counts, also unlisted ones; default 500.", 1...2000),
-                    "include_offscreen": boolean("List elements scrolled or collapsed out of view; default false."),
+                    "ref": string("Target ref for scope element."),
+                    "max_depth": integer("Default 30 (3 for skeleton, max 99).", 1...100),
+                    "max_elements": integer("Max elements walked; default 500.", 1...2000),
+                    "include_offscreen": boolean("Include offscreen elements; default false."),
                     "mode": string(
-                        "full (default): every element listed. interactive: windows, the focused element and the "
-                            + "elements that take an action other than focus and scroll_into_view, nested as they "
-                            + "sit. skeleton: max_depth levels, 3 by default, each element with its count of "
-                            + "children; read further with scope element and its ref.",
+                        "interactive (default): actionable/focused controls; full: all elements; skeleton: shallow outline.",
                         AccessibilityReadMode.allCases.map(\.rawValue)),
-                    "since": string(
-                        "A readId this session got: list only the elements added, removed or changed since then, "
-                            + "read again with that read's scope, mode and limits, so leave those out. Unchanged "
-                            + "elements keep their earlier refs. A machine keeps its last 8 reads, until 10 minutes "
-                            + "pass without an element request."),
+                    "since": string("Prior readId for incremental diff (omit scope/mode/limits)."),
                     "coordinate_space": coordinateSpace, "screenshot_width": screenshotWidth,
                     "timeout_seconds": elementTimeout,
                 ], required: ["vm"]),
@@ -882,19 +761,14 @@ extension VirtualMachineToolbox {
         MCPTool(
             name: "element_action", title: "Act on a control of a virtual machine",
             description: """
-                Acts on an element by a ref from screen_elements, through UI Automation in Windows, AX in macOS and \
-                AT-SPI on a Linux desktop, without keys or clicks: invoke presses a button or a menu item, or else \
-                toggles, selects or expands it; toggle, expand, collapse and select use their own pattern; set_value \
-                puts value in a field, or a number in a slider; focus gives it the keyboard focus; scroll_into_view \
-                scrolls it into view. It says whether the effect was verified, and shows the element after. A ref \
-                whose element changed or went fails as stale: read the elements again.
+                Acts on a control ref from screen_elements through UI Automation in Windows, AX in macOS and AT-SPI on \
+                a Linux desktop (invoke, toggle, expand, collapse, select, set_value, focus, scroll_into_view).
                 """,
             inputSchema: object(
                 [
-                    "vm": vm, "ref": string("A ref from screen_elements, such as kqzxw41."),
-                    "action": string(
-                        "What to do.", ElementActionKind.allCases.map(\.toolName)),
-                    "value": string("For set_value: the text, or the number."),
+                    "vm": vm, "ref": string("Ref from screen_elements."),
+                    "action": string("Action to perform.", ElementActionKind.allCases.map(\.toolName)),
+                    "value": string("Text or number for set_value."),
                     "coordinate_space": coordinateSpace, "screenshot_width": screenshotWidth,
                     "timeout_seconds": elementTimeout,
                 ], required: ["vm", "ref", "action"]),
@@ -943,13 +817,8 @@ extension VirtualMachineToolbox {
 
     private static let actionSchema: JSONValue = object(
         [
-            "action": string(
-                "What to do, by the name Anthropic's computer toolset, OpenAI's computer tool or Gemini's computer use "
-                    + "gives it, with that tool's arguments: key with repeat, clicks with modifier text, click with "
-                    + "button, drag with path, scroll with scroll_x and scroll_y or with direction and "
-                    + "magnitude_in_pixels, keypress with keys, type with press_enter.",
-                InputVocabulary.actions),
-            "text": string("Text to type, keys to press (ctrl+c), or modifiers held during a click or scroll."),
+            "action": string("Action name (see osmates://guide).", InputVocabulary.actions),
+            "text": string("Text, key combo (ctrl+c), or held modifiers."),
             "coordinate": point, "start_coordinate": point,
             "x": ["type": "number"], "y": ["type": "number"],
             "start_x": ["type": "number"], "start_y": ["type": "number"],
@@ -959,34 +828,22 @@ extension VirtualMachineToolbox {
                 "type": "array",
                 "items": object(["x": ["type": "number"], "y": ["type": "number"]], required: ["x", "y"]),
             ],
-            "button": string(
-                "Default left. back and forward work on Windows machines only.",
-                ["left", "right", "wheel", "middle", "back", "forward"]),
-            "keys": strings("Keys pressed together, or modifiers held during a pointer action."),
+            "button": string("Default left (back/forward Windows only).", ["left", "right", "wheel", "middle", "back", "forward"]),
+            "keys": strings("Keys or held modifiers."),
             "key": string("One key."),
-            "repeat": integer("Times to press the keys; default 1.", 1...100),
-            "scroll_direction": string("Scroll direction.", ["up", "down", "left", "right"]),
-            "direction": string("Scroll direction.", ["up", "down", "left", "right"]),
+            "repeat": integer("Repeat count; default 1.", 1...100),
+            "scroll_direction": string("Direction.", ["up", "down", "left", "right"]),
+            "direction": string("Direction.", ["up", "down", "left", "right"]),
             "scroll_amount": integer("Wheel notches.", 1...1000),
-            "scroll_x": [
-                "type": "number",
-                "description":
-                    "Pixels to scroll right, 100 a wheel notch; a guest that scrolls by parts of a notch gets the part.",
-            ],
-            "scroll_y": [
-                "type": "number",
-                "description":
-                    "Pixels to scroll down, 100 a wheel notch; a guest that scrolls by parts of a notch gets the part.",
-            ],
+            "scroll_x": ["type": "number", "description": "Pixels right (100 = 1 notch)."],
+            "scroll_y": ["type": "number", "description": "Pixels down (100 = 1 notch)."],
             "magnitude_in_pixels": ["type": "number"], "magnitude": ["type": "number"],
-            "duration": ["type": "number", "description": "Seconds, at most 300."],
+            "duration": ["type": "number", "description": "Seconds (max 300)."],
             "seconds": ["type": "number"],
             "press_enter": boolean("Press Return after typing."),
             "clear_before_typing": boolean("Select and delete first."),
             "region": region,
-            "display": integer("This action's display; default the call's.", 0...(DisplaySpec.counts.upperBound - 1)),
-            "to_display": integer(
-                "A drag's end display, which its points after the first are on; default its display.",
-                0...(DisplaySpec.counts.upperBound - 1)),
+            "display": integer("Action display; default call's.", 0...(DisplaySpec.counts.upperBound - 1)),
+            "to_display": integer("Drag end display.", 0...(DisplaySpec.counts.upperBound - 1)),
         ], required: ["action"])
 }

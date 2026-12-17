@@ -604,18 +604,11 @@ import Testing
         #expect(DaemonRequest.openGuestStream(machine: "dev", port: 22).allowedCallers == [.app, .person])
     }
 
-    // A window shown for the person takes their keys, so neither an agent nor the command line asks for it
-    // (ADR-0074 point 8).
+    // The app, worker, CLI (`vm show`), and agents (reveal-on-finish) may reveal a running machine's window.
     @Test func onlyTheLibraryAndTheWindowShowAWindow() async throws {
         let request = DaemonRequest.showWindow(machine: VirtualMachineID())
-        #expect(request.allowedCallers == [.app, .worker])
-
-        guard case .notPermitted(let denial)? = Self.refusal(await send(request, from: await agentPeer())) else {
-            Issue.record("An agent's session asked for a machine's window.")
-            return
-        }
-        #expect(denial.reason == .personOnly)
-        #expect(Self.refusal(await send(request, from: peer(.commandLine))) != nil)
+        #expect(request.allowedCallers == [.app, .person, .worker, .agent])
+        #expect(!request.allowedCallers.contains(.device))
     }
 
     // ADR-0123 point 6: the login job's service takes osmatesd's own signature, and its one request no other caller

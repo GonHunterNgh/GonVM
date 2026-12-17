@@ -108,7 +108,11 @@ public struct XPCVirtualMachineService: VirtualMachineService, JobService, Agent
     }
 
     public func screenshot(of id: VirtualMachineID, display: Int) async throws -> Screenshot {
-        try await send(.screenshot(id, display: display), "screenshot") {
+        try await screenshot(of: id, display: display, maxPixelSize: nil)
+    }
+
+    public func screenshot(of id: VirtualMachineID, display: Int, maxPixelSize: Int?) async throws -> Screenshot {
+        try await send(.screenshot(id, display: display, maxPixelSize: maxPixelSize), "screenshot") {
             if case .screenshot(let image) = $0 { image } else { nil }
         }
     }

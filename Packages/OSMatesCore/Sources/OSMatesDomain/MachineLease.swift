@@ -53,9 +53,14 @@ public struct MachineLease: Codable, Hashable, Sendable {
     public var expiresAt: Date { renewedAt.addingTimeInterval(TimeInterval(length * 60)) }
     public var isPaused: Bool { pausedSince != nil }
 
-    // A paused lease never expires: the agent waits for the person (ADR-0077 point 9).
+    // A paused lease waits for the person up to 24 hours so an abandoned pause does not block other sessions forever.
+    public static let maximumPause: TimeInterval = 24 * 60 * 60
+
     public func hasExpired(at now: Date) -> Bool {
-        !isPaused && now >= expiresAt
+        if let pausedSince {
+            return now >= pausedSince.addingTimeInterval(Self.maximumPause)
+        }
+        return now >= expiresAt
     }
 
     public var summary: String {

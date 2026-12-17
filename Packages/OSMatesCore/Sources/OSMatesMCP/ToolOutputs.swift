@@ -53,7 +53,7 @@ public enum ToolOutputs {
         case "vm_delete":
             root = try parts.handle(.deleted)
         case "vm_start":
-            root = try parts.handle(.started)
+            root = try parts.handle(.started, alwaysAJob: false)
         case "vm_grow_disk":
             root = try parts.handle(.diskGrowth)
         case "vm_suspend":
@@ -150,7 +150,7 @@ public enum ToolOutputs {
         case "type_text":
             root = .object(
                 ["method": .enumeration(["keys", "paste"]), "verification": try parts.plain(Verification.self)],
-                required: ["method", "verification"])
+                required: ["method"])
         case "screen_elements":
             let truncations = JSONSchema.enumeration(AccessibilityTruncation.allCases.map(\.rawValue))
             root = .object(
@@ -192,7 +192,7 @@ public enum ToolOutputs {
         case "control_acquire":
             root = try parts.plain(MachineLease.self)
         case "control_release":
-            root = .object(["vm": .string], required: ["vm"])
+            root = .object(["vm": .string, "windowShown": .boolean], required: ["vm"])
         case "vm_stop":
             root = .object(
                 [

@@ -354,15 +354,18 @@ public struct WindowsAnswerFile: Hashable, Sendable {
         "reg.exe add HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager /v SilentInstalledAppsEnabled /t REG_DWORD /d 0 /f",
         lenientPowerShell([
             "Remove-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'OneDrive'",
-            "foreach ($s in 'SysMain','DiagTrack') { if (Get-Service $s) { Stop-Service $s -Force; Set-Service $s -StartupType Disabled } }",
+            "Add-MpPreference -ExclusionPath 'C:\\Program Files\\OSMates'",
+            "foreach ($s in 'SysMain','DiagTrack','dmwappushservice') { if (Get-Service $s) { Stop-Service $s -Force; Set-Service $s -StartupType Disabled } }",
         ]),
         lenientPowerShell([
             "$apps = 'Clipchamp*','*BingNews*','*BingWeather*','*BingSearch*','*GamingApp*','*GetHelp*','*Getstarted*','*OfficeHub*','*Solitaire*','*OutlookForWindows*','*People*','*PowerAutomate*'",
-            "foreach ($a in $apps) { Get-AppxPackage -AllUsers $a | Remove-AppxPackage -AllUsers; Get-AppxProvisionedPackage -Online | Where-Object DisplayName -like $a | Remove-AppxProvisionedPackage -Online | Out-Null }",
+            "$prov = Get-AppxProvisionedPackage -Online",
+            "foreach ($a in $apps) { Get-AppxPackage -AllUsers $a | Remove-AppxPackage -AllUsers; $prov | Where-Object DisplayName -like $a | Remove-AppxProvisionedPackage -Online | Out-Null }",
         ]),
         lenientPowerShell([
             "$apps = '*Todos*','*FeedbackHub*','*WindowsMaps*','*YourPhone*','*Xbox.TCUI*','*XboxGameOverlay*','*XboxGamingOverlay*','*XboxIdentityProvider*','*XboxSpeechToText*','*ZuneMusic*','*ZuneVideo*','*QuickAssist*','MSTeams*'",
-            "foreach ($a in $apps) { Get-AppxPackage -AllUsers $a | Remove-AppxPackage -AllUsers; Get-AppxProvisionedPackage -Online | Where-Object DisplayName -like $a | Remove-AppxProvisionedPackage -Online | Out-Null }",
+            "$prov = Get-AppxProvisionedPackage -Online",
+            "foreach ($a in $apps) { Get-AppxPackage -AllUsers $a | Remove-AppxPackage -AllUsers; $prov | Where-Object DisplayName -like $a | Remove-AppxProvisionedPackage -Online | Out-Null }",
         ]),
     ]
 
