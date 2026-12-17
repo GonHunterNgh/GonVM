@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 #[cfg(unix)]
 use std::fs::Permissions;
 use std::fs::{File, OpenOptions};
@@ -8,6 +9,9 @@ use std::os::unix::fs::{FileExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::os::unix::io::AsRawFd;
 #[cfg(windows)]
 use std::os::windows::fs::{FileExt, OpenOptionsExt};
+use std::sync::{Arc, Condvar, LazyLock, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
@@ -18,6 +22,9 @@ use crate::users::Account;
 
 // A chunk is the bytes of one message.
 pub const MAX_CHUNK: usize = 512 * 1024;
+const MAX_TRANSFER_ID: usize = 64;
+const HANDLE_TTL: Duration = Duration::from_secs(10);
+const MAX_CACHED_HANDLES: usize = 32;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -25,6 +32,8 @@ pub struct ReadParams {
     pub path: String,
     pub offset: u64,
     pub length: usize,
+    #[serde(default)]
+    pub transfer_id: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -44,6 +53,8 @@ pub struct WriteParams {
     pub owner: Option<String>,
     #[serde(default)]
     pub staged: Option<bool>,
+    #[serde(default)]
+    pub transfer_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -54,6 +65,17 @@ pub struct CommitParams {
     pub staging_path: Option<String>,
     #[serde(default)]
     pub mode: Option<u32>,
+    #[serde(default)]
+    pub transfer_id: Option<String>,
+    #[serde(default)]
+    pub digest: Option<bool>,
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitResult {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub digest: Option<Digest>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -93,14 +115,206 @@ fn check(path: &str) -> Result<(), RpcError> {
     Ok(())
 }
 
+fn check_transfer_id(transfer_id: Option<&str>) -> Result<(), RpcError> {
+    if let Some(id) = transfer_id {
+        let valid = !id.is_empty()
+            && id.len() <= MAX_TRANSFER_ID
+            && id
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
+        if !valid {
+            return Err(RpcError::invalid_params(
+                "transferId must be 1 to 64 ASCII letters, digits, '-' or '_'",
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
 pub fn staging_path_for(path: &str) -> String {
+    staging_path_with_id(path, None)
+}
+
+pub fn staging_path_with_id(path: &str, transfer_id: Option<&str>) -> String {
+    let suffix = match transfer_id {
+        Some(id) => format!("osmates-part.{id}"),
+        None => "osmates-part".to_string(),
+    };
     let path_obj = std::path::Path::new(path);
     match (path_obj.parent(), path_obj.file_name()) {
         (Some(parent), Some(name)) => parent
-            .join(format!(".{}.osmates-part", name.to_string_lossy()))
+            .join(format!(".{}.{suffix}", name.to_string_lossy()))
             .to_string_lossy()
             .into_owned(),
-        _ => format!("{path}.osmates-part"),
+        _ => format!("{path}.{suffix}"),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum HandleKind {
+    Read,
+    Write,
+}
+
+struct CachedHandle {
+    target: String,
+    file: Arc<File>,
+    expires_at: Instant,
+}
+
+struct HandleState {
+    entries: HashMap<(u64, String, HandleKind), CachedHandle>,
+    reaper_started: bool,
+}
+
+// Keeps one open handle per active (connection, transfer_id) so chunked transfers avoid
+// repeated open/close cycles and Windows Defender real-time scans on every 512 KiB chunk.
+pub struct HandleCache {
+    state: Mutex<HandleState>,
+    changed: Condvar,
+    ttl: Duration,
+}
+
+pub static HANDLES: LazyLock<HandleCache> = LazyLock::new(|| HandleCache::new(HANDLE_TTL));
+
+impl HandleCache {
+    fn new(ttl: Duration) -> Self {
+        Self {
+            state: Mutex::new(HandleState {
+                entries: HashMap::new(),
+                reaper_started: false,
+            }),
+            changed: Condvar::new(),
+            ttl,
+        }
+    }
+
+    fn get(
+        &self,
+        connection: u64,
+        transfer_id: &str,
+        kind: HandleKind,
+        target: &str,
+    ) -> Option<Arc<File>> {
+        let now = Instant::now();
+        let mut state = self
+            .state
+            .lock()
+            .expect("the file handle cache lock is never poisoned");
+        state.entries.retain(|_, entry| entry.expires_at > now);
+        let key = (connection, transfer_id.to_string(), kind);
+        if let Some(entry) = state.entries.get_mut(&key) {
+            if entry.target == target {
+                entry.expires_at = now + self.ttl;
+                return Some(Arc::clone(&entry.file));
+            }
+            state.entries.remove(&key);
+        }
+        None
+    }
+
+    fn insert(
+        &self,
+        connection: u64,
+        transfer_id: &str,
+        kind: HandleKind,
+        target: String,
+        file: Arc<File>,
+    ) {
+        let now = Instant::now();
+        let mut state = self
+            .state
+            .lock()
+            .expect("the file handle cache lock is never poisoned");
+        state.entries.retain(|_, entry| entry.expires_at > now);
+        let key = (connection, transfer_id.to_string(), kind);
+        if !state.entries.contains_key(&key)
+            && state.entries.len() >= MAX_CACHED_HANDLES
+            && let Some(oldest) = state
+                .entries
+                .iter()
+                .min_by_key(|(_, entry)| entry.expires_at)
+                .map(|(key, _)| key.clone())
+        {
+            state.entries.remove(&oldest);
+        }
+        state.entries.insert(
+            key,
+            CachedHandle {
+                target,
+                file,
+                expires_at: now + self.ttl,
+            },
+        );
+        if !state.reaper_started && std::ptr::eq(self, &*HANDLES) {
+            state.reaper_started = true;
+            let _ = thread::Builder::new()
+                .name("file-handle-reaper".into())
+                .spawn(|| HANDLES.reap_forever());
+        }
+        self.changed.notify_one();
+    }
+
+    fn evict_transfer(&self, connection: u64, transfer_id: &str) {
+        let mut state = self
+            .state
+            .lock()
+            .expect("the file handle cache lock is never poisoned");
+        state
+            .entries
+            .remove(&(connection, transfer_id.to_string(), HandleKind::Read));
+        state
+            .entries
+            .remove(&(connection, transfer_id.to_string(), HandleKind::Write));
+    }
+
+    fn evict_target(&self, connection: u64, target: &str) {
+        let mut state = self
+            .state
+            .lock()
+            .expect("the file handle cache lock is never poisoned");
+        state
+            .entries
+            .retain(|(conn, _, _), entry| *conn != connection || entry.target != target);
+    }
+
+    pub fn close_connection(&self, connection: u64) {
+        let mut state = self
+            .state
+            .lock()
+            .expect("the file handle cache lock is never poisoned");
+        state.entries.retain(|(conn, _, _), _| *conn != connection);
+    }
+
+    fn reap_forever(&self) {
+        let mut state = self
+            .state
+            .lock()
+            .expect("the file handle cache lock is never poisoned");
+        loop {
+            let now = Instant::now();
+            state.entries.retain(|_, entry| entry.expires_at > now);
+            let next = state.entries.values().map(|entry| entry.expires_at).min();
+            match next {
+                None => {
+                    state = self
+                        .changed
+                        .wait(state)
+                        .expect("the file handle cache lock is never poisoned");
+                }
+                Some(until) => {
+                    let wait = until.saturating_duration_since(Instant::now());
+                    if !wait.is_zero() {
+                        state = self
+                            .changed
+                            .wait_timeout(state, wait)
+                            .expect("the file handle cache lock is never poisoned")
+                            .0;
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -120,17 +334,51 @@ fn open_options() -> OpenOptions {
 }
 
 // The chunk's bytes go with the answer.
+#[cfg(test)]
 pub fn read(params: ReadParams) -> Result<(Chunk, Vec<u8>), RpcError> {
+    read_on(0, params)
+}
+
+pub fn read_on(connection: u64, params: ReadParams) -> Result<(Chunk, Vec<u8>), RpcError> {
     check(&params.path)?;
+    check_transfer_id(params.transfer_id.as_deref())?;
     if params.length > MAX_CHUNK {
         return Err(RpcError::invalid_params(format!(
             "length must be at most {MAX_CHUNK}"
         )));
     }
-    let file = open_options()
-        .read(true)
-        .open(&params.path)
-        .map_err(|error| RpcError::system(&format!("cannot open {}", params.path), &error))?;
+    let file = if let Some(transfer_id) = params.transfer_id.as_deref() {
+        match HANDLES.get(connection, transfer_id, HandleKind::Read, &params.path) {
+            Some(file) => file,
+            None => {
+                let opened = Arc::new(
+                    open_options()
+                        .read(true)
+                        .open(&params.path)
+                        .map_err(|error| {
+                            RpcError::system(&format!("cannot open {}", params.path), &error)
+                        })?,
+                );
+                HANDLES.insert(
+                    connection,
+                    transfer_id,
+                    HandleKind::Read,
+                    params.path.clone(),
+                    Arc::clone(&opened),
+                );
+                opened
+            }
+        }
+    } else {
+        Arc::new(
+            open_options()
+                .read(true)
+                .open(&params.path)
+                .map_err(|error| {
+                    RpcError::system(&format!("cannot open {}", params.path), &error)
+                })?,
+        )
+    };
     let mut data = vec![0u8; params.length];
     let mut filled = 0;
     while filled < data.len() {
@@ -151,15 +399,21 @@ pub fn read(params: ReadParams) -> Result<(Chunk, Vec<u8>), RpcError> {
     Ok((Chunk { eof }, data))
 }
 
+#[cfg(test)]
 pub fn write(params: WriteParams, data: &[u8]) -> Result<(), RpcError> {
+    write_on(0, params, data)
+}
+
+pub fn write_on(connection: u64, params: WriteParams, data: &[u8]) -> Result<(), RpcError> {
     check(&params.path)?;
+    check_transfer_id(params.transfer_id.as_deref())?;
     if data.len() > MAX_CHUNK {
         return Err(RpcError::invalid_params(format!(
             "data must be at most {MAX_CHUNK} bytes"
         )));
     }
     let target = if params.staged.unwrap_or(false) {
-        staging_path_for(&params.path)
+        staging_path_with_id(&params.path, params.transfer_id.as_deref())
     } else {
         params.path.clone()
     };
@@ -167,18 +421,54 @@ pub fn write(params: WriteParams, data: &[u8]) -> Result<(), RpcError> {
         if params.mode.is_some_and(|mode| mode > 0o7777) {
             return Err(RpcError::invalid_params("mode must be at most 0o7777"));
         }
-        create(&params, &target)?
-    } else {
-        let mut opts = open_options();
-        opts.write(true);
-        #[cfg(unix)]
-        if params.staged.unwrap_or(false) {
-            opts.custom_flags(libc::O_NOFOLLOW);
+        if let Some(transfer_id) = params.transfer_id.as_deref() {
+            HANDLES.evict_transfer(connection, transfer_id);
         }
-        opts.open(&target)
-            .map_err(|error| failure(&target, "open", error))?
+        HANDLES.evict_target(connection, &target);
+        let created = Arc::new(create(&params, &target)?);
+        if let Some(transfer_id) = params.transfer_id.as_deref() {
+            HANDLES.insert(
+                connection,
+                transfer_id,
+                HandleKind::Write,
+                target.clone(),
+                Arc::clone(&created),
+            );
+        }
+        created
+    } else if let Some(transfer_id) = params.transfer_id.as_deref() {
+        match HANDLES.get(connection, transfer_id, HandleKind::Write, &target) {
+            Some(file) => file,
+            None => {
+                let opened = Arc::new(open_write(&params, &target)?);
+                HANDLES.insert(
+                    connection,
+                    transfer_id,
+                    HandleKind::Write,
+                    target.clone(),
+                    Arc::clone(&opened),
+                );
+                opened
+            }
+        }
+    } else {
+        Arc::new(open_write(&params, &target)?)
     };
     write_all_at(&file, data, params.offset).map_err(|error| failure(&target, "write", error))
+}
+
+fn open_write(
+    #[cfg_attr(windows, allow(unused_variables))] params: &WriteParams,
+    target: &str,
+) -> Result<File, RpcError> {
+    let mut opts = open_options();
+    opts.write(true);
+    #[cfg(unix)]
+    if params.staged.unwrap_or(false) {
+        opts.custom_flags(libc::O_NOFOLLOW);
+    }
+    opts.open(target)
+        .map_err(|error| failure(target, "open", error))
 }
 
 fn refers_to_same_file(a: &str, b: &str) -> bool {
@@ -208,11 +498,17 @@ fn refers_to_same_file(a: &str, b: &str) -> bool {
     false
 }
 
-pub fn commit(params: CommitParams) -> Result<(), RpcError> {
+#[cfg(test)]
+pub fn commit(params: CommitParams) -> Result<CommitResult, RpcError> {
+    commit_on(0, params)
+}
+
+pub fn commit_on(connection: u64, params: CommitParams) -> Result<CommitResult, RpcError> {
     check(&params.path)?;
+    check_transfer_id(params.transfer_id.as_deref())?;
     let staging = params
         .staging_path
-        .unwrap_or_else(|| staging_path_for(&params.path));
+        .unwrap_or_else(|| staging_path_with_id(&params.path, params.transfer_id.as_deref()));
     check(&staging)?;
     if refers_to_same_file(&staging, &params.path) {
         return Err(RpcError::invalid_params(
@@ -222,6 +518,14 @@ pub fn commit(params: CommitParams) -> Result<(), RpcError> {
     if params.mode.is_some_and(|mode| mode > 0o7777) {
         return Err(RpcError::invalid_params("mode must be at most 0o7777"));
     }
+    // Release any cached handles before hashing and atomic rename (required on Windows).
+    if let Some(transfer_id) = params.transfer_id.as_deref() {
+        HANDLES.evict_transfer(connection, transfer_id);
+    }
+    HANDLES.evict_target(connection, &staging);
+    HANDLES.evict_target(connection, &params.path);
+    let wants_digest = params.digest.unwrap_or(false);
+    let digest: Option<Digest>;
     #[cfg(unix)]
     {
         let staging_file = open_options()
@@ -256,6 +560,11 @@ pub fn commit(params: CommitParams) -> Result<(), RpcError> {
             let _ = std::fs::remove_file(&staging);
             return Err(failure(&staging, "set the permissions of", error));
         }
+        digest = if wants_digest {
+            Some(hash_file(&staging_file, &staging)?)
+        } else {
+            None
+        };
         drop(staging_file);
     }
     #[cfg(windows)]
@@ -267,6 +576,15 @@ pub fn commit(params: CommitParams) -> Result<(), RpcError> {
                 "stagingPath must name a regular file",
             ));
         }
+        digest = if wants_digest {
+            let file = open_options()
+                .read(true)
+                .open(&staging)
+                .map_err(|error| failure(&staging, "open", error))?;
+            Some(hash_file(&file, &staging)?)
+        } else {
+            None
+        };
     }
     if let Err(error) = replace_file(&staging, &params.path) {
         let _ = std::fs::remove_file(&staging);
@@ -275,7 +593,7 @@ pub fn commit(params: CommitParams) -> Result<(), RpcError> {
             &error,
         ));
     }
-    Ok(())
+    Ok(CommitResult { digest })
 }
 
 // Follows symbolic links, so only one that leads nowhere is described as a link.
@@ -318,26 +636,26 @@ pub fn digest(params: PathParams) -> Result<Digest, RpcError> {
             "{path} is not a regular file"
         )));
     }
-    let failure =
-        |action: &str, error| RpcError::system(&format!("cannot {action} {path}"), &error);
-    let mut file = Reading::new(
-        open_options()
-            .read(true)
-            .open(&path)
-            .map_err(|error| failure("open", error))?,
-    );
+    let file = open_options()
+        .read(true)
+        .open(&path)
+        .map_err(|error| failure(&path, "open", error))?;
+    hash_file(&file, &path)
+}
+
+fn hash_file(file: &File, path: &str) -> Result<Digest, RpcError> {
     let mut hasher = Sha256::new();
     let mut buffer = vec![0u8; 64 * 1024];
-    let mut size = 0;
+    let mut size = 0u64;
     loop {
-        match file.read(&mut buffer) {
+        match read_at_again(file, &mut buffer, size) {
             Ok(0) => break,
             Ok(count) => {
                 hasher.update(&buffer[..count]);
                 size += count as u64;
             }
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(error) => return Err(failure("read", error)),
+            Err(error) => return Err(failure(path, "read", error)),
         }
     }
     let sha256 = hasher
@@ -500,11 +818,13 @@ fn read_at_again(file: &File, buffer: &mut [u8], offset: u64) -> std::io::Result
 }
 
 // Reads at its own offset rather than the file's position, so a read that failed leaves nothing to undo.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub struct Reading {
     file: File,
     offset: u64,
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 impl Reading {
     pub fn new(file: File) -> Self {
         Self { file, offset: 0 }
@@ -566,6 +886,7 @@ mod tests {
                 mode,
                 owner: None,
                 staged: None,
+                transfer_id: None,
             },
             data,
         )
@@ -576,6 +897,7 @@ mod tests {
             path: path.into(),
             offset,
             length,
+            transfer_id: None,
         })
         .unwrap();
         (data, chunk.eof)
@@ -611,6 +933,7 @@ mod tests {
                 path: path.into(),
                 offset: 0,
                 length: 1,
+                transfer_id: None,
             })
             .unwrap_err();
             assert_eq!(error.code, RpcError::INVALID_PARAMS);
@@ -674,6 +997,7 @@ mod tests {
             path: path.clone(),
             offset: 0,
             length: MAX_CHUNK + 1,
+            transfer_id: None,
         })
         .unwrap_err();
         assert_eq!(error.code, RpcError::INVALID_PARAMS);
@@ -701,6 +1025,7 @@ mod tests {
                 mode: None,
                 owner: None,
                 staged: Some(true),
+                transfer_id: None,
             },
             b"",
         )
@@ -713,6 +1038,7 @@ mod tests {
                 mode: None,
                 owner: None,
                 staged: Some(true),
+                transfer_id: None,
             },
             b"end!",
         )
@@ -725,6 +1051,7 @@ mod tests {
                 mode: None,
                 owner: None,
                 staged: Some(true),
+                transfer_id: None,
             },
             b"world-",
         )
@@ -737,6 +1064,7 @@ mod tests {
                 mode: None,
                 owner: None,
                 staged: Some(true),
+                transfer_id: None,
             },
             b"hello-",
         )
@@ -746,12 +1074,17 @@ mod tests {
         assert_eq!(std::fs::read(&target).unwrap(), b"old-contents");
         assert!(std::path::Path::new(&staging).exists());
 
-        commit(CommitParams {
-            path: target.clone(),
-            staging_path: None,
-            mode: Some(0o755),
-        })
-        .unwrap();
+        assert_eq!(
+            commit(CommitParams {
+                path: target.clone(),
+                staging_path: None,
+                mode: Some(0o755),
+                transfer_id: None,
+                digest: None,
+            })
+            .unwrap(),
+            CommitResult { digest: None }
+        );
 
         assert_eq!(std::fs::read(&target).unwrap(), b"hello-world-end!");
         assert_eq!(std::fs::metadata(&target).unwrap().mode() & 0o7777, 0o755);
@@ -793,6 +1126,8 @@ mod tests {
             path: target.clone(),
             staging_path: Some(staging.clone()),
             mode: Some(0o640),
+            transfer_id: None,
+            digest: None,
         })
         .unwrap();
 
@@ -812,6 +1147,8 @@ mod tests {
             path: dir_target.clone(),
             staging_path: Some(staging.clone()),
             mode: None,
+            transfer_id: None,
+            digest: None,
         })
         .unwrap_err();
         assert_eq!(error.code, RpcError::SYSTEM_ERROR);
@@ -829,6 +1166,8 @@ mod tests {
                 path: bad.into(),
                 staging_path: Some(valid_staging.clone()),
                 mode: None,
+                transfer_id: None,
+                digest: None,
             })
             .unwrap_err();
             assert_eq!(error.code, RpcError::INVALID_PARAMS);
@@ -839,6 +1178,8 @@ mod tests {
                 path: scratch("valid_target"),
                 staging_path: Some(bad.into()),
                 mode: None,
+                transfer_id: None,
+                digest: None,
             })
             .unwrap_err();
             assert_eq!(error.code, RpcError::INVALID_PARAMS);
@@ -849,6 +1190,8 @@ mod tests {
             path: same.clone(),
             staging_path: Some(same),
             mode: None,
+            transfer_id: None,
+            digest: None,
         })
         .unwrap_err();
         assert_eq!(error.code, RpcError::INVALID_PARAMS);
@@ -857,6 +1200,8 @@ mod tests {
             path: scratch("bad_mode_target"),
             staging_path: Some(valid_staging.clone()),
             mode: Some(0o10000),
+            transfer_id: None,
+            digest: None,
         })
         .unwrap_err();
         assert_eq!(error.code, RpcError::INVALID_PARAMS);
@@ -963,6 +1308,7 @@ mod staging_tests {
                 mode: None,
                 owner: None,
                 staged: None,
+                transfer_id: None,
             },
             b"initial",
         )
@@ -976,6 +1322,7 @@ mod staging_tests {
                 mode: None,
                 owner: None,
                 staged: Some(true),
+                transfer_id: None,
             },
             b"",
         )
@@ -988,6 +1335,7 @@ mod staging_tests {
                 mode: None,
                 owner: None,
                 staged: Some(true),
+                transfer_id: None,
             },
             b"two!",
         )
@@ -1000,6 +1348,7 @@ mod staging_tests {
                 mode: None,
                 owner: None,
                 staged: Some(true),
+                transfer_id: None,
             },
             b"one-",
         )
@@ -1011,6 +1360,8 @@ mod staging_tests {
             path: target.clone(),
             staging_path: None,
             mode: None,
+            transfer_id: None,
+            digest: None,
         })
         .unwrap();
 
@@ -1025,6 +1376,8 @@ mod staging_tests {
             path: "relative/target.bin".into(),
             staging_path: Some(temp_path("stage.bin")),
             mode: None,
+            transfer_id: None,
+            digest: None,
         })
         .unwrap_err();
         assert_eq!(error.code, RpcError::INVALID_PARAMS);
@@ -1033,6 +1386,8 @@ mod staging_tests {
             path: temp_path("target.bin"),
             staging_path: Some("relative/stage.bin".into()),
             mode: None,
+            transfer_id: None,
+            digest: None,
         })
         .unwrap_err();
         assert_eq!(error.code, RpcError::INVALID_PARAMS);
@@ -1048,10 +1403,184 @@ mod staging_tests {
             path: target.clone(),
             offset: 0,
             length: 0,
+            transfer_id: None,
         })
         .unwrap();
         assert!(chunk.eof);
         assert!(data.is_empty());
+        let _ = std::fs::remove_file(&target);
+    }
+
+    #[test]
+    fn transfer_id_isolates_concurrent_staging_caches_handle_and_returns_commit_digest() {
+        let target = temp_path("concurrent.bin");
+        let stage_a = staging_path_with_id(&target, Some("tx-a"));
+        let stage_b = staging_path_with_id(&target, Some("tx-b"));
+        let _ = std::fs::remove_file(&target);
+        let _ = std::fs::remove_file(&stage_a);
+        let _ = std::fs::remove_file(&stage_b);
+
+        assert_ne!(stage_a, stage_b);
+        assert!(stage_a.ends_with(".concurrent.bin.osmates-part.tx-a"));
+
+        // Interleave two concurrent staged writes to the same target under distinct transfer IDs.
+        write_on(
+            1,
+            WriteParams {
+                path: target.clone(),
+                offset: 0,
+                truncate: true,
+                mode: None,
+                owner: None,
+                staged: Some(true),
+                transfer_id: Some("tx-a".into()),
+            },
+            b"aaaa-",
+        )
+        .unwrap();
+        write_on(
+            2,
+            WriteParams {
+                path: target.clone(),
+                offset: 0,
+                truncate: true,
+                mode: None,
+                owner: None,
+                staged: Some(true),
+                transfer_id: Some("tx-b".into()),
+            },
+            b"bbbb-",
+        )
+        .unwrap();
+        write_on(
+            1,
+            WriteParams {
+                path: target.clone(),
+                offset: 5,
+                truncate: false,
+                mode: None,
+                owner: None,
+                staged: Some(true),
+                transfer_id: Some("tx-a".into()),
+            },
+            b"1111",
+        )
+        .unwrap();
+        write_on(
+            2,
+            WriteParams {
+                path: target.clone(),
+                offset: 5,
+                truncate: false,
+                mode: None,
+                owner: None,
+                staged: Some(true),
+                transfer_id: Some("tx-b".into()),
+            },
+            b"2222",
+        )
+        .unwrap();
+
+        assert!(
+            HANDLES
+                .get(1, "tx-a", HandleKind::Write, &stage_a)
+                .is_some()
+        );
+        assert!(
+            HANDLES
+                .get(2, "tx-b", HandleKind::Write, &stage_b)
+                .is_some()
+        );
+
+        let committed_a = commit_on(
+            1,
+            CommitParams {
+                path: target.clone(),
+                staging_path: None,
+                mode: None,
+                transfer_id: Some("tx-a".into()),
+                digest: Some(true),
+            },
+        )
+        .unwrap();
+        let expected_a = digest(PathParams {
+            path: target.clone(),
+        })
+        .unwrap();
+        assert_eq!(committed_a.digest, Some(expected_a));
+        assert_eq!(std::fs::read(&target).unwrap(), b"aaaa-1111");
+        assert!(
+            HANDLES
+                .get(1, "tx-a", HandleKind::Write, &stage_a)
+                .is_none(),
+            "commit must evict cached write handle"
+        );
+        // Transfer B's staging file is completely intact.
+        assert_eq!(std::fs::read(&stage_b).unwrap(), b"bbbb-2222");
+
+        let committed_b = commit_on(
+            2,
+            CommitParams {
+                path: target.clone(),
+                staging_path: None,
+                mode: None,
+                transfer_id: Some("tx-b".into()),
+                digest: Some(true),
+            },
+        )
+        .unwrap();
+        let expected_b = digest(PathParams {
+            path: target.clone(),
+        })
+        .unwrap();
+        assert_eq!(committed_b.digest, Some(expected_b));
+        assert_eq!(std::fs::read(&target).unwrap(), b"bbbb-2222");
+
+        // Chunked reads with transferId reuse cached read handle and clean up on connection close.
+        let (chunk1, data1) = read_on(
+            9,
+            ReadParams {
+                path: target.clone(),
+                offset: 0,
+                length: 5,
+                transfer_id: Some("rx-1".into()),
+            },
+        )
+        .unwrap();
+        assert!(!chunk1.eof && data1 == b"bbbb-");
+        assert!(HANDLES.get(9, "rx-1", HandleKind::Read, &target).is_some());
+        let (chunk2, data2) = read_on(
+            9,
+            ReadParams {
+                path: target.clone(),
+                offset: 5,
+                length: 10,
+                transfer_id: Some("rx-1".into()),
+            },
+        )
+        .unwrap();
+        assert!(chunk2.eof && data2 == b"2222");
+        HANDLES.close_connection(9);
+        assert!(HANDLES.get(9, "rx-1", HandleKind::Read, &target).is_none());
+
+        // Reject unsafe transfer IDs (path traversal / empty / too long).
+        for bad in ["", "../escape", "a/b", "a\\b", "has space"] {
+            let err = write_on(
+                1,
+                WriteParams {
+                    path: target.clone(),
+                    offset: 0,
+                    truncate: true,
+                    mode: None,
+                    owner: None,
+                    staged: Some(true),
+                    transfer_id: Some(bad.into()),
+                },
+                b"x",
+            )
+            .unwrap_err();
+            assert_eq!(err.code, RpcError::INVALID_PARAMS, "{bad:?}");
+        }
         let _ = std::fs::remove_file(&target);
     }
 
@@ -1076,6 +1605,7 @@ mod staging_tests {
                 mode: None,
                 owner: None,
                 staged: Some(true),
+                transfer_id: None,
             },
             b"new-secret",
         )
@@ -1084,6 +1614,8 @@ mod staging_tests {
             path: target.clone(),
             staging_path: None,
             mode: None,
+            transfer_id: None,
+            digest: None,
         })
         .unwrap();
 
@@ -1115,6 +1647,8 @@ mod staging_tests {
             path: target.clone(),
             staging_path: Some(aliased),
             mode: Some(0o600),
+            transfer_id: None,
+            digest: None,
         })
         .unwrap_err();
         assert_eq!(error.code, RpcError::INVALID_PARAMS);
@@ -1142,6 +1676,7 @@ mod staging_tests {
                 mode: None,
                 owner: None,
                 staged: Some(true),
+                transfer_id: None,
             },
             b"staged-bytes",
         )

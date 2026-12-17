@@ -92,7 +92,8 @@ extension VirtualMachineRunner {
             for _ in 0..<Self.shareMountAttempts {
                 guard let self, !Task.isCancelled else { return }
                 do {
-                    if try await self.mountShares(force: false).root != nil { return }
+                    let mount = try await self.mountShares(force: false)
+                    if mount.mounted, mount.root != nil { return }
                 } catch {
                     await self.noteMountFailure(error)
                 }
@@ -111,7 +112,13 @@ extension VirtualMachineRunner {
         let mount = try await withGuestAgent(waiting: timing.pasteWait) { agent in
             try await agent.mountShares(generation: generation, names: served.map(\.name), force: force)
         }
-        guard let root = mount.root, mount.mounted else { return mount }
+        guard let root = mount.root, mount.mounted else {
+            if shareMount != nil {
+                shareMount = nil
+                await shareReplay?.stop()
+            }
+            return mount
+        }
         let isNew = shareMount?.root != root || shareMount?.generation != generation || mount.remounted
         shareMount = (root, generation, served)
         shareMountFailure = nil

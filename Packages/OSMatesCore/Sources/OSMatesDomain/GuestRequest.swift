@@ -76,11 +76,11 @@ public enum GuestRequest: Codable, Hashable, Sendable {
             wait + Self.waitMargin
         // The agent gives its helper 10 s to start and the wait plus 5 s to answer.
         case .loginFocus(let wait): wait + Self.waitMargin * 2
-        case .fileDigest: Self.digestDeadline
+        case .fileDigest, .commitFile: Self.digestDeadline
         case .readClipboard, .setClipboard: .seconds(300)
         case .accessibilityTree(let request): (request.timeout + .seconds(15)) * 2
         case .elementAction(let action): action.timeout + .seconds(15)
-        case .signalProcess, .releaseProcess, .readFile, .writeFile, .commitFile, .fileStatus, .info, .readMetrics,
+        case .signalProcess, .releaseProcess, .readFile, .writeFile, .fileStatus, .info, .readMetrics,
             .sessionState, .clipboardState, .stageClipboard:
             .seconds(30)
         }

@@ -32,7 +32,7 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Memory::{
     GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock,
 };
-use windows_sys::Win32::System::Ole::{CF_DIBV5, CF_HDROP, CF_UNICODETEXT};
+use windows_sys::Win32::System::Ole::{CF_DIB, CF_DIBV5, CF_HDROP, CF_UNICODETEXT};
 use windows_sys::Win32::UI::Shell::{DragQueryFileW, HDROP};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_MESSAGE, RegisterClassW, WNDCLASSW,
@@ -486,10 +486,13 @@ impl Service {
                 .flatten()
         };
         let dib = || {
-            available(u32::from(CF_DIBV5))
-                .then(|| with_data(u32::from(CF_DIBV5), |bytes| raw_dib(Cow::Borrowed(bytes))))
-                .flatten()
-                .flatten()
+            let read_dib = |format: u16| {
+                available(u32::from(format))
+                    .then(|| with_data(u32::from(format), |bytes| raw_dib(Cow::Borrowed(bytes))))
+                    .flatten()
+                    .flatten()
+            };
+            read_dib(CF_DIBV5).or_else(|| read_dib(CF_DIB))
         };
         Raw::of(origin, concealed, files, text, dib)
     }

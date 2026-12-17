@@ -187,7 +187,8 @@ extension MachineLibrary {
     public func trimSessionSnapshots(of machine: MachineConfiguration) async {
         let sessions = ((try? await snapshots(of: machine)) ?? []).filter { $0.session != nil && !$0.isKept }
             .sorted { $0.createdAt < $1.createdAt }
-        var kept = Set(sessions.suffix(Self.keptSessionSnapshots).map(\.id))
+        let limit = min(Self.keptSessionSnapshots, max(machine.snapshotPolicy.keep, 1))
+        var kept = Set(sessions.suffix(limit).map(\.id))
         for snapshot in sessions.reversed() {
             guard let mark = snapshot.session, mark.isLive else { continue }
             if !sessions.contains(where: { kept.contains($0.id) && $0.session?.session == mark.session }) {

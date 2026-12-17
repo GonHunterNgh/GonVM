@@ -265,7 +265,7 @@ extension VirtualMachineRunner {
     // to the pass's bound.
     func runTool(
         _ request: GuestProcessRequest, with agent: any GuestAgent, in passed: inout DriverPass,
-        recovering: Bool = false
+        recovering: Bool = false, quietExitCodes: Set<Int32> = []
     ) async throws -> GuestCommandResult {
         try passed.check(runner: self, agent: agent, enforcingLimit: !recovering)
         let tool = request.arguments.first ?? ""
@@ -281,9 +281,11 @@ extension VirtualMachineRunner {
         let channel = AgentProcessChannel(agent: agent, process: process.process)
         let result = try await channel.complete(input: nil, outputLimit: GuestText.maximumLength)
         await channel.releaseWhenAnswered()
-        log(
-            "Driver pass: \(request.arguments.dropFirst().first ?? "") of \(tool) exited with "
-                + "\(result.exitCode.map(String.init) ?? "nothing") in \(ContinuousClock.now - started).")
+        if !(result.exitCode.map(quietExitCodes.contains) ?? false) {
+            log(
+                "Driver pass: \(request.arguments.dropFirst().first ?? "") of \(tool) exited with "
+                    + "\(result.exitCode.map(String.init) ?? "nothing") in \(ContinuousClock.now - started).")
+        }
         return result
     }
 

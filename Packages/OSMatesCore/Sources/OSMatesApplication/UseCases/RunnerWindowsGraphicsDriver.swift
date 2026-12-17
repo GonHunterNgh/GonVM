@@ -207,7 +207,10 @@ extension VirtualMachineRunner {
         let request = WindowsGuestTool.reg.request([
             "delete", WindowsGraphicsDriver.graphicsDriversKey, "/v", WindowsGraphicsDriver.timeoutDetectionValue, "/f",
         ])
-        guard let result = try? await runTool(request, with: agent, in: &passed, recovering: true) else { return }
+        guard
+            let result = try? await runTool(
+                request, with: agent, in: &passed, recovering: true, quietExitCodes: [1])
+        else { return }
         if result.exitCode == 0 {
             log("TdrDebugMode is back to Windows' default, which resets a GPU that stops answering.")
         }

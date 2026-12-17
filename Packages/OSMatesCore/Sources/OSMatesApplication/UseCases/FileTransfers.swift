@@ -39,20 +39,24 @@ public struct FileTransfers: Sendable {
         case .file:
             let file = try host.openFile(source)
             var sent: UInt64 = 0
+            let committedDigest: GuestFileDigest?
             do {
-                try await service.writeFile(destination, mode: item.mode, owner: transfer.owner, in: id) {
+                committedDigest = try await service.writeFileWithDigest(
+                    destination, mode: item.mode, owner: transfer.owner, in: id
+                ) {
                     guard let data = try await file.read(upTo: GuestFile.maximumChunk * GuestFile.transferDepth)
                     else { return nil }
                     sent += UInt64(data.count)
                     await progress(Self.progress(sent, of: item.size, "Copying \(name)"))
                     return data
-                }
+                }.digest
             } catch {
                 await file.cancel()
                 throw error
             }
             let local = try await file.finish()
-            let copy = try await service.fileDigest(destination, in: id)
+            let copy =
+                if let committedDigest { committedDigest } else { try await service.fileDigest(destination, in: id) }
             return TransferResult(
                 destination: destination, bytes: sent, files: 1,
                 verification: Self.compare(local, copy.sha256, bytes: copy.size),

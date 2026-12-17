@@ -123,13 +123,37 @@ public final class GuestAgentClient: GuestAgent {
     public func write(_ chunk: GuestFileWrite) async throws {
         let params = WriteParams(
             path: chunk.path, offset: chunk.offset, truncate: chunk.truncates, mode: chunk.mode, owner: chunk.owner,
-            staged: chunk.staged ? true : nil)
+            staged: chunk.staged ? true : nil, transferId: chunk.transferId)
         let _: Empty = try await channel.call("file/write", params, data: chunk.data)
     }
 
     public func commitFile(_ path: String, mode: UInt16?) async throws {
-        let params = CommitParams(path: path, mode: mode)
-        let _: Empty = try await channel.call("file/commit", params)
+        _ = try await commitFile(path, mode: mode, transferId: nil, digest: false)
+    }
+
+    public func commitFile(_ path: String, mode: UInt16?, transferId: String?, digest: Bool) async throws
+        -> GuestFileDigest?
+    {
+        let timeout = digest ? GuestRequest.digestDeadline : GuestRequest.commitFile(path: path, mode: mode).replyDeadline
+        let params = CommitParams(path: path, mode: mode, transferId: transferId, digest: digest ? true : nil)
+        let reply: CommitReply
+        do {
+            reply = try await channel.call("file/commit", params, timeout: timeout)
+        } catch ServiceError.guestRequestFailed(let message)
+            where (transferId != nil || digest) && message.lowercased().contains("unknown field")
+        {
+            // Fall back cleanly when talking to a 0.2.0 agent that supports file/commit without transferId/digest.
+            let legacy = CommitParams(path: path, mode: mode, transferId: nil, digest: nil)
+            let _: Empty = try await channel.call("file/commit", legacy)
+            return nil
+        }
+        if let fileDigest = reply.digest {
+            guard fileDigest.sha256.isASCIIHex(count: 64, allowingUppercase: true) else {
+                throw channel.violation("The agent sent a digest that is not SHA-256.")
+            }
+            return fileDigest
+        }
+        return nil
     }
 
     public func status(ofFile path: String) async throws -> GuestFileStatus {
@@ -1698,11 +1722,18 @@ private struct WriteParams: Encodable {
     let mode: UInt16?
     let owner: String?
     let staged: Bool?
+    let transferId: String?
 }
 
 private struct CommitParams: Encodable {
     let path: String
     let mode: UInt16?
+    let transferId: String?
+    let digest: Bool?
+}
+
+private struct CommitReply: Decodable {
+    let digest: GuestFileDigest?
 }
 
 private struct TreeParams: Encodable {

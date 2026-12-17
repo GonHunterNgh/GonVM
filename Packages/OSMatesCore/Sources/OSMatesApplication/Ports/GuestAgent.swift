@@ -25,6 +25,7 @@ public protocol GuestAgent: Sendable {
     func read(_ path: String, offset: UInt64, length: Int) async throws -> GuestFileChunk
     func write(_ chunk: GuestFileWrite) async throws
     func commitFile(_ path: String, mode: UInt16?) async throws
+    func commitFile(_ path: String, mode: UInt16?, transferId: String?, digest: Bool) async throws -> GuestFileDigest?
     func status(ofFile path: String) async throws -> GuestFileStatus
     func digest(ofFile path: String) async throws -> GuestFileDigest
     // Writes what the guest's file systems hold in memory to its disks.
@@ -190,6 +191,13 @@ public protocol GuestAgentUpdater: Sendable {
 extension GuestAgent {
     public func commitFile(_ path: String, mode: UInt16?) async throws {
         throw ServiceError.guestFeatureUnavailable("This guest agent does not support staged file commits.")
+    }
+
+    public func commitFile(_ path: String, mode: UInt16?, transferId: String?, digest: Bool) async throws
+        -> GuestFileDigest?
+    {
+        try await commitFile(path, mode: mode)
+        return nil
     }
 
     public func readMetrics() async throws -> GuestMetrics {

@@ -54,6 +54,7 @@ public actor ClipboardSync {
     private var copying: (direction: ClipboardDirection, fraction: Double?)?
     private var lastCarry: ClipboardTransfer?
     private var watcher: Task<Void, Never>?
+    private var watchGeneration: UInt64 = 0
     private var fileCopy: Task<Void, Never>?
     // The digests of the parts last carried to the Mac.
     private var carriedToMac: [ClipboardPart: String] = [:]
@@ -146,6 +147,9 @@ public actor ClipboardSync {
     public func observePause(_ reason: String?) {
         guard reason != pauseReason else { return }
         pauseReason = reason
+        if reason == nil, case .failed = problem {
+            problem = nil
+        }
         followWindow()
         publish()
         if reason == nil, !isKey {
@@ -165,6 +169,10 @@ public actor ClipboardSync {
 
     public func windowBecameKey() {
         isKey = true
+        if case .failed = problem {
+            problem = nil
+            publish()
+        }
         followWindow()
     }
 
@@ -187,7 +195,9 @@ public actor ClipboardSync {
             isKey && sharing.carriesToMac && agentIsReady && user != nil && !isLocked && pauseReason == nil
             && !agentDrives
         if watches, watcher == nil {
-            watcher = Task { await watchGuest() }
+            watchGeneration &+= 1
+            let generation = watchGeneration
+            watcher = Task { await watchGuest(generation: generation) }
         } else if !watches {
             watcher?.cancel()
             watcher = nil
@@ -258,13 +268,21 @@ public actor ClipboardSync {
     // MARK: - Guest to Mac
 
     // What the guest holds when the window becomes key is no change made while it is key, so it does not cross.
-    private func watchGuest() async {
+    private func watchGuest(generation: UInt64) async {
+        defer {
+            if watchGeneration == generation {
+                watcher = nil
+            }
+        }
         var after: UInt64?
+        var retryDelay = timing.retry
+        let maxRetryDelay = max(timing.retry * 16, timing.retry)
         while !Task.isCancelled {
             do {
                 let clipboard = try await guest()
                 let state = try await clipboard.watch(after: after, waiting: after == nil ? .zero : timing.watch)
                 guard !Task.isCancelled else { return }
+                retryDelay = timing.retry
                 if after != nil, state.sequence != after {
                     try await carry(state, from: clipboard)
                 }
@@ -282,7 +300,8 @@ public actor ClipboardSync {
             } catch {
                 if Task.isCancelled { return }
                 fail(error)
-                try? await Task.sleep(for: timing.retry)
+                try? await Task.sleep(for: retryDelay)
+                retryDelay = min(retryDelay * 2, maxRetryDelay)
             }
         }
     }

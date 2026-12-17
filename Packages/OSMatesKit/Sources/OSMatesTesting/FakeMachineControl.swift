@@ -40,6 +40,7 @@ public final class FakeMachineControl: MachineControl {
     private let soundFailure = Mutex<ServiceError?>(nil)
     // The MCP tool call each screenshot was asked in, which `osmates mcp` sends with its requests (ADR-0098).
     private let tools = Mutex<[AuditToolCall?]>([])
+    private let stagedTransfers = Mutex<[String: [String]]>([:])
     public let guest: FakeGuestAgent
 
     public init(
@@ -654,8 +655,21 @@ public final class FakeMachineControl: MachineControl {
         case .releaseProcess(let process): try await guest.releaseProcess(process)
         case .readFile(let path, let offset, let length):
             return .fileChunk(try await guest.read(path, offset: offset, length: length))
-        case .writeFile(let chunk): try await guest.write(chunk)
-        case .commitFile(let path, let mode): try await guest.commitFile(path, mode: mode)
+        case .writeFile(let chunk):
+            try await guest.write(chunk)
+            if chunk.staged, chunk.truncates, let transferId = chunk.transferId {
+                stagedTransfers.withLock { $0[chunk.path, default: []].append(transferId) }
+            }
+        case .commitFile(let path, let mode):
+            let transferId = stagedTransfers.withLock { map -> String? in
+                guard var ids = map[path], !ids.isEmpty else { return nil }
+                let id = ids.removeFirst()
+                map[path] = ids.isEmpty ? nil : ids
+                return id
+            }
+            if let digest = try await guest.commitFile(path, mode: mode, transferId: transferId, digest: true) {
+                return .fileDigest(digest)
+            }
         case .fileStatus(let path): return .fileStatus(try await guest.status(ofFile: path))
         case .fileDigest(let path): return .fileDigest(try await guest.digest(ofFile: path))
         case .info: return .info(try await guest.info())

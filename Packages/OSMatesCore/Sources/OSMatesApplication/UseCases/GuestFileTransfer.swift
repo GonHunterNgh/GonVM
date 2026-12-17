@@ -58,25 +58,52 @@ extension VirtualMachineService {
         in id: VirtualMachineID,
         from next: () async throws -> Data?
     ) async throws -> UInt64 {
+        try await writeFileWithDigest(path, mode: mode, owner: owner, in: id, from: next).bytes
+    }
+
+    // Same atomic staged upload as `writeFile`, additionally returning the SHA-256 digest when `file/commit`
+    // computes it directly (avoiding a separate `file/digest` RPC re-read).
+    public func writeFileWithDigest(
+        _ path: String,
+        mode: UInt16? = nil,
+        owner: String? = nil,
+        in id: VirtualMachineID,
+        from next: () async throws -> Data?
+    ) async throws -> (bytes: UInt64, digest: GuestFileDigest?) {
         let first = try await next() ?? Data()
         var pieces = Self.pieces(of: first)
         let firstPiece = pieces.isEmpty ? Data() : pieces.removeFirst()
         var staged = true
+        var transferId: String? = Self.makeTransferID()
         do {
             try await writeFile(
                 GuestFileWrite(
-                    path: path, offset: 0, data: firstPiece, truncates: true, mode: mode, owner: owner, staged: true),
+                    path: path, offset: 0, data: firstPiece, truncates: true, mode: mode, owner: owner, staged: true,
+                    transferId: transferId),
                 in: id)
-        } catch  where Self.isLegacyStageRejection(error) {
-            staged = false
-            try await writeFile(
-                GuestFileWrite(
-                    path: path, offset: 0, data: firstPiece, truncates: true, mode: mode, owner: owner, staged: false),
-                in: id)
+        } catch where Self.isLegacyStageRejection(error) {
+            // Try staged without transferId for older agents that know `staged` but not `transferId`,
+            // then fall back to legacy direct writes if `staged` itself is rejected.
+            transferId = nil
+            do {
+                try await writeFile(
+                    GuestFileWrite(
+                        path: path, offset: 0, data: firstPiece, truncates: true, mode: mode, owner: owner,
+                        staged: true),
+                    in: id)
+            } catch where Self.isLegacyStageRejection(error) {
+                staged = false
+                try await writeFile(
+                    GuestFileWrite(
+                        path: path, offset: 0, data: firstPiece, truncates: true, mode: mode, owner: owner,
+                        staged: false),
+                    in: id)
+            }
         }
         var offset = UInt64(min(first.count, GuestFile.maximumChunk))
         var singleBatch = true
         let writeStaged = staged
+        let writeTransferId = transferId
         try await withThrowingTaskGroup(of: Void.self) { group in
             var running = 0
             while true {
@@ -96,21 +123,28 @@ extension VirtualMachineService {
                 offset += UInt64(piece.count)
                 group.addTask {
                     try await writeFile(
-                        GuestFileWrite(path: path, offset: at, data: piece, truncates: false, staged: writeStaged),
+                        GuestFileWrite(
+                            path: path, offset: at, data: piece, truncates: false, staged: writeStaged,
+                            transferId: writeTransferId),
                         in: id)
                 }
                 running += 1
             }
             try await group.waitForAll()
         }
+        var digest: GuestFileDigest?
         if staged {
             do {
-                try await commitFile(path, mode: mode, in: id)
-            } catch  where singleBatch && Self.isLegacyStageRejection(error) {
+                digest = try await commitFileDigest(path, mode: mode, in: id)
+            } catch where singleBatch && Self.isLegacyStageRejection(error) {
                 try await writeLegacy(first, to: path, mode: mode, owner: owner, in: id)
             }
         }
-        return offset
+        return (offset, digest)
+    }
+
+    private static func makeTransferID() -> String {
+        String(UInt64.random(in: 1...UInt64.max), radix: 16)
     }
 
     private func writeLegacy(

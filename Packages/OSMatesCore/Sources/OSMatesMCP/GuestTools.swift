@@ -120,11 +120,11 @@ extension VirtualMachineToolbox {
         // The first chunk osmatesd sends, which carries the path, mode and owner.
         try GuestFileWrite(path: path, offset: 0, data: Data(), truncates: true, mode: mode, owner: owner).validate()
         var remaining: Data? = data
-        try await service.writeFile(path, mode: mode, owner: owner, in: machine.id) {
+        let committedDigest = try await service.writeFileWithDigest(path, mode: mode, owner: owner, in: machine.id) {
             defer { remaining = nil }
             return remaining
-        }
-        let digest = try await service.fileDigest(path, in: machine.id)
+        }.digest
+        let digest = if let committedDigest { committedDigest } else { try await service.fileDigest(path, in: machine.id) }
         let written = SHA256.hash(data: data).hexText
         let verification =
             digest.sha256 == written

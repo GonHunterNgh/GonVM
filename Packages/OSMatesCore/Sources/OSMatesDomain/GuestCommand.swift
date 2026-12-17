@@ -161,14 +161,16 @@ public struct GuestFileWrite: Codable, Hashable, Sendable {
     public var mode: UInt16?
     public var owner: String?
     public var staged: Bool
+    // Optional per-transfer identifier for isolated staging files and open-handle caching in the guest agent.
+    public var transferId: String?
 
     private enum CodingKeys: String, CodingKey {
-        case path, offset, data, truncates, mode, owner, staged
+        case path, offset, data, truncates, mode, owner, staged, transferId
     }
 
     public init(
         path: String, offset: UInt64, data: Data, truncates: Bool, mode: UInt16? = nil, owner: String? = nil,
-        staged: Bool = false
+        staged: Bool = false, transferId: String? = nil
     ) {
         self.path = path
         self.offset = offset
@@ -177,6 +179,7 @@ public struct GuestFileWrite: Codable, Hashable, Sendable {
         self.mode = mode
         self.owner = owner
         self.staged = staged
+        self.transferId = transferId
     }
 
     public init(from decoder: any Decoder) throws {
@@ -188,6 +191,7 @@ public struct GuestFileWrite: Codable, Hashable, Sendable {
         mode = try container.decodeIfPresent(UInt16.self, forKey: .mode)
         owner = try container.decodeIfPresent(String.self, forKey: .owner)
         staged = try container.decodeIfPresent(Bool.self, forKey: .staged) ?? false
+        transferId = try container.decodeIfPresent(String.self, forKey: .transferId)
     }
 
     public func validate() throws {
@@ -195,6 +199,7 @@ public struct GuestFileWrite: Codable, Hashable, Sendable {
         guard data.count <= GuestFile.maximumChunk else { throw GuestRequestError.chunkTooLarge(data.count) }
         if let mode, mode > 0o7777 { throw GuestRequestError.invalidMode(mode) }
         if let owner, owner.contains("\0") { throw GuestRequestError.nulCharacter(owner) }
+        if let transferId, transferId.contains("\0") { throw GuestRequestError.nulCharacter(transferId) }
     }
 }
 

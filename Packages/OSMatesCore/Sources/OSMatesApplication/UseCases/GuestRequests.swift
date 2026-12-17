@@ -143,6 +143,15 @@ extension VirtualMachineService {
         _ = try await guest(.commitFile(path: path, mode: mode), in: id)
     }
 
+    public func commitFileDigest(_ path: String, mode: UInt16? = nil, in id: VirtualMachineID) async throws
+        -> GuestFileDigest?
+    {
+        if case .fileDigest(let digest) = try await guest(.commitFile(path: path, mode: mode), in: id) {
+            return digest
+        }
+        return nil
+    }
+
     public func fileStatus(_ path: String, in id: VirtualMachineID) async throws -> GuestFileStatus {
         guard case .fileStatus(let status) = try await guest(.fileStatus(path: path), in: id) else {
             throw unexpected()

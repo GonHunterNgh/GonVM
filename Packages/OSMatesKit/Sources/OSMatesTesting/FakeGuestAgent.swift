@@ -1041,10 +1041,11 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
             }
             var contents: Data
             if chunk.staged {
+                let key = Self.stagingKey(path: chunk.path, transferId: chunk.transferId)
                 if chunk.truncates {
                     contents = Data()
                 } else {
-                    guard let existing = state.stagedFiles[chunk.path] else {
+                    guard let existing = state.stagedFiles[key] else {
                         throw ServiceError.guestRequestFailed("cannot open staged \(chunk.path)")
                     }
                     contents = existing
@@ -1057,9 +1058,9 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
                 if state.corrupted.contains(chunk.path) {
                     contents.append(0)
                 }
-                state.stagedFiles[chunk.path] = contents
+                state.stagedFiles[key] = contents
                 if chunk.truncates, let owner = chunk.owner {
-                    state.stagedOwners[chunk.path] = owner
+                    state.stagedOwners[key] = owner
                 }
                 return
             }
@@ -1086,25 +1087,41 @@ public final class FakeGuestAgent: GuestAgent, GuestAgentUpdater {
         }
     }
 
+    private static func stagingKey(path: String, transferId: String?) -> String {
+        transferId.map { "\(path)\0\($0)" } ?? path
+    }
+
     public func commitFile(_ path: String, mode: UInt16?) async throws {
+        _ = try await commitFile(path, mode: mode, transferId: nil, digest: false)
+    }
+
+    public func commitFile(_ path: String, mode: UInt16?, transferId: String?, digest: Bool) async throws
+        -> GuestFileDigest?
+    {
         try await answer("file/commit")
         note("commit \(path)")
-        try state.withLock { state in
+        return try state.withLock { state in
             if state.rejectsFileCommit {
                 throw ServiceError.guestRequestFailed("unknown method file/commit")
             }
-            guard let staged = state.stagedFiles.removeValue(forKey: path) else {
+            let key = Self.stagingKey(path: path, transferId: transferId)
+            guard let staged = state.stagedFiles.removeValue(forKey: key) else {
                 throw ServiceError.guestRequestFailed("cannot commit \(path): no staged file")
             }
             state.files[path] = staged
-            if let owner = state.stagedOwners.removeValue(forKey: path) {
+            if let owner = state.stagedOwners.removeValue(forKey: key) {
                 state.owners[path] = owner
             }
+            guard digest else { return nil }
+            let hash = SHA256.hash(data: staged).map { String(format: "%02x", $0) }.joined()
+            return GuestFileDigest(size: UInt64(staged.count), sha256: hash)
         }
     }
 
     public func stagedFile(_ path: String) -> Data? {
-        state.withLock { $0.stagedFiles[path] }
+        state.withLock { state in
+            state.stagedFiles[path] ?? state.stagedFiles.first(where: { $0.key.hasPrefix("\(path)\0") })?.value
+        }
     }
 
     public func setRejectsStagedWrites(_ rejects: Bool) {

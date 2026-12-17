@@ -616,6 +616,36 @@ extension VirtualMachineSupervisorTests {
             ])
     }
 
+    @Test func sessionSnapshotTrimRespectsLowerPolicyKeep() async throws {
+        let supervisor = makeSupervisor()
+        var machine = try await createMachine(in: supervisor)
+        var policy = machine.snapshotPolicy
+        policy.keep = 1
+        _ = try await supervisor.change(.snapshotPolicy(SnapshotPolicyEdit(policy)), of: machine.name)
+        machine.snapshotPolicy = policy
+
+        for minute in 0..<4 {
+            let start = Date(timeIntervalSince1970: TimeInterval(2_000 + minute * 60))
+            let mark = AgentSessionMark(
+                clientKey: "k", clientName: "claude-code",
+                session: .process(MachineOwner(processIdentifier: Int32(200 + minute), startedAt: start)),
+                startedAt: start,
+                endedAt: start + 30)
+            try await store.commitSnapshot(
+                SnapshotRecord(
+                    name: "p\(minute)", createdAt: start, includesMemory: false, origin: .agentSession(mark),
+                    hardware: machine.hardware, isKept: minute == 0),
+                screen: nil, of: machine.id)
+        }
+
+        await library.trimSessionSnapshots(of: machine)
+
+        #expect(
+            try await supervisor.snapshots(of: "dev", includingReclaimableBytes: false).map(\.record.name) == [
+                "p0", "p3",
+            ])
+    }
+
     // MARK: - Settings
 
     @Test func changesProcessorsAndMemoryOfAStoppedMachine() async throws {

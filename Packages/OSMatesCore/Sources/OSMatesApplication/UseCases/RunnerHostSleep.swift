@@ -95,6 +95,7 @@ extension VirtualMachineRunner {
         clockFellBehind()
         startClockStep()
         startReadinessCheck()
+        startShareMount()
     }
 
     func releaseSleepHold(of machine: any RunningMachine) async {

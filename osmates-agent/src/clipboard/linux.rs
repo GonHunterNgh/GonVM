@@ -13,6 +13,8 @@ use crate::users::Account;
 
 const TOOL_WAIT: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(200);
+// Back off Linux clipboard polling while unchanged to avoid 5 subprocess spawns/sec when idle.
+const MAX_POLL: Duration = Duration::from_millis(1000);
 const MAX_TYPES: usize = 64 * 1024;
 // KDE's mark, which password managers such as KeePassXC offer beside a password; wl-paste --watch calls it sensitive.
 const PASSWORD_HINT: &[u8] = b"x-kde-passwordManagerHint";
@@ -283,6 +285,7 @@ fn watch_with(
 ) -> Result<Value, RpcError> {
     let until = Instant::now() + Duration::from_millis(params.wait_ms);
     let mut first = true;
+    let mut interval = POLL;
     loop {
         let deadline = if first {
             Instant::now() + TOOL_WAIT
@@ -296,10 +299,16 @@ fn watch_with(
             state.refresh(&session, deadline.min(Instant::now() + TOOL_WAIT))?;
             state.describe(&session)
         };
-        if result["sequence"].as_u64() != params.after || Instant::now() + POLL >= until {
+        let now = Instant::now();
+        if result["sequence"].as_u64() != params.after || now >= until {
             return Ok(result);
         }
-        std::thread::sleep(POLL);
+        let sleep_for = interval.min(until.saturating_duration_since(now));
+        if sleep_for.is_zero() {
+            return Ok(result);
+        }
+        std::thread::sleep(sleep_for);
+        interval = (interval * 2).min(MAX_POLL);
     }
 }
 

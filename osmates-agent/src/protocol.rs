@@ -59,17 +59,21 @@ pub fn read_message_within(
     max_data: usize,
 ) -> io::Result<Option<Message>> {
     let mut header = [0u8; 8];
-    let first = loop {
-        match reader.read(&mut header[..1]) {
-            Ok(count) => break count,
+    let mut filled = 0;
+    while filled < header.len() {
+        match reader.read(&mut header[filled..]) {
+            Ok(0) if filled == 0 => return Ok(None),
+            Ok(0) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    "failed to fill whole header",
+                ));
+            }
+            Ok(count) => filled += count,
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
             Err(error) => return Err(error),
         }
-    };
-    if first == 0 {
-        return Ok(None);
     }
-    reader.read_exact(&mut header[1..])?;
     let json = u32::from_be_bytes([header[0], header[1], header[2], header[3]]) as usize;
     let data = u32::from_be_bytes([header[4], header[5], header[6], header[7]]) as usize;
     if json == 0 || json > max_json || data > max_data {

@@ -129,7 +129,7 @@ pub fn claim() -> Result<Claim, RpcError> {
 
 // After the open's answer: the host's answers and the Mac's search domains until the connection ends or breaks its
 // protocol. The queries it leaves get SERVFAIL.
-pub fn run(claim: Claim, mut file: File) {
+pub fn run(claim: Claim, mut file: File, buffered: &[u8]) {
     let Ok(writer) = file.try_clone() else {
         return;
     };
@@ -142,14 +142,20 @@ pub fn run(claim: Claim, mut file: File) {
     }
     let mut inbox = Inbox::default();
     let mut buffer = vec![0u8; 16 * 1024];
+    let mut pending = buffered;
     let reason: String = 'reading: loop {
-        let count = match file.read(&mut buffer) {
-            Ok(0) => break "the host closed it".into(),
-            Ok(count) => count,
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-            Err(error) => break error.to_string(),
+        let slice = if !pending.is_empty() {
+            std::mem::take(&mut pending)
+        } else {
+            let count = match file.read(&mut buffer) {
+                Ok(0) => break "the host closed it".into(),
+                Ok(count) => count,
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                Err(error) => break error.to_string(),
+            };
+            &buffer[..count]
         };
-        let frames = match inbox.push(&buffer[..count]) {
+        let frames = match inbox.push(slice) {
             Ok(frames) => frames,
             Err(reason) => break reason,
         };

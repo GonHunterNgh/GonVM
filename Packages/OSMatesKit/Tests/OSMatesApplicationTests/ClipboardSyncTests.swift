@@ -573,4 +573,20 @@ final class Hook: Sendable {
         try await eventually(every: .milliseconds(5)) { pasteboard.writes.count == 1 }
         #expect(pasteboard.writes.first?.content == ClipboardContent(text: "after the reconnection"))
     }
+
+    @Test func clearsTransientFailureAndResumesWatchingOnFocusOrResume() async throws {
+        let sync = await makeSync()
+        guest.clipboardRefusal = .guestRequestFailed("temporary desktop glitch")
+        await sync.paste(pasted(ClipboardContent(text: "x"), changeCount: 11))
+        #expect(await sync.status.channel == .failed("The guest agent could not carry out the request: temporary desktop glitch"))
+
+        guest.clipboardRefusal = nil
+        await sync.windowBecameKey()
+        #expect(await sync.status.channel == .ready(user: "me"))
+        try await settle()
+
+        guest.copyInGuest(ClipboardContent(text: "recovered"))
+        try await eventually(every: .milliseconds(5)) { pasteboard.writes.count == 1 }
+        #expect(pasteboard.writes.first?.content == ClipboardContent(text: "recovered"))
+    }
 }

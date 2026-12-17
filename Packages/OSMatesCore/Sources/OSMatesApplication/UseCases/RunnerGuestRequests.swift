@@ -42,8 +42,14 @@ extension VirtualMachineRunner {
             return .fileChunk(try await agent.read(path, offset: offset, length: length))
         case .writeFile(let chunk):
             try await agent.write(chunk)
+            if chunk.staged, chunk.truncates, let transferId = chunk.transferId {
+                stagedFileTransfers[chunk.path, default: []].append(transferId)
+            }
         case .commitFile(let path, let mode):
-            try await agent.commitFile(path, mode: mode)
+            let transferId = takeStagedTransferID(for: path)
+            if let digest = try await agent.commitFile(path, mode: mode, transferId: transferId, digest: true) {
+                return .fileDigest(digest)
+            }
         case .fileStatus(let path):
             return .fileStatus(try await agent.status(ofFile: path))
         case .fileDigest(let path):

@@ -1,7 +1,7 @@
 // UI Automation through the `windows` crate, on a thread of its own in the COM multithreaded apartment that owns no
 // window, as Microsoft asks of a client that may reach its own UI; the windows and processes through windows-sys.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::ffi::c_void;
 use std::marker::PhantomData;
 use std::ptr;
@@ -17,10 +17,10 @@ use windows::Win32::System::Com::{
 use windows::Win32::System::Variant::{VARIANT, VT_BOOL, VT_BSTR, VT_I4, VT_R8};
 use windows::Win32::UI::Accessibility::{
     AutomationElementMode_Full, CUIAutomation8, IUIAutomation2, IUIAutomationCacheRequest,
-    IUIAutomationElement, IUIAutomationExpandCollapsePattern, IUIAutomationInvokePattern,
-    IUIAutomationRangeValuePattern, IUIAutomationScrollItemPattern,
+    IUIAutomationCondition, IUIAutomationElement, IUIAutomationExpandCollapsePattern,
+    IUIAutomationInvokePattern, IUIAutomationRangeValuePattern, IUIAutomationScrollItemPattern,
     IUIAutomationSelectionItemPattern, IUIAutomationTextPattern, IUIAutomationTogglePattern,
-    IUIAutomationTreeWalker, IUIAutomationValuePattern, TreeScope_Element,
+    IUIAutomationTreeWalker, IUIAutomationValuePattern, TreeScope_Children, TreeScope_Element,
     UIA_E_ELEMENTNOTAVAILABLE, UIA_E_ELEMENTNOTENABLED, UIA_E_NOTSUPPORTED, UIA_E_TIMEOUT,
     UIA_ExpandCollapseExpandCollapseStatePropertyId, UIA_ExpandCollapsePatternId,
     UIA_InvokePatternId, UIA_IsDialogPropertyId, UIA_IsExpandCollapsePatternAvailablePropertyId,
@@ -73,6 +73,8 @@ const MAX_WINDOWS: usize = 4096;
 const PROBE_MS: u32 = 250;
 const CONNECTION_MS: u64 = 2000;
 const TRANSACTION_MS: u64 = 3000;
+// Quantize UIA timeout updates above 100 ms to avoid firing two COM setters on every node.
+const TIMEOUT_STEP_MS: u64 = 100;
 // When UI Automation's ConnectionTimeout ends a call on a hung window it answers HRESULT_FROM_WIN32(ERROR_TIMEOUT).
 const WIN32_TIMEOUT: u32 = HRESULT::from_win32(ERROR_TIMEOUT.0).0 as u32;
 const ACCESS_DENIED: u32 = E_ACCESSDENIED.0 as u32;
@@ -299,15 +301,40 @@ impl Drop for Apartment {
 pub struct Uia {
     automation: IUIAutomation2,
     walker: IUIAutomationTreeWalker,
+    control_view: IUIAutomationCondition,
     cache: IUIAutomationCacheRequest,
     deadline: Instant,
     timeouts: Option<(u32, u32)>,
+    budget: u32,
+    pending_siblings: HashMap<
+        usize,
+        (
+            IUIAutomationElement,
+            VecDeque<(IUIAutomationElement, Props<Detail>)>,
+        ),
+    >,
     focused: Option<IUIAutomationElement>,
     own_integrity: u32,
     // One snapshot per request names every process, also those that cannot be opened, as dwm.exe.
     apps: Option<HashMap<u32, String>>,
     // Last, so the COM objects above are released before the thread leaves the MTA.
     _apartment: Apartment,
+}
+
+fn timeout_bucket(left_ms: u64, most: u64) -> (u32, u32) {
+    let capped = left_ms.min(most);
+    let bucketed = if capped <= TIMEOUT_STEP_MS {
+        capped
+    } else {
+        capped
+            .div_ceil(TIMEOUT_STEP_MS)
+            .saturating_mul(TIMEOUT_STEP_MS)
+            .min(most)
+    };
+    (
+        bucketed.clamp(1, CONNECTION_MS) as u32,
+        bucketed.clamp(1, TRANSACTION_MS) as u32,
+    )
 }
 
 impl Uia {
@@ -329,12 +356,16 @@ impl Uia {
             cache.SetTreeScope(TreeScope_Element)?;
             cache.SetAutomationElementMode(AutomationElementMode_Full)?;
             let walker = automation.ControlViewWalker()?;
+            let control_view = automation.ControlViewCondition()?;
             Ok(Uia {
                 automation,
                 walker,
+                control_view,
                 cache,
                 deadline: Instant::now(),
                 timeouts: None,
+                budget: u32::MAX,
+                pending_siblings: HashMap::new(),
                 focused: None,
                 own_integrity,
                 apps: None,
@@ -354,20 +385,22 @@ impl Uia {
         if left.is_zero() {
             return Err(Fault::TimedOut);
         }
-        let left = (left.as_micros().div_ceil(1000) as u64).min(most);
-        let timeouts = (
-            left.clamp(1, CONNECTION_MS) as u32,
-            left.clamp(1, TRANSACTION_MS) as u32,
-        );
-        if self.timeouts != Some(timeouts) {
+        let left_ms = left.as_micros().div_ceil(1000) as u64;
+        let timeouts = timeout_bucket(left_ms, most);
+        let prev = self.timeouts;
+        if prev != Some(timeouts) {
             // SAFETY: the client is valid; both are plain setters.
             unsafe {
-                self.automation
-                    .SetConnectionTimeout(timeouts.0)
-                    .map_err(|error| fault(&error))?;
-                self.automation
-                    .SetTransactionTimeout(timeouts.1)
-                    .map_err(|error| fault(&error))?;
+                if prev.is_none_or(|(conn, _)| conn != timeouts.0) {
+                    self.automation
+                        .SetConnectionTimeout(timeouts.0)
+                        .map_err(|error| fault(&error))?;
+                }
+                if prev.is_none_or(|(_, tx)| tx != timeouts.1) {
+                    self.automation
+                        .SetTransactionTimeout(timeouts.1)
+                        .map_err(|error| fault(&error))?;
+                }
             }
             self.timeouts = Some(timeouts);
         }
@@ -700,8 +733,14 @@ impl Source for Uia {
 
     fn set_deadline(&mut self, deadline: Instant) {
         self.deadline = deadline;
+        self.budget = u32::MAX;
+        self.pending_siblings.clear();
         self.focused = None;
         self.apps = None;
+    }
+
+    fn set_budget(&mut self, elements: u32) {
+        self.budget = elements;
     }
 
     fn display(&mut self) -> Result<Option<Bounds>, Fault> {
@@ -783,18 +822,65 @@ impl Source for Uia {
         node: &IUIAutomationElement,
     ) -> Result<Option<(IUIAutomationElement, Props<Detail>)>, Fault> {
         self.arm()?;
-        // SAFETY: as above.
-        let child = optional(unsafe {
-            self.walker
-                .GetFirstChildElementBuildCache(node, &self.cache)
-        })?;
-        Ok(child.map(|child| self.cached(child)))
+        // Batch direct control-view children in a single cross-process COM call, falling back to
+        // single-node walking if the provider times out or rejects FindAllBuildCache.
+        // SAFETY: `node`, `control_view` and `cache` are valid COM objects in the MTA.
+        match unsafe { node.FindAllBuildCache(TreeScope_Children, &self.control_view, &self.cache) }
+        {
+            Ok(array) => {
+                // SAFETY: `array` is valid.
+                let count = unsafe { array.Length() }.unwrap_or(0).max(0) as usize;
+                if count == 0 {
+                    return Ok(None);
+                }
+                let cap = (self.budget as usize).saturating_add(1).min(count);
+                let mut children = VecDeque::with_capacity(cap.min(64));
+                for index in 0..cap {
+                    // SAFETY: `index < count` and each element was built with `self.cache`.
+                    if let Ok(element) = unsafe { array.GetElement(index as i32) } {
+                        children.push_back(self.cached(element));
+                    }
+                }
+                let Some(first) = children.pop_front() else {
+                    return Ok(None);
+                };
+                if self.pending_siblings.len() < MAX_WINDOWS {
+                    let key = first.0.as_raw() as usize;
+                    self.pending_siblings
+                        .insert(key, (first.0.clone(), children));
+                }
+                Ok(Some(first))
+            }
+            Err(error) => {
+                let err = fault(&error);
+                if matches!(err, Fault::Gone | Fault::Denied) {
+                    return Err(err);
+                }
+                self.arm()?;
+                // SAFETY: as above.
+                let child = optional(unsafe {
+                    self.walker
+                        .GetFirstChildElementBuildCache(node, &self.cache)
+                })?;
+                Ok(child.map(|child| self.cached(child)))
+            }
+        }
     }
 
     fn next_sibling(
         &mut self,
         node: &IUIAutomationElement,
     ) -> Result<Option<(IUIAutomationElement, Props<Detail>)>, Fault> {
+        if let Some((_kept, mut rest)) = self.pending_siblings.remove(&(node.as_raw() as usize)) {
+            let Some(next) = rest.pop_front() else {
+                return Ok(None);
+            };
+            if self.pending_siblings.len() < MAX_WINDOWS {
+                let key = next.0.as_raw() as usize;
+                self.pending_siblings.insert(key, (next.0.clone(), rest));
+            }
+            return Ok(Some(next));
+        }
         self.arm()?;
         // SAFETY: as above.
         let sibling = optional(unsafe {

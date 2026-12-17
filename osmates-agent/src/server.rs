@@ -1,4 +1,4 @@
-use std::io::{Read, Write};
+use std::io::{BufReader, Read, Write};
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -149,6 +149,7 @@ fn serve_with(
     clipboard::STAGES.open(connection);
     serve_connection(updates, connection, reader, writer, capture);
     clipboard::STAGES.close(connection);
+    files::HANDLES.close_connection(connection);
     // A request this connection took and did not answer waits for a newer connection's notice (ADR-0131).
     host::HOST.closed(connection);
     updates.close(connection);
@@ -157,7 +158,7 @@ fn serve_with(
 fn serve_connection(
     updates: &'static Updates,
     connection: u64,
-    mut reader: impl Read,
+    reader: impl Read,
     writer: impl Write + Send + 'static,
     #[cfg_attr(
         not(any(target_os = "linux", target_os = "macos")),
@@ -165,6 +166,7 @@ fn serve_connection(
     )]
     mut capture: Option<CaptureEnd>,
 ) {
+    let mut reader = BufReader::with_capacity(64 * 1024, reader);
     let writer = Arc::new(Mutex::new(writer));
     let in_flight = Arc::new(AtomicUsize::new(0));
     let mut greeting = Greeting::None;
@@ -284,6 +286,11 @@ fn serve_connection(
                             RpcError::BUSY,
                             "a capture connection opens with no other request in progress",
                         ))
+                    } else if !reader.buffer().is_empty() {
+                        Err(RpcError::new(
+                            RpcError::BUSY,
+                            "a capture connection must wait for its reply before sending capture data",
+                        ))
                     } else {
                         capture.take().map(|end| (open, end)).ok_or_else(|| {
                             RpcError::new(
@@ -328,8 +335,9 @@ fn serve_connection(
             match outcome {
                 Ok(claim) => {
                     if let Some(end) = capture.take() {
+                        let buffered = reader.buffer().to_vec();
                         send(&writer, &id, &Ok((json!({}), Vec::new())));
-                        crate::input::run(claim, end);
+                        crate::input::run(claim, end, &buffered);
                         return;
                     }
                 }
@@ -362,8 +370,9 @@ fn serve_connection(
             match outcome {
                 Ok(claim) => {
                     if let Some(end) = capture.take() {
+                        let buffered = reader.buffer().to_vec();
                         send(&writer, &id, &Ok((json!({}), Vec::new())));
-                        crate::dns::run(claim, end);
+                        crate::dns::run(claim, end, &buffered);
                         return;
                     }
                 }
@@ -435,9 +444,9 @@ fn dispatch(method: &str, params: Value, data: &[u8], connection: u64) -> Answer
         "process/wait" => answer(PROCESSES.wait(serde_json::from_value(params)?)),
         "process/signal" => done(PROCESSES.signal(serde_json::from_value(params)?)),
         "process/release" => done(PROCESSES.release(serde_json::from_value(params)?)),
-        "file/read" => answer_with(files::read(serde_json::from_value(params)?)),
-        "file/write" => done(files::write(serde_json::from_value(params)?, data)),
-        "file/commit" => done(files::commit(serde_json::from_value(params)?)),
+        "file/read" => answer_with(files::read_on(connection, serde_json::from_value(params)?)),
+        "file/write" => done(files::write_on(connection, serde_json::from_value(params)?, data)),
+        "file/commit" => answer(files::commit_on(connection, serde_json::from_value(params)?)),
         "file/stat" => answer(files::stat(serde_json::from_value(params)?)),
         "file/digest" => answer(files::digest(serde_json::from_value(params)?)),
         "disk/flush" => no_params(params).and_then(|()| done(disks::flush())),
@@ -1269,6 +1278,33 @@ mod tests {
         let commit_resp = host.call("file/commit", json!({ "path": target, "mode": 0o600 }));
         assert_eq!(commit_resp["result"], json!({}));
         assert_eq!(std::fs::read(&target).unwrap(), b"hello rpc");
+
+        // transferId + commit digest round-trip over RPC.
+        let (tx_w1, _) = host.call_with(
+            "file/write",
+            json!({ "path": target, "offset": 0, "truncate": true, "staged": true, "transferId": "tx1" }),
+            b"abc",
+        );
+        assert_eq!(tx_w1["result"], json!({}));
+        let tx_commit = host.call(
+            "file/commit",
+            json!({ "path": target, "transferId": "tx1", "digest": true }),
+        );
+        assert_eq!(tx_commit["result"]["digest"]["size"], 3);
+        assert_eq!(
+            tx_commit["result"]["digest"]["sha256"],
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        // Pipelined reads over BufReader all arrive intact.
+        let r1 = host.send("file/read", json!({ "path": target, "offset": 0, "length": 1, "transferId": "rx1" }));
+        let r2 = host.send("file/read", json!({ "path": target, "offset": 1, "length": 2, "transferId": "rx1" }));
+        let mut got = std::collections::BTreeMap::new();
+        for _ in 0..2 {
+            let (resp, bytes) = host.receive();
+            got.insert(resp["id"].as_u64().unwrap(), bytes);
+        }
+        assert_eq!(got.get(&r1).map(Vec::as_slice), Some(&b"a"[..]));
+        assert_eq!(got.get(&r2).map(Vec::as_slice), Some(&b"bc"[..]));
         let _ = std::fs::remove_file(&target);
 
         let (bad_metrics, _) = host.call_with("metrics/read", json!({}), b"x");

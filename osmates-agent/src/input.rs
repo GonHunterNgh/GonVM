@@ -89,7 +89,7 @@ pub fn claim() -> Result<Claim, RpcError> {
 
 // After the open's answer: the lights now, then the host's events until the connection ends or sends one the devices
 // don't have.
-pub fn run(claim: Claim, mut file: File) {
+pub fn run(claim: Claim, mut file: File, buffered: &[u8]) {
     {
         let mut shared = shared();
         let mut carrier = file.try_clone().ok();
@@ -103,14 +103,20 @@ pub fn run(claim: Claim, mut file: File) {
     let mut held = Held::default();
     let mut touched = [false; 2];
     let mut buffer = [0u8; 4096];
+    let mut pending = buffered;
     'reading: loop {
-        let count = match file.read(&mut buffer) {
-            Ok(0) => break,
-            Ok(count) => count,
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-            Err(_) => break,
+        let slice = if !pending.is_empty() {
+            std::mem::take(&mut pending)
+        } else {
+            let count = match file.read(&mut buffer) {
+                Ok(0) => break,
+                Ok(count) => count,
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                Err(_) => break,
+            };
+            &buffer[..count]
         };
-        for event in inbox.push(&buffer[..count]) {
+        for event in inbox.push(slice) {
             match route(event) {
                 Ok(Route::To(device)) => {
                     if let Err(error) = devices.write(device, event) {

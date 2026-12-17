@@ -29,6 +29,23 @@ import Testing
         #expect(setup.control.guest.answered.filter { $0 == "file/commit" }.count == 1)
     }
 
+    @Test func writeFileWithDigestReturnsCommitDigestWithoutExtraDigestRPC() async throws {
+        let setup = try await Self.runningSupervisor()
+        let contents = Data("hello-commit-digest".utf8)
+        var pieces = [contents].makeIterator()
+
+        let result = try await setup.supervisor.writeFileWithDigest("/remote/digested.txt", mode: 0o644, in: setup.id) {
+            pieces.next()
+        }
+
+        let digest = try #require(result.digest)
+        #expect(result.bytes == UInt64(contents.count))
+        #expect(digest.size == UInt64(contents.count))
+        #expect(digest.sha256.count == 64)
+        #expect(setup.control.guest.answered.filter { $0 == "file/commit" }.count == 1)
+        #expect(!setup.control.guest.answered.contains("file/digest"))
+    }
+
     @Test func fallsBackToLegacyDirectWriteWhenAgentRejectsStagedField() async throws {
         let setup = try await Self.runningSupervisor()
         setup.control.guest.setRejectsStagedWrites(true)

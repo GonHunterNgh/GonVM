@@ -292,6 +292,15 @@ public actor VirtualMachineRunner {
     var videoRoomWatch: Task<Void, Never>?
     // What the guest sees of the machine's shares (ADR-0043).
     var shareStatuses: [ShareStatus] = []
+    // Active transfer IDs for staged writes awaiting `file/commit`, keyed by guest path.
+    var stagedFileTransfers: [String: [String]] = [:]
+
+    func takeStagedTransferID(for path: String) -> String? {
+        guard var ids = stagedFileTransfers[path], !ids.isEmpty else { return nil }
+        let id = ids.removeFirst()
+        stagedFileTransfers[path] = ids.isEmpty ? nil : ids
+        return id
+    }
     let discImages: (any DiscImages)?
     var discs = DiscState()
     // The USB devices macOS gives OSMates, which this run follows (ADR-0191).
@@ -950,6 +959,7 @@ public actor VirtualMachineRunner {
         await report(.running, detail: shutDownRequest == nil ? nil : Self.shutDownRequested)
         startClockStep()
         resumeReadinessCheck()
+        startShareMount()
         await takeUpHeldDisplay()
         await attachRemembered()
     }

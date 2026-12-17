@@ -25,7 +25,6 @@ pub struct MountParams {
     names: Vec<String>,
     // Windows mounts nothing itself.
     #[serde(default)]
-    #[cfg_attr(all(windows, not(test)), expect(dead_code))]
     force: bool,
 }
 
@@ -102,12 +101,22 @@ pub fn mount(params: MountParams) -> Result<Mount, RpcError> {
     }
     #[cfg(windows)]
     {
-        // virtiofs.exe mounts the drive by itself; the host reads where.
+        // virtiofs.exe mounts the drive via WinFsp; if missing or force-remounted, self-heal VirtioFsSvc.
+        if !params.force
+            && let Some(root) = crate::info::shares_root()
+        {
+            return Ok(Mount {
+                mounted: true,
+                root: Some(root),
+                remounted: false,
+            });
+        }
+        let healed = platform::ensure_virtiofs(params.force);
         let root = crate::info::shares_root();
         Ok(Mount {
             mounted: root.is_some(),
+            remounted: healed && root.is_some(),
             root,
-            remounted: false,
         })
     }
 }
@@ -888,17 +897,95 @@ mod platform {
 #[cfg(windows)]
 mod platform {
     use std::io;
+    use std::ptr;
+    use std::thread;
+    use std::time::{Duration, Instant};
 
-    use windows_sys::Win32::Foundation::{CloseHandle, FILETIME, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Foundation::{
+        CloseHandle, ERROR_SERVICE_ALREADY_RUNNING, FILETIME, INVALID_HANDLE_VALUE,
+    };
     use windows_sys::Win32::Storage::FileSystem::{
         BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_FLAG_BACKUP_SEMANTICS,
         FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
         FILE_SHARE_WRITE, FILE_WRITE_ATTRIBUTES, GetFileInformationByHandle, OPEN_EXISTING,
         SetFileTime,
     };
+    use windows_sys::Win32::System::Services::{
+        CloseServiceHandle, ControlService, OpenSCManagerW, OpenServiceW, QueryServiceStatus,
+        SC_MANAGER_CONNECT, SERVICE_CONTROL_STOP, SERVICE_QUERY_STATUS, SERVICE_RUNNING,
+        SERVICE_START, SERVICE_START_PENDING, SERVICE_STATUS, SERVICE_STOP, SERVICE_STOPPED,
+        StartServiceW,
+    };
 
     use super::{Outcome, ReplayItem};
     use crate::service::wide;
+
+    const VIRTIOFS_SERVICE: &str = "VirtioFsSvc";
+    const SERVICE_WAIT: Duration = Duration::from_secs(3);
+    const SERVICE_POLL: Duration = Duration::from_millis(150);
+
+    // Starts VirtioFsSvc when stopped (or restarts it on forced remount) and waits briefly for the share drive.
+    // Returns true when the service was restarted/started to recover the mount.
+    pub fn ensure_virtiofs(restart: bool) -> bool {
+        // SAFETY: null machine/database names open the local active SCM database.
+        let scm = unsafe { OpenSCManagerW(ptr::null(), ptr::null(), SC_MANAGER_CONNECT) };
+        if scm.is_null() {
+            return false;
+        }
+        let name = wide(VIRTIOFS_SERVICE);
+        let access = SERVICE_QUERY_STATUS | SERVICE_START | if restart { SERVICE_STOP } else { 0 };
+        // SAFETY: `scm` is valid and `name` is NUL-terminated.
+        let svc = unsafe { OpenServiceW(scm, name.as_ptr(), access) };
+        if svc.is_null() {
+            // SAFETY: `scm` is open.
+            unsafe { CloseServiceHandle(scm) };
+            return false;
+        }
+        let mut status = SERVICE_STATUS::default();
+        // SAFETY: `svc` is open and `status` is valid.
+        let queried = unsafe { QueryServiceStatus(svc, &mut status) } != 0;
+        let mut acted = false;
+        if queried && restart && status.dwCurrentState != SERVICE_STOPPED {
+            let mut stop_status = SERVICE_STATUS::default();
+            // SAFETY: `svc` was opened with SERVICE_STOP.
+            let _ = unsafe { ControlService(svc, SERVICE_CONTROL_STOP, &mut stop_status) };
+            let deadline = Instant::now() + SERVICE_WAIT;
+            while Instant::now() < deadline {
+                if unsafe { QueryServiceStatus(svc, &mut status) } == 0
+                    || status.dwCurrentState == SERVICE_STOPPED
+                {
+                    break;
+                }
+                thread::sleep(SERVICE_POLL);
+            }
+        }
+        let needs_start = !queried
+            || restart
+            || (status.dwCurrentState != SERVICE_RUNNING
+                && status.dwCurrentState != SERVICE_START_PENDING);
+        if needs_start {
+            // SAFETY: `svc` was opened with SERVICE_START; null args start with defaults.
+            let started = unsafe { StartServiceW(svc, 0, ptr::null()) } != 0
+                || io::Error::last_os_error().raw_os_error()
+                    == Some(ERROR_SERVICE_ALREADY_RUNNING as i32);
+            if started {
+                acted = true;
+                let deadline = Instant::now() + SERVICE_WAIT;
+                while Instant::now() < deadline {
+                    if crate::info::shares_root().is_some() {
+                        break;
+                    }
+                    thread::sleep(SERVICE_POLL);
+                }
+            }
+        }
+        // SAFETY: both handles are open.
+        unsafe {
+            CloseServiceHandle(svc);
+            CloseServiceHandle(scm);
+        }
+        acted
+    }
 
     // Seconds from 1601, where FILETIME counts from, to 1970.
     const EPOCH_DIFFERENCE: i64 = 11_644_473_600;
