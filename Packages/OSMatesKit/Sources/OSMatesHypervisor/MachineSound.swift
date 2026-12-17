@@ -75,6 +75,11 @@ final class MachineSound: @unchecked Sendable {
         .nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)))
     }
 
+    // Whether the guest is actively playing or capturing audio, so TimerWake keeps crisp timing.
+    var isActive: Bool {
+        lock.withLock { gate.isOpen || wantsInput || output != nil || input != nil }
+    }
+
     // What the window shows from the start.
     func announce() {
         publish()

@@ -114,6 +114,25 @@ import Testing
         }
     }
 
+    @Test func supportsBarrierSynchronizationMode() throws {
+        try withFile(size: 8192) { url in
+            let standard = try FileBlockStorage(url: url, readOnly: false)
+            #expect(standard.synchronizationMode == .full)
+            #expect(standard.synchronize() == .done)
+            standard.close()
+
+            let barrier = try FileBlockStorage(url: url, readOnly: false, synchronization: .barrier)
+            #expect(barrier.synchronizationMode == .barrier)
+            let data = UnsafeMutableRawBufferPointer.allocate(byteCount: 4096, alignment: 4096)
+            defer { data.deallocate() }
+            data.initializeMemory(as: UInt8.self, repeating: 0x5A)
+            #expect(barrier.write(from: UnsafeRawBufferPointer(data), at: 0) == .done)
+            #expect(barrier.synchronize() == .done)
+            barrier.close()
+            #expect(try Data(contentsOf: url).prefix(4096) == Data(repeating: 0x5A, count: 4096))
+        }
+    }
+
     // Waiters that arrive after a change, while one sync runs, share the next.
     @Test func synchronizationGroupServesWaitersThatArrivedBeforeItStarted() {
         let storage = ScriptedBlockStorage()

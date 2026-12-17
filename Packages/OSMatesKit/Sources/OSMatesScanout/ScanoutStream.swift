@@ -82,13 +82,14 @@ public final class ScanoutStream: Sendable {
             state.read = generation
             // Asked under the lock, so that an update's barrier on the GPU's thread comes after it.
             source.read(width: state.width, height: state.height) { [weak self] pixels in
+                guard let stream = self else { return }
                 delivery.queue.async {
-                    let isStopped = self?.state.withLock { state in
+                    let isStopped = stream.state.withLock { state in
                         state.isReading = false
                         state.noted = .now
                         return state.isStopped
                     }
-                    guard isStopped == false, let pixels else { return }
+                    guard !isStopped, let pixels else { return }
                     delivery.take(pixels)
                 }
             }

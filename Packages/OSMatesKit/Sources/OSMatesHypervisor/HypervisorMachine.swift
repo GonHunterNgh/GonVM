@@ -92,7 +92,21 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     // A Linux guest's hvc0, and the installer's console input that answers its prompts (ADR-0223).
     private var virtioConsole: VirtioConsole?
     private var entropy: VirtioEntropy?
+    private var balloon: VirtioBalloon?
+    private var memoryReclaimer: HostMemoryReclaimer?
     private var consolePrompts: ConsolePrompts?
+    let performanceProfile: PerformanceProfile
+
+    static let activityTierNotification = Notification.Name("com.osmates.worker.activityTierDidChange")
+    static let windowsBalloonDefaultsKey = "EnableWindowsMemoryBalloon"
+
+    private struct ActivityState {
+        var workerWantsIdle = false
+        var agentDrives = false
+        var effectiveIdle = false
+    }
+    private let activityState = Mutex(ActivityState())
+    private let activityObserver = Mutex<(any NSObjectProtocol)?>(nil)
     private let guestAgent: HypervisorEngine.GuestAgentEndpoint?
     // The Mac's battery, which the battery and the AC adapter follow, notified through the event selector (ADR-0050).
     private let powerSource: HypervisorEngine.PowerSource
@@ -150,9 +164,11 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         camera: HypervisorEngine.CameraHost? = nil, makeSecurityKey: HypervisorEngine.SecurityKeyMaker? = nil,
         nestedVirtualization: (any NestedVirtualizationSupport)? = nil,
         linearTextures: (any LinearTextureSupport)? = nil, fastestScreenRate: HypervisorEngine.ScreenRate? = nil,
+        performanceProfile: PerformanceProfile = PerformanceProfileDefaults.current(),
         macOS: HostMacOS = .everyFeature
     ) throws {
         self.spec = spec
+        self.performanceProfile = performanceProfile
         self.macOS = macOS
         self.linearTextures = linearTextures
         self.fastestScreenRate = fastestScreenRate
@@ -209,6 +225,8 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     }
 
     deinit {
+        stopObservingWorkerActivity()
+        memoryReclaimer?.stop()
         for mapping in firmwareMappings {
             munmap(mapping.pointer, mapping.size)
         }
@@ -266,7 +284,8 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     // Writes nothing into guest memory: a restore reads the saved image into memory nothing touched (ADR-0064).
     // `accelerated` is the spec's 3D setting for a start, and for a restore the GPU the save had.
     private func build(
-        accelerated: Bool, restoring: Bool = false, tpmVolatileState volatileState: Data? = nil
+        accelerated: Bool, balloon wantsBalloon: Bool? = nil, restoring: Bool = false,
+        tpmVolatileState volatileState: Data? = nil
     ) async throws {
         // A start and a restore alike make the vCPUs and SMBIOS from the machine's processor (ADR-0096).
         guard let processor = boot.processor else { throw VirtualMachineSpecError.noProcessor }
@@ -286,7 +305,8 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         let screenRate = accelerated && spec.guestSystem == .windows ? await fastestScreenRate?() : nil
         let graphics = Self.acceleratedGraphics(
             for: spec, accelerated: accelerated, displays: displays.count, connected: connectedDisplays.count,
-            screenRate: screenRate, limits: limits, linearTextures: linearTextures, makeRenderer: makeGPURenderer)
+            screenRate: screenRate, limits: limits, linearTextures: linearTextures, makeRenderer: makeGPURenderer,
+            performanceProfile: performanceProfile)
         if restoring, accelerated, graphics == nil {
             throw MachineRestoreFailure.notRestored(
                 "its memory holds the GPU with 3D acceleration, which this run could not start; the log says why")
@@ -398,22 +418,30 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         }
         let diskSpecs = spec.disks
         let linuxDevices = transport == .socket
+        let hasBalloon = wantsBalloon ?? Self.balloonEnabled(
+            for: spec, linuxDevices: linuxDevices, diskCount: diskSpecs.count)
         guard
             let slots = PCISlots(
-                diskCount: diskSpecs.count, socket: linuxDevices, console: linuxDevices, entropy: linuxDevices)
+                diskCount: diskSpecs.count, socket: linuxDevices, console: linuxDevices, entropy: linuxDevices,
+                balloon: hasBalloon)
         else {
-            throw HypervisorError.unsupported("more than \(PCISlots.diskLimit - (linuxDevices ? 3 : 0)) disks")
+            let reserved = (linuxDevices ? 3 : 0) + (hasBalloon ? 1 : 0)
+            throw HypervisorError.unsupported("more than \(PCISlots.diskLimit - reserved) disks")
         }
         var functions: [Int: any PCIFunction & StatefulDevice] = [
             PCISlots.usb:
                 usbBelowRootPort ? PCIRootPort(below: usb, interruptLine: interruptLine(forSlot: PCISlots.usb)) : usb
         ]
+        let nvmeThreads = NVMeController.threadCount(forCPUCount: spec.cpuCount)
+        let diskSync: FileBlockStorage.SynchronizationMode = performanceProfile == .debugLight ? .barrier : .full
         for (index, disk) in diskSpecs.enumerated() {
             let controller = NVMeController(
-                memory: ram, storage: try FileBlockStorage(url: disk.image, readOnly: disk.readOnly),
+                memory: ram,
+                storage: try FileBlockStorage(url: disk.image, readOnly: disk.readOnly, synchronization: diskSync),
                 serial: "OSMATES\(index + 1)", namespaceUUID: identity.namespaceUUID(ofDisk: index),
                 subsystemUUID: identity.subsystemUUID(ofDisk: index),
                 interruptLine: interruptLine(forSlot: slots.disk(index)), sendMessage: sendMessage,
+                threadCount: nvmeThreads,
                 stalled: { [weak self] path in self?.holdForStorage(path, reason: .volumeFull(path: path)) },
                 recovered: { [weak self] in self?.releaseStorage(disk.image.path) })
             disks.append(controller)
@@ -510,6 +538,22 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             entropy = device
             functions[slot] = device
         }
+        if let slot = slots.balloon {
+            let device = VirtioBalloon(
+                memory: ram, powerManaged: virtioPowerManaged,
+                reclaim: { [guestRAM] offset, length in guestRAM.reclaim(offset: offset, length: length) },
+                reuse: { [guestRAM] offset, length in guestRAM.reuse(offset: offset, length: length) },
+                interruptLine: interruptLine(forSlot: slot), sendMessage: sendMessage)
+            balloon = device
+            functions[slot] = device
+        }
+        memoryReclaimer = HostMemoryReclaimer(
+            configuredMemorySize: spec.memorySize, guestSystem: spec.guestSystem,
+            applyTarget: { [weak balloon = self.balloon] target in balloon?.setTargetMemorySize(target) },
+            trimCaches: { [weak self] pressure in
+                self?.gpu?.trimMemory(aggressive: pressure != .normal)
+                self?.fileSystem?.trimMemory()
+            })
         let pci = PCIHost(devices: functions)
 
         // Written where vCPU 0 enters the firmware, by `start` and each reset, never by a restore.
@@ -664,7 +708,80 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             throw error
         }
         meter.start(cpus)
+        memoryReclaimer?.start()
+        observeWorkerActivity()
         threads.notify(queue: queue) { [self] in finish() }
+    }
+
+    // Linux guests include a built-in virtio_balloon driver; Windows guests do not bundle one yet, so Windows balloon
+    // attachment stays opt-in until a signed driver is installed (avoiding an Unknown PCI Device in Device Manager).
+    static func balloonEnabled(
+        for spec: VirtualMachineSpec, linuxDevices: Bool, diskCount: Int,
+        suiteName: String = PerformanceProfileDefaults.suiteName, fallback: UserDefaults = .standard
+    ) -> Bool {
+        let reserved = linuxDevices ? 3 : 0
+        guard diskCount <= PCISlots.diskLimit - reserved - 1 else { return false }
+        if linuxDevices { return true }
+        guard spec.guestSystem == .windows else { return false }
+        if Bundle.main.bundleIdentifier != suiteName,
+            let defaults = UserDefaults(suiteName: suiteName),
+            defaults.object(forKey: windowsBalloonDefaultsKey) != nil
+        {
+            return defaults.bool(forKey: windowsBalloonDefaultsKey)
+        }
+        return fallback.bool(forKey: windowsBalloonDefaultsKey)
+    }
+
+    private func observeWorkerActivity() {
+        activityObserver.withLock { slot in
+            guard slot == nil else { return }
+            slot = NotificationCenter.default.addObserver(
+                forName: Self.activityTierNotification, object: nil, queue: nil
+            ) { [weak self] notification in
+                guard let idle = notification.userInfo?["idle"] as? Bool else { return }
+                self?.setWorkerIdle(idle)
+            }
+        }
+    }
+
+    private func stopObservingWorkerActivity() {
+        if let observer = activityObserver.withLock({ slot -> (any NSObjectProtocol)? in
+            defer { slot = nil }
+            return slot
+        }) {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
+    func setWorkerIdle(_ idle: Bool) {
+        activityState.withLock { $0.workerWantsIdle = idle }
+        syncActivityTier()
+    }
+
+    private func noteUserActivity() {
+        let wasIdle = activityState.withLock { state -> Bool in
+            state.workerWantsIdle = false
+            return state.effectiveIdle
+        }
+        if wasIdle {
+            syncActivityTier()
+        }
+    }
+
+    private func syncActivityTier() {
+        let soundActive = sound.isActive
+        let transition = activityState.withLock { state -> Bool? in
+            let next = state.workerWantsIdle && !state.agentDrives && !soundActive
+            guard next != state.effectiveIdle else { return nil }
+            state.effectiveIdle = next
+            return next
+        }
+        guard let shouldIdle = transition else { return }
+        timerWake?.setIdle(shouldIdle)
+        for cpu in cpus {
+            cpu.setIdle(shouldIdle)
+        }
+        memoryReclaimer?.setIdle(shouldIdle)
     }
 
     func cpu(withAffinity mpidr: UInt64) -> VirtualCPU? {
@@ -802,6 +919,8 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     private static let tpmStateKey = "tpm"
 
     private func stopThreads() {
+        stopObservingWorkerActivity()
+        memoryReclaimer?.stop()
         meter.stop()
         timerWake?.stop()
         gate.stop()
@@ -810,6 +929,8 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     }
 
     private func finish() {
+        stopObservingWorkerActivity()
+        memoryReclaimer?.stop()
         powerSource.onChange(nil)
         tpm?.drain()
         // The disks, the GPU, the network device, the file system and the USB controller work off the vCPU threads, on
@@ -828,6 +949,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         socket?.stop()
         virtioConsole?.stop()
         entropy?.stop()
+        balloon?.stop()
         running.withLock { _ in network?.link }?.stop()
         hv_vm_destroy()
         // The daemon's commit, revert or next start reads the clock's last offset (ADR-0065), and the console's end.
@@ -884,7 +1006,8 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         gate.change { holds, _ in holds.holdForSnapshot() }
         do {
             try await build(
-                accelerated: saved.hasAcceleratedGPU, restoring: true, tpmVolatileState: saved.tpmVolatileState)
+                accelerated: saved.hasAcceleratedGPU, balloon: saved.hasBalloon, restoring: true,
+                tpmVolatileState: saved.tpmVolatileState)
             let read: Int
             let path: InterruptController.RestorePath
             let notifies: Bool
@@ -1064,9 +1187,11 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         socket?.quiesce()
         virtioConsole?.quiesce()
         entropy?.quiesce()
+        balloon?.quiesce()
     }
 
     private func resumeDevices() {
+        balloon?.resume()
         entropy?.resume()
         virtioConsole?.resume()
         socket?.resume()
@@ -1191,6 +1316,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
 
     // The frame is compared in the read whose size scales the points: the frame's display's, the first point's.
     public func perform(_ actions: [InputAction], shown frame: FrameID?) async throws {
+        noteUserActivity()
         let map = try checkFrame(of: actions, frame)
         try await input.perform(actions, map: map)
     }
@@ -1198,6 +1324,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     // In the read whose size scales the points, as the window's; each press, move and scroll's report inside the gate.
     public func performViewInput(_ actions: [InputAction], shown frame: FrameID?, deadline: InputDeadline) async throws
     {
+        noteUserActivity()
         let map = try checkFrame(of: actions, frame)
         try await input.perform(actions, map: map, deadline: deadline)
     }
@@ -1333,6 +1460,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
 
     // At the display's size, which the zoom's point is in.
     public func perform(_ windowPointer: WindowPointer) async throws {
+        noteUserActivity()
         switch windowPointer {
         case .mouse(let report):
             try await input.perform(report)
@@ -1394,6 +1522,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     }
 
     func windowInput(_ windowInput: WindowInput) {
+        noteUserActivity()
         windowInputContinuation.yield(windowInput)
     }
 
@@ -1577,11 +1706,14 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
 
     public func setSound(_ settings: SoundSettings) async throws {
         sound.set(settings)
+        syncActivityTier()
     }
 
     public func setAgentDrives(_ drives: Bool) async {
         sound.setAgentDrives(drives)
         camera.setAgentDrives(drives)
+        activityState.withLock { $0.agentDrives = drives }
+        syncActivityTier()
     }
 
     public func soundStatus() async -> SoundStatus? {

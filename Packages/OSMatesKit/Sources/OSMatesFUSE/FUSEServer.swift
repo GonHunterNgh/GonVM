@@ -23,6 +23,13 @@ public final class FUSEServer: @unchecked Sendable {
         }
     }
 
+    public enum SyncMode: Sendable, Equatable {
+        // F_BARRIERFSYNC orders APFS writes without stalling continuous sharing on a full controller flush.
+        case barrier
+        // F_FULLFSYNC flushes through the storage controller's write cache.
+        case full
+    }
+
     public static let maximumWrite = 1 << 20
     public static let maximumPages = maximumWrite / 4096
     // A WRITE of `maximumWrite`, the largest request; RENAME2's two names are far smaller.
@@ -32,8 +39,9 @@ public final class FUSEServer: @unchecked Sendable {
     static let validity: UInt64 = 1
     static let maximumReadahead: UInt32 = 1 << 20
 
-    private let lock = NSLock()
+    private let condition = NSCondition()
     private let limits: Limits
+    private let syncMode: SyncMode
     private let uid = getuid()
     private let gid = getgid()
     private var started = timespec()
@@ -49,12 +57,22 @@ public final class FUSEServer: @unchecked Sendable {
     private var nextNode: UInt64 = FUSE.rootID + 1
     private var directories: DescriptorCache
     private var handles: [UInt64: Handle] = [:]
+    // Handles released while an unlocked pread/pwrite/fsync is still using their descriptor.
+    private var closingHandles: [UInt64: Handle] = [:]
+    private var activeIOCount = 0
     private var nextHandle: UInt64 = 1
 
-    public init(limits: Limits = Limits()) {
+    public init(limits: Limits = Limits(), syncMode: SyncMode = .barrier) {
         self.limits = limits
+        self.syncMode = syncMode
         directories = DescriptorCache(capacity: limits.directoryDescriptors)
         clock_gettime(CLOCK_REALTIME, &started)
+    }
+
+    private func withLock<T, E: Error>(_ body: () throws(E) -> T) throws(E) -> T {
+        condition.lock()
+        defer { condition.unlock() }
+        return try body()
     }
 
     deinit {
@@ -72,16 +90,29 @@ public final class FUSEServer: @unchecked Sendable {
     // guest's requests wait: macOS may ask the person first.
     public func setShares(_ wanted: [SharedFolder], outside protected: [URL]) -> [ShareStatus] {
         let protected = protected.map(Self.volumePath)
-        let kept = lock.withLock { shares.values.map(\.folder) }
+        let kept = withLock { shares.values.map(\.folder) }
         var opened: [String: Result<OpenedFolder, ShareProblem>] = [:]
+        defer {
+            for result in opened.values {
+                if case .success(let folder) = result {
+                    close(folder.descriptor)
+                }
+            }
+        }
         for folder in wanted where !kept.contains(where: { $0.name == folder.name && $0.folder == folder.folder }) {
+            if case .success(let previous) = opened[folder.name] {
+                close(previous.descriptor)
+            }
             opened[folder.name] = Result { () throws(ShareProblem) in try Self.open(folder) }
         }
-        return lock.withLock {
+        return withLock {
             self.protected = protected
             for (id, share) in shares {
                 let isWanted = wanted.contains { $0.name == share.folder.name && $0.folder == share.folder.folder }
                 if isWanted, Self.path(of: share.descriptor).map(isProtected) == true {
+                    if case .success(let previous) = opened.removeValue(forKey: share.folder.name) {
+                        close(previous.descriptor)
+                    }
                     opened[share.folder.name] = .failure(.protected(share.folder.folder.path(percentEncoded: false)))
                     remove(id)
                 } else if !isWanted {
@@ -96,7 +127,7 @@ public final class FUSEServer: @unchecked Sendable {
                     continue
                 }
                 do throws(ShareProblem) {
-                    guard let result = opened[folder.name] else {
+                    guard let result = opened.removeValue(forKey: folder.name) else {
                         throw .cannotOpen(folder.folder.path(percentEncoded: false), "it changed meanwhile")
                     }
                     try add(folder, try result.get())
@@ -187,11 +218,12 @@ public final class FUSEServer: @unchecked Sendable {
         shares[id] = Share(folder: folder, slot: slot, descriptor: opened.descriptor, node: node)
     }
 
-    // Its files close, and its nodes go: what the guest still holds of it answers ENOENT.
+    // Its files close (or defer close until unlocked I/O ends), and its nodes go: what the guest still holds answers
+    // ENOENT.
     private func remove(_ id: UInt64) {
         guard let share = shares.removeValue(forKey: id) else { return }
         for (handle, entry) in handles where entry.share == id {
-            handles[handle]?.close()
+            handles[handle]?.closeOrDefer()
         }
         for (node, entry) in nodes where entry.share == id {
             directories.remove(node)
@@ -207,12 +239,12 @@ public final class FUSEServer: @unchecked Sendable {
     // Answers one request into `reply`, the room the driver left, and returns the reply's length: 0 for a request
     // that gets none, such as FORGET.
     public func handle(_ request: UnsafeRawBufferPointer, reply: UnsafeMutableRawBufferPointer) -> Int {
-        lock.withLock { process(request, reply: reply) }
+        withLock { process(request, reply: reply) }
     }
 
     // A device reset, DESTROY or the machine's end: the guest's nodes and open files go, the shares stay.
     public func endSession() {
-        lock.withLock { endSessionLocked() }
+        withLock { endSessionLocked() }
     }
 
     private func process(_ request: UnsafeRawBufferPointer, reply: UnsafeMutableRawBufferPointer) -> Int {
@@ -335,10 +367,20 @@ public final class FUSEServer: @unchecked Sendable {
     }
 
     private func endSessionLocked() {
+        for id in handles.keys {
+            handles[id]?.closeOrDefer()
+        }
+        while activeIOCount > 0 {
+            condition.wait()
+        }
         for var handle in handles.values {
             handle.close()
         }
+        for var handle in closingHandles.values {
+            handle.close()
+        }
         handles = [:]
+        closingHandles = [:]
         directories.removeAll()
         nodes = nodes.filter(\.value.isShareRoot).mapValues { node in
             var node = node
@@ -836,11 +878,26 @@ public final class FUSEServer: @unchecked Sendable {
         return descriptor
     }
 
+    // Reclaims dead handles left behind by removed shares when the handle table reaches `limits.handles`.
+    private func makeRoomForHandle() throws(FUSEFailure) {
+        if handles.count >= limits.handles {
+            let dead = handles.compactMap { id, handle in
+                handle.descriptor < 0 && handle.kind != .root && handle.activeIO == 0 ? id : nil
+            }
+            for id in dead {
+                handles.removeValue(forKey: id)
+            }
+        }
+        guard handles.count < limits.handles else { throw .tooManyFiles }
+    }
+
     private func newHandle(_ handle: Handle) throws(FUSEFailure) -> UInt64 {
-        guard handles.count < limits.handles else {
+        do {
+            try makeRoomForHandle()
+        } catch {
             var handle = handle
             handle.close()
-            throw .tooManyFiles
+            throw error
         }
         let id = nextHandle
         nextHandle += 1
@@ -849,7 +906,7 @@ public final class FUSEServer: @unchecked Sendable {
     }
 
     private func openReply(_ handle: UInt64) -> [UInt8] {
-        var writer = FUSEWriter()
+        var writer = FUSEWriter(capacity: 16)
         writer.u64(handle)
         writer.u32(0)
         writer.u32(0)
@@ -861,7 +918,7 @@ public final class FUSEServer: @unchecked Sendable {
         let node = try node(id)
         let writes = LinuxOpenFlags.writes(flags)
         if writes { try writable(node) }
-        guard handles.count < limits.handles else { throw .tooManyFiles }
+        try makeRoomForHandle()
         let open = LinuxOpenFlags.darwin(flags & ~(LinuxOpenFlags.create | LinuxOpenFlags.exclusive))
         let descriptor = try openFile(node, flags: open)
         let handle = try newHandle(
@@ -878,7 +935,7 @@ public final class FUSEServer: @unchecked Sendable {
         let name = try body.name()
         try writableDirectory(parent)
         let directory = try directory(parent)
-        guard handles.count < limits.handles else { throw .tooManyFiles }
+        try makeRoomForHandle()
         try makeRoomForNode()
         var existing = stat()
         if Self.withName(name, { fstatat(directory, $0, &existing, AT_SYMLINK_NOFOLLOW) }) == 0 {
@@ -906,7 +963,7 @@ public final class FUSEServer: @unchecked Sendable {
         let writes = flags & LinuxOpenFlags.accessMode != UInt32(O_RDONLY)
         let handle = try newHandle(
             Handle(node: id, share: node.share, descriptor: descriptor, kind: .file(writable: writes)))
-        var writer = FUSEWriter()
+        var writer = FUSEWriter(capacity: FUSE.entrySize + 16)
         writeEntry(id, attributes(of: node, status), into: &writer)
         writer.append(openReply(handle))
         return writer.bytes
@@ -914,48 +971,93 @@ public final class FUSEServer: @unchecked Sendable {
 
     private func openHandle(_ id: UInt64) throws(FUSEFailure) -> Handle {
         guard let handle = handles[id] else { throw .badHandle }
-        guard handle.descriptor >= 0 || handle.kind == .root else { throw .noEntry }
+        guard !handle.closePending, handle.descriptor >= 0 || handle.kind == .root else { throw .noEntry }
         return handle
     }
 
+    // Runs a blocking file descriptor operation without holding `condition`, keeping the descriptor open until the
+    // syscall returns even if another thread concurrently releases the handle or removes its share.
+    private func withUnlockedIO<Result>(
+        handle id: UInt64, _ body: (Int32) throws(FUSEFailure) -> Result
+    ) throws(FUSEFailure) -> Result {
+        guard var handle = handles[id] else { throw .badHandle }
+        guard !handle.closePending, handle.descriptor >= 0 else { throw .noEntry }
+        let descriptor = handle.descriptor
+        handle.activeIO += 1
+        handles[id] = handle
+        activeIOCount += 1
+        condition.unlock()
+        defer {
+            condition.lock()
+            activeIOCount -= 1
+            if var current = handles[id] {
+                current.activeIO -= 1
+                if current.activeIO == 0, current.closePending {
+                    current.close()
+                    current.closePending = false
+                }
+                handles[id] = current
+            } else if var closing = closingHandles[id] {
+                closing.activeIO -= 1
+                if closing.activeIO == 0 {
+                    closing.close()
+                    closingHandles.removeValue(forKey: id)
+                } else {
+                    closingHandles[id] = closing
+                }
+            }
+            if activeIOCount == 0 {
+                condition.broadcast()
+            }
+        }
+        return try body(descriptor)
+    }
+
     private func read(_ body: inout FUSEReader, into room: UnsafeMutableRawBufferPointer) throws(FUSEFailure) -> Int {
-        let handle = try openHandle(body.u64())
+        let id = try body.u64()
         let offset = try body.u64()
         let size = Int(try body.u32())
+        let handle = try openHandle(id)
         guard case .file = handle.kind else { throw .isDirectory }
         guard offset <= UInt64(Int64.max) else { throw .invalid }
         let wanted = min(size, room.count, Self.maximumWrite)
-        var done = 0
-        while done < wanted {
-            let count = pread(
-                handle.descriptor, room.baseAddress.map { $0 + done }, wanted - done, off_t(offset) + off_t(done))
-            if count < 0, errno == EINTR { continue }
-            guard count >= 0 else { throw .system }
-            if count == 0 { break }
-            done += count
+        return try withUnlockedIO(handle: id) { descriptor throws(FUSEFailure) in
+            var done = 0
+            while done < wanted {
+                let count = pread(
+                    descriptor, room.baseAddress.map { $0 + done }, wanted - done, off_t(offset) + off_t(done))
+                if count < 0, errno == EINTR { continue }
+                guard count >= 0 else { throw .system }
+                if count == 0 { break }
+                done += count
+            }
+            return done
         }
-        return done
     }
 
     private func write(_ body: inout FUSEReader) throws(FUSEFailure) -> [UInt8] {
-        let handle = try openHandle(body.u64())
+        let id = try body.u64()
         let offset = try body.u64()
         let size = Int(try body.u32())
         try body.skip(20)
         let data = try body.data(size)
+        let handle = try openHandle(id)
         guard case .file(let writes) = handle.kind, writes else { throw .badHandle }
         guard let share = shares[handle.share] else { throw .noEntry }
         guard !share.folder.readOnly else { throw .accessDenied }
         guard offset <= UInt64(Int64.max) else { throw .invalid }
-        var done = 0
-        while done < data.count {
-            let count = pwrite(
-                handle.descriptor, data.baseAddress.map { $0 + done }, data.count - done, off_t(offset) + off_t(done))
-            if count < 0, errno == EINTR { continue }
-            guard count > 0 else { throw .system }
-            done += count
+        let done = try withUnlockedIO(handle: id) { descriptor throws(FUSEFailure) in
+            var done = 0
+            while done < data.count {
+                let count = pwrite(
+                    descriptor, data.baseAddress.map { $0 + done }, data.count - done, off_t(offset) + off_t(done))
+                if count < 0, errno == EINTR { continue }
+                guard count > 0 else { throw .system }
+                done += count
+            }
+            return done
         }
-        var writer = FUSEWriter()
+        var writer = FUSEWriter(capacity: 8)
         writer.u32(UInt32(done))
         writer.u32(0)
         return writer.bytes
@@ -963,15 +1065,35 @@ public final class FUSEServer: @unchecked Sendable {
 
     private func release(_ id: UInt64) throws(FUSEFailure) {
         guard var handle = handles.removeValue(forKey: id) else { throw .badHandle }
-        handle.close()
+        if handle.activeIO > 0 {
+            handle.closePending = true
+            closingHandles[id] = handle
+        } else {
+            handle.close()
+        }
     }
 
-    // F_FULLFSYNC, so that the data reaches the disk and not only its cache.
     private func sync(_ id: UInt64) throws(FUSEFailure) {
         let handle = try openHandle(id)
         guard handle.kind != .root else { return }
-        if fcntl(handle.descriptor, F_FULLFSYNC) == 0 { return }
-        guard fsync(handle.descriptor) == 0 else { throw .system }
+        let mode = syncMode
+        try withUnlockedIO(handle: id) { descriptor throws(FUSEFailure) in
+            try Self.syncDescriptor(descriptor, mode: mode)
+        }
+    }
+
+    private static func syncDescriptor(_ descriptor: Int32, mode: SyncMode) throws(FUSEFailure) {
+        let command = mode == .barrier ? F_BARRIERFSYNC : F_FULLFSYNC
+        while true {
+            if fcntl(descriptor, command) == 0 { return }
+            if errno == EINTR { continue }
+            break
+        }
+        while true {
+            if fsync(descriptor) == 0 { return }
+            if errno == EINTR { continue }
+            throw .system
+        }
     }
 
     private func fallocate(_ body: inout FUSEReader) throws(FUSEFailure) -> [UInt8] {
@@ -1043,7 +1165,7 @@ public final class FUSEServer: @unchecked Sendable {
     // A directory's handle reads the host's listing as the guest asks for it, so a listing never holds more than one
     // entry.
     private func opendir(_ id: UInt64) throws(FUSEFailure) -> [UInt8] {
-        guard handles.count < limits.handles else { throw .tooManyFiles }
+        try makeRoomForHandle()
         if id == FUSE.rootID {
             return openReply(try newHandle(Handle(node: id, share: 0, descriptor: -1, kind: .root)))
         }
@@ -1074,7 +1196,7 @@ public final class FUSEServer: @unchecked Sendable {
         defer { handles[id] = handle }
         if offset == 0 { handle.rewind() }
         let limit = min(size, room.count)
-        var writer = FUSEWriter()
+        var writer = FUSEWriter(capacity: min(limit, 65_536))
         var index = Int(clamping: offset)
         while let entry = try listed(index, of: &handle) {
             let length = (plus ? FUSE.entrySize : 0) + FUSE.direntHeaderSize + entry.name.count
@@ -1191,7 +1313,14 @@ public final class FUSEServer: @unchecked Sendable {
     }
 
     static func withName<Result>(_ name: [UInt8], _ body: (UnsafePointer<CChar>) -> Result) -> Result {
-        body(name.map { CChar(bitPattern: $0) } + [0])
+        withUnsafeTemporaryAllocation(of: CChar.self, capacity: name.count + 1) { buffer in
+            guard let base = buffer.baseAddress else { return body("") }
+            for index in name.indices {
+                base[index] = CChar(bitPattern: name[index])
+            }
+            base[name.count] = 0
+            return body(UnsafePointer(base))
+        }
     }
 }
 
@@ -1271,6 +1400,8 @@ struct Handle {
     var stream: UnsafeMutablePointer<DIR>?
     private(set) var next = 2
     private var current: ListedEntry?
+    var activeIO = 0
+    var closePending = false
 
     init(node: UInt64, share: UInt64, descriptor: Int32, kind: Kind) {
         self.node = node
@@ -1310,6 +1441,14 @@ struct Handle {
         current = nil
     }
 
+    mutating func closeOrDefer() {
+        if activeIO > 0 {
+            closePending = true
+        } else {
+            close()
+        }
+    }
+
     mutating func close() {
         if let stream {
             closedir(stream)
@@ -1319,6 +1458,7 @@ struct Handle {
         stream = nil
         descriptor = -1
         current = nil
+        closePending = false
     }
 }
 
@@ -1430,7 +1570,10 @@ extension FUSEServer {
     }
 
     public func saveSession() throws -> Data {
-        let session = lock.withLock { () -> SavedSession in
+        let session = withLock { () -> SavedSession in
+            while activeIOCount > 0 {
+                condition.wait()
+            }
             let names = Dictionary(uniqueKeysWithValues: shares.map { ($0.key, $0.value.folder.name) })
             return SavedSession(
                 isInitialized: isInitialized,
@@ -1472,7 +1615,7 @@ extension FUSEServer {
         } catch {
             throw SessionError(description: "the shares' session cannot be read: \(error)")
         }
-        try lock.withLock {
+        try withLock {
             guard !isInitialized, handles.isEmpty else {
                 throw SessionError(description: "the shares' session can only go into a server that has none")
             }

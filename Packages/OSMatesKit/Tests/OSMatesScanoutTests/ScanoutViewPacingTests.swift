@@ -64,10 +64,27 @@ import Testing
         let windowsLight = GPULimits.forProfile(.debugLight, windows: true)
         #expect(windowsLight.resourceBytes == 512 << 20)
         #expect(windowsLight.mappedBytes == 512 << 20)
-        #expect(windowsLight.serverContexts == 16)
+        #expect(windowsLight.serverContexts == 32)
         #expect(windowsLight.resources == GPULimits.windows.resources)
         #expect(windowsLight.contexts == GPULimits.windows.contexts)
         #expect(windowsLight.backingEntries == GPULimits.windows.backingEntries)
         #expect(windowsLight.requestBytes == GPULimits.windows.requestBytes)
+    }
+
+    @Test func readsPerformanceProfileFromSharedDefaults() throws {
+        let suite = "com.osmates.tests.profile.\(UUID().uuidString)"
+        let fallbackSuite = "com.osmates.tests.profile.fallback.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let fallback = try #require(UserDefaults(suiteName: fallbackSuite))
+        defer {
+            UserDefaults().removePersistentDomain(forName: suite)
+            UserDefaults().removePersistentDomain(forName: fallbackSuite)
+        }
+        #expect(PerformanceProfileDefaults.current(suiteName: suite, fallback: fallback) == .standard)
+        defaults.set(PerformanceProfile.debugLight.rawValue, forKey: PerformanceProfileDefaults.key)
+        #expect(PerformanceProfileDefaults.current(suiteName: suite, fallback: fallback) == .debugLight)
+        defaults.set("unknown", forKey: PerformanceProfileDefaults.key)
+        fallback.set(PerformanceProfile.debugLight.rawValue, forKey: PerformanceProfileDefaults.key)
+        #expect(PerformanceProfileDefaults.current(suiteName: suite, fallback: fallback) == .debugLight)
     }
 }

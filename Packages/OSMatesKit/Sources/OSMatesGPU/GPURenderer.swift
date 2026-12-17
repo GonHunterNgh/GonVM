@@ -57,6 +57,14 @@ public protocol GPURenderer: AnyObject {
     func copy(
         _ pixels: UnsafeRawBufferPointer, toScanout index: Int, width: Int, height: Int, order: GPUPixelOrder
     ) -> Bool
+    // Whether the renderer supports partial dirty-rectangle uploads via `copyRegion`.
+    var supportsCopyRegion: Bool { get }
+    // Updates `width` by `height` pixels at `(x, y)` inside the scanout `index`'s existing copy, rows `width` * 4 bytes
+    // apart; false falls back to a full `copy`.
+    func copyRegion(
+        _ pixels: UnsafeRawBufferPointer, toScanout index: Int, x: Int, y: Int, width: Int, height: Int,
+        order: GPUPixelOrder
+    ) -> Bool
     // The blob's host memory as the picture of the scanout `index` in place of a copy: `width` by `height` pixels in
     // `order` from `offset`, rows `rowBytes` apart, read where the guest draws them until the next copy, show,
     // `dropCopy` or a reset. False when the renderer holds no memory of the blob that Metal reads in place.
@@ -82,6 +90,13 @@ public protocol GPURenderer: AnyObject {
 }
 
 extension GPURenderer {
+    public var supportsCopyRegion: Bool { false }
+    public func copyRegion(
+        _ pixels: UnsafeRawBufferPointer, toScanout index: Int, x: Int, y: Int, width: Int, height: Int,
+        order: GPUPixelOrder
+    ) -> Bool {
+        false
+    }
     public func fenceDescriptor(ofContext id: UInt32?) -> Int32? { nil }
 }
 

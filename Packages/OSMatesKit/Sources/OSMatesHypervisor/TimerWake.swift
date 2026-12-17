@@ -46,6 +46,11 @@ final class TimerWake: @unchecked Sendable {
         static let standard = Timing(
             lead: ticks(microseconds: 200), followUp: ticks(microseconds: 250), recheck: ticks(microseconds: 4000),
             longestRecheck: ticks(microseconds: 32000), window: ticks(microseconds: 100))
+
+        // Relaxed profile while the worker is hidden/occluded and agent-idle: slashes ~228/s idle wakeups to ~4–30/s.
+        static let idle = Timing(
+            lead: ticks(microseconds: 200), followUp: ticks(microseconds: 1000), recheck: ticks(microseconds: 32_000),
+            longestRecheck: ticks(microseconds: 250_000), window: ticks(microseconds: 2000))
     }
 
     // Past this a deadline is left to the next read.
@@ -102,13 +107,57 @@ final class TimerWake: @unchecked Sendable {
     // sooner; the thread publishes this, then reads the vCPUs' times again: one of the two sees the other's.
     private let waitingUntil = Atomic<UInt64>(.max)
     private let semaphore = DispatchSemaphore(value: 0)
-    private let timing: Timing
+    private let standardTiming: Timing
+    private let idleTiming: Timing
+    private let isIdle = Atomic(false)
     private let kick: Kick
 
-    init(cpus: Int, timing: Timing = .standard, kick: @escaping Kick = TimerWake.exit) {
+    init(
+        cpus: Int, timing: Timing = .standard, idleTiming: Timing = .idle, kick: @escaping Kick = TimerWake.exit
+    ) {
         slots = (0..<cpus).map { _ in SlotLock() }
-        self.timing = timing
+        standardTiming = timing
+        self.idleTiming = idleTiming
         self.kick = kick
+    }
+
+    var isIdleMode: Bool {
+        isIdle.load(ordering: .acquiring)
+    }
+
+    var activeTiming: Timing {
+        isIdle.load(ordering: .acquiring) ? idleTiming : standardTiming
+    }
+
+    // Switches between crisp interactive cadence and relaxed background-idle cadence. Restoring active mode
+    // immediately clamps any long idle recheck so vCPUs wake back to 4 ms responsiveness right away.
+    func setIdle(_ idle: Bool) {
+        let previous = isIdle.exchange(idle, ordering: .sequentiallyConsistent)
+        guard previous != idle else { return }
+        guard !idle else { return }
+        let now = mach_absolute_time()
+        let timing = standardTiming
+        let earliest = now &+ timing.recheck
+        var wakes = false
+        for lock in slots {
+            let shortened = lock.slot.withLock { slot -> Bool in
+                guard slot.inGuest else { return false }
+                if slot.recheck > timing.recheck {
+                    slot.recheck = timing.recheck
+                }
+                if let check = slot.check, check > earliest {
+                    slot.check = earliest
+                    slot.readAt = earliest
+                }
+                let next = slot.next(spacing: timing.followUp)
+                lock.next.store(next ?? .max, ordering: .sequentiallyConsistent)
+                return next != nil
+            }
+            if shortened { wakes = true }
+        }
+        if wakes {
+            wake(before: earliest)
+        }
     }
 
     static func exit(_ handle: hv_vcpu_t) {
@@ -149,6 +198,7 @@ final class TimerWake: @unchecked Sendable {
 
     // On the vCPU's thread, right before hv_vcpu_run.
     func enter(_ index: Int, handle: hv_vcpu_t, timers: Timers, now: UInt64) {
+        let timing = activeTiming
         let lock = slots[index]
         let next = lock.slot.withLock { slot in
             Self.enter(&slot, handle: handle, timers: timers, now: now, timing: timing)
@@ -161,6 +211,7 @@ final class TimerWake: @unchecked Sendable {
 
     // As `enter`, with the timers the vCPU read last.
     func reenter(_ index: Int) {
+        let timing = activeTiming
         let lock = slots[index]
         let next = lock.slot.withLock { slot in
             slot.inGuest = true
@@ -246,6 +297,7 @@ final class TimerWake: @unchecked Sendable {
     private func serve() {
         var lastWake: UInt64 = 0
         while true {
+            let timing = activeTiming
             // However often the vCPUs enter, the thread wakes at most once a window.
             let earliest = lastWake &+ timing.window
             if mach_absolute_time() < earliest { mach_wait_until(earliest) }
@@ -253,11 +305,12 @@ final class TimerWake: @unchecked Sendable {
             let next: UInt64? = control.withLock { control in
                 guard !control.isStopped else { return nil }
                 control.passes += 1
+                let passTiming = activeTiming
                 let now = mach_absolute_time()
                 var next = UInt64.max
                 for lock in slots {
                     let at = lock.slot.withLock { slot in
-                        let (kicked, at) = Self.due(&slot, now: now, timing: timing)
+                        let (kicked, at) = Self.due(&slot, now: now, timing: passTiming)
                         // Under the slot's lock, so no kick reaches a vCPU that has left the guest.
                         if kicked { kick(slot.handle) }
                         lock.next.store(at ?? .max, ordering: .sequentiallyConsistent)

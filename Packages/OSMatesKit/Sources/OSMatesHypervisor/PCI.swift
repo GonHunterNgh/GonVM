@@ -755,20 +755,24 @@ struct PCISlots {
     static let usb = 1
     // Bus 0 has 32 device numbers: the host bridge, the USB controller, the disks, the display, the network and the
     // file system, which came last so that the others kept their numbers (ADR-0043), then a Linux guest's socket
-    // device, console and entropy device (ADR-0187, ADR-0223, ADR-0227).
+    // device, console and entropy device (ADR-0187, ADR-0223, ADR-0227), and finally the optional memory balloon.
     static let diskLimit = 27
     let diskCount: Int
     let hasSocket: Bool
     let hasConsole: Bool
     let hasEntropy: Bool
+    let hasBalloon: Bool
 
     // Nil for more disks than the bus has room for.
-    init?(diskCount: Int, socket: Bool = false, console: Bool = false, entropy: Bool = false) {
-        guard diskCount <= Self.diskLimit - [socket, console, entropy].filter(\.self).count else { return nil }
+    init?(
+        diskCount: Int, socket: Bool = false, console: Bool = false, entropy: Bool = false, balloon: Bool = false
+    ) {
+        guard diskCount <= Self.diskLimit - [socket, console, entropy, balloon].filter(\.self).count else { return nil }
         self.diskCount = diskCount
         hasSocket = socket
         hasConsole = console
         hasEntropy = entropy
+        hasBalloon = balloon
     }
 
     func disk(_ index: Int) -> Int { 2 + index }
@@ -778,6 +782,9 @@ struct PCISlots {
     var socket: Int? { hasSocket ? 5 + diskCount : nil }
     var console: Int? { hasConsole ? 5 + diskCount + (hasSocket ? 1 : 0) : nil }
     var entropy: Int? { hasEntropy ? 5 + diskCount + [hasSocket, hasConsole].filter(\.self).count : nil }
+    var balloon: Int? {
+        hasBalloon ? 5 + diskCount + [hasSocket, hasConsole, hasEntropy].filter(\.self).count : nil
+    }
 }
 
 // Wired OR of the functions on each line (PCI Local Bus 3.0, 2.2.6); device 0 below a port takes the port's pin.

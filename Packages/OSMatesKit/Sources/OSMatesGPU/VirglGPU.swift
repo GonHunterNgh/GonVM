@@ -174,6 +174,12 @@ public final class VirglGPU: @unchecked Sendable {
         execute(request, on: queue, backing: backing, reply: reply)
     }
 
+    // Releases reusable staging and command-stream scratch buffers on idle or host memory pressure.
+    public func trimMemory(aggressive: Bool = false) {
+        guard isRunning.withLock({ $0 }) else { return }
+        thread.async { [self] in device?.trimMemory(aggressive: aggressive) }
+    }
+
     // Waits until the renderer let go of the guest's memory; replies still waiting are dropped. The rest goes once the
     // host unmapped what the guest saw of the Mac's memory, and requests wait till then.
     public func reset() {

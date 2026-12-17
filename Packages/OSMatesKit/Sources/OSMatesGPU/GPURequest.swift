@@ -90,11 +90,18 @@ public struct GPURectangle: Equatable, Sendable {
 
     // Whether the two share a pixel, without overflow.
     public func meets(_ other: GPURectangle) -> Bool {
-        let (left, right) = (UInt64(x), UInt64(x) + UInt64(width))
-        let (top, bottom) = (UInt64(y), UInt64(y) + UInt64(height))
-        let (otherLeft, otherRight) = (UInt64(other.x), UInt64(other.x) + UInt64(other.width))
-        let (otherTop, otherBottom) = (UInt64(other.y), UInt64(other.y) + UInt64(other.height))
-        return left < otherRight && otherLeft < right && top < otherBottom && otherTop < bottom
+        intersection(other) != nil
+    }
+
+    // The pixels the two share, nil when they do not meet.
+    public func intersection(_ other: GPURectangle) -> GPURectangle? {
+        let left = max(UInt64(x), UInt64(other.x))
+        let top = max(UInt64(y), UInt64(other.y))
+        let right = min(UInt64(x) + UInt64(width), UInt64(other.x) + UInt64(other.width))
+        let bottom = min(UInt64(y) + UInt64(height), UInt64(other.y) + UInt64(other.height))
+        guard left < right, top < bottom else { return nil }
+        return GPURectangle(
+            x: UInt32(left), y: UInt32(top), width: UInt32(right - left), height: UInt32(bottom - top))
     }
 }
 

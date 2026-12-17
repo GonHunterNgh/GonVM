@@ -162,5 +162,28 @@ import Testing
         device.drain()
         #expect(files.requests.isEmpty)
         #expect(files.sessionsEnded == ended + 1)
+        #expect(device.scratchBufferBytes == 0)
+    }
+
+    @Test func allocatesScratchBuffersLazilyAndReleasesOnTrimMemory() {
+        #expect(device.scratchBufferBytes == 0, "no scratch memory allocated before FUSE traffic")
+        driver.start(features: Self.features, queueSizes: [256, 1024])
+        let reply = driver.room(16)
+        driver.post(on: 1, readable: [driver.buffer([7, 8, 9])], writable: [reply])
+        driver.notify(1)
+        device.drain()
+        #expect(device.scratchBufferBytes == (1 << 16) * 2)
+        #expect(driver.read(reply, count: 3) == [9, 8, 7])
+
+        device.trimMemory()
+        device.drain()
+        #expect(device.scratchBufferBytes == 0)
+
+        let second = driver.room(16)
+        driver.post(on: 1, readable: [driver.buffer([1, 2])], writable: [second])
+        driver.notify(1)
+        device.drain()
+        #expect(device.scratchBufferBytes == (1 << 16) * 2)
+        #expect(driver.read(second, count: 2) == [2, 1])
     }
 }

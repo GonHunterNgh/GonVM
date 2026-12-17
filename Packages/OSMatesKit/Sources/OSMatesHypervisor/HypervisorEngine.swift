@@ -391,7 +391,7 @@ public struct HypervisorEngine: VirtualMachineEngine {
                     display: display, input: { [weak machine] in machine?.windowInput($0) },
                     wheelResolution: { [weak machine] in machine?.wheelResolution(ofMouse: $0) ?? .whole },
                     guestCursor: { [weak machine] in machine?.guestCursor() }, cursorShapes: machine.cursorShapes,
-                    dropFiles: dropFiles, dragOut: dragOut)
+                    dropFiles: dropFiles, dragOut: dragOut, performanceProfile: machine.performanceProfile)
                 presentDisplay(view, spec) { [weak machine] in machine?.windowInput(.action($0.action)) }
             }
         }
@@ -421,7 +421,7 @@ extension HypervisorEngine {
             display: display, index: index, input: { [weak machine] in machine?.windowInput($0) },
             wheelResolution: { [weak machine] in machine?.wheelResolution(ofMouse: $0) ?? .whole },
             guestCursor: { [weak machine] in machine?.guestCursor(display: index) },
-            cursorShapes: machine.cursorShapes)
+            cursorShapes: machine.cursorShapes, performanceProfile: machine.performanceProfile)
         return DisplayWindowSource(
             index: index, view: view, hooks: view.hooks, showsMacPointer: { view.showsMacPointer = $0 },
             takesPointer: { view.takesPointer },

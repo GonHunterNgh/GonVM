@@ -186,7 +186,7 @@ import os
                 performanceProfile: .debugLight))
         defer { windowsLight.gpu.stop() }
         #expect(windowsLight.gpu.limits == GPULimits.forProfile(.debugLight, windows: true))
-        #expect(windowsLight.gpu.limits.mappedBytes == 512 << 20 && windowsLight.gpu.limits.serverContexts == 16)
+        #expect(windowsLight.gpu.limits.mappedBytes == 512 << 20 && windowsLight.gpu.limits.serverContexts == 32)
     }
 }
 

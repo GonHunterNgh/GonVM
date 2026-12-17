@@ -309,6 +309,34 @@ import Testing
         // The first pass, one for the entries, one at the deadline, and at most one for an entry during a pass.
         #expect(wake.passes <= 4)
     }
+
+    // Idle timing relaxes recheck to 32 ms..250 ms; returning to active immediately clamps in-guest slots back to 4 ms.
+    @Test(.timeLimit(.minutes(1))) func idleModeRelaxesRecheckAndWakesImmediatelyWhenActive() {
+        #expect(TimerWake.Timing.idle.recheck == TimerWake.ticks(microseconds: 32_000))
+        #expect(TimerWake.Timing.idle.longestRecheck == TimerWake.ticks(microseconds: 250_000))
+        #expect(TimerWake.Timing.idle.window == TimerWake.ticks(microseconds: 2_000))
+
+        let kicked = DispatchSemaphore(value: 0)
+        let wake = TimerWake(cpus: 1) { _ in kicked.signal() }
+        wake.start()
+        defer { wake.stop() }
+
+        wake.setIdle(true)
+        #expect(wake.isIdleMode)
+        #expect(wake.activeTiming.recheck == TimerWake.Timing.idle.recheck)
+
+        // Enter with a far-off timer while idle so its initial recheck lands well past 32 ms.
+        let now = mach_absolute_time()
+        wake.enter(0, handle: 5, timers: TimerWake.Timers(deadline: now + TimerWake.ticks(microseconds: 5_000_000)), now: now)
+        // Leaving idle must clamp the slot back to standard recheck (~4 ms) and wake promptly rather than waiting 32+ ms.
+        let wokeAt = ContinuousClock.now
+        wake.setIdle(false)
+        #expect(!wake.isIdleMode)
+        #expect(wake.activeTiming.recheck == TimerWake.Timing.standard.recheck)
+        #expect(kicked.wait(timeout: .now() + 2) == .success)
+        #expect(ContinuousClock.now - wokeAt < .milliseconds(500))
+        wake.leave(0)
+    }
 }
 
 // The timer wake reads the vCPU's timers by the host's clock: the guest's count is the host's less the framework's offset.
@@ -333,5 +361,12 @@ import Testing
             virtual: nil, physical: (control: 1, compare: 9000), offset: 3000, now: 10_000)
 
         #expect(timers == TimerWake.Timers(deadline: 12_000, fired: true))
+    }
+
+    @Test func secondsFromTicksUsesCachedTimebaseConsistently() {
+        let oneSecond = TimerWake.ticks(microseconds: 1_000_000)
+        let elapsed = VirtualCPU.seconds(ticks: oneSecond)
+        #expect(abs(elapsed - 1.0) < 0.001)
+        #expect(VirtualCPU.seconds(ticks: 0) == 0)
     }
 }

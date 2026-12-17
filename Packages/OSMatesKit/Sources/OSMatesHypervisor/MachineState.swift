@@ -43,6 +43,16 @@ struct MachineState: Codable, Equatable, Sendable {
             }
         }
 
+        // The restore builds a memory balloon if and only if the save had one on its PCI bus.
+        var hasBalloon: Bool {
+            devices.contains { device in
+                guard case .pciHost(let host) = device else { return false }
+                return host.functions.values.contains {
+                    if case .balloon = $0 { true } else { false }
+                }
+            }
+        }
+
         var tpmVolatileState: Data? {
             devices.lazy.compactMap { device -> Data? in
                 switch device {

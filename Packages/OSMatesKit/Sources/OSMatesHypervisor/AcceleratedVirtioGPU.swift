@@ -20,6 +20,11 @@ protocol MachineGPU: AnyObject, Sendable {
     func quiesce()
     func resume()
     func stop()
+    func trimMemory(aggressive: Bool)
+}
+
+extension MachineGPU {
+    func trimMemory(aggressive: Bool) {}
 }
 
 extension VirtioGPU: MachineGPU {
@@ -470,6 +475,10 @@ final class AcceleratedVirtioGPU: VirtioPCIFunction, StatefulDevice, MachineGPU,
     func resume() {
         resumeTransport()
         process(queue: 0)
+    }
+
+    func trimMemory(aggressive: Bool) {
+        gpu.trimMemory(aggressive: aggressive)
     }
 
     // The renderer lets go without waiting for the host, as the guest runs no more; the GPU's handlers, which hold the

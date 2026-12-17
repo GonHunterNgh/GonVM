@@ -52,11 +52,14 @@ enum FUSE {
 
     // INIT flags the server takes when the driver asks for them.
     enum InitFlag {
+        static let asyncRead: UInt32 = 1 << 0
         static let atomicTruncate: UInt32 = 1 << 3
         static let bigWrites: UInt32 = 1 << 5
         static let readdirplus: UInt32 = 1 << 13
+        static let readdirplusAuto: UInt32 = 1 << 14
         static let maximumPages: UInt32 = 1 << 22
-        static let supported = atomicTruncate | bigWrites | readdirplus | maximumPages
+        static let supported =
+            asyncRead | atomicTruncate | bigWrites | readdirplus | readdirplusAuto | maximumPages
     }
 
     // fuse_setattr_in.valid.
@@ -204,7 +207,14 @@ struct FUSEReader {
 
 // A reply's payload, written little-endian.
 struct FUSEWriter {
-    private(set) var bytes: [UInt8] = []
+    private(set) var bytes: [UInt8]
+
+    init(capacity: Int = 0) {
+        bytes = []
+        if capacity > 0 {
+            bytes.reserveCapacity(capacity)
+        }
+    }
 
     mutating func u16(_ value: UInt16) {
         withUnsafeBytes(of: value.littleEndian) { bytes += $0 }

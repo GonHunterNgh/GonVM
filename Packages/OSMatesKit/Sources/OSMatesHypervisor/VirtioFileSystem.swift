@@ -15,10 +15,11 @@ final class VirtioFileSystem: VirtioPCIFunction, StatefulDevice, @unchecked Send
     private static let tagLength = 36
 
     private let server: HypervisorEngine.FileServer
-    private let work = DispatchQueue(label: "com.osmates.hypervisor.virtio-fs")
+    private let work = DispatchQueue(label: "com.osmates.hypervisor.virtio-fs", qos: .userInitiated)
     private let scheduled = Mutex(false)
-    private let request: UnsafeMutableRawBufferPointer
-    private let reply: UnsafeMutableRawBufferPointer
+    // Allocated lazily on `work` once the guest actually sends FUSE traffic, and released on reset/idle/pressure.
+    private var request: UnsafeMutableRawBufferPointer?
+    private var reply: UnsafeMutableRawBufferPointer?
     // The resets the server's session ended for.
     private var endedResets = 0
 
@@ -27,16 +28,48 @@ final class VirtioFileSystem: VirtioPCIFunction, StatefulDevice, @unchecked Send
         interruptLine: @escaping @Sendable (Bool) -> Void, sendMessage: @escaping @Sendable (UInt64, UInt32) -> Void
     ) {
         self.server = server
-        request = .allocate(byteCount: server.maximumRequest, alignment: 16)
-        reply = .allocate(byteCount: server.maximumReply, alignment: 16)
         super.init(
             memory: memory, deviceType: 26, classCode: 0x01_8000, features: 0, queueSizes: Self.queueSizes,
             powerManaged: powerManaged, interruptLine: interruptLine, sendMessage: sendMessage)
     }
 
     deinit {
-        request.deallocate()
-        reply.deallocate()
+        releaseBuffers()
+    }
+
+    var scratchBufferBytes: Int {
+        work.sync { (request?.count ?? 0) + (reply?.count ?? 0) }
+    }
+
+    func trimMemory() {
+        work.async { [weak self] in self?.releaseBuffers() }
+    }
+
+    private func ensureBuffers() -> (UnsafeMutableRawBufferPointer, UnsafeMutableRawBufferPointer) {
+        let requestBuffer: UnsafeMutableRawBufferPointer
+        if let existing = request {
+            requestBuffer = existing
+        } else {
+            let allocated = UnsafeMutableRawBufferPointer.allocate(byteCount: server.maximumRequest, alignment: 16)
+            request = allocated
+            requestBuffer = allocated
+        }
+        let replyBuffer: UnsafeMutableRawBufferPointer
+        if let existing = reply {
+            replyBuffer = existing
+        } else {
+            let allocated = UnsafeMutableRawBufferPointer.allocate(byteCount: server.maximumReply, alignment: 16)
+            reply = allocated
+            replyBuffer = allocated
+        }
+        return (requestBuffer, replyBuffer)
+    }
+
+    private func releaseBuffers() {
+        request?.deallocate()
+        request = nil
+        reply?.deallocate()
+        reply = nil
     }
 
     // MARK: - Configuration (5.11.4)
@@ -67,11 +100,12 @@ final class VirtioFileSystem: VirtioPCIFunction, StatefulDevice, @unchecked Send
         guard endedResets < resets else { return }
         endedResets = resets
         server.endSession()
+        releaseBuffers()
     }
 
     override func stop() {
         super.stop()
-        work.sync {}
+        work.sync { releaseBuffers() }
         server.endSession()
     }
 
@@ -142,6 +176,7 @@ final class VirtioFileSystem: VirtioPCIFunction, StatefulDevice, @unchecked Send
             guard let taken, !taken.chains.isEmpty else { return }
             // A pass queued before a reset serves the requests after it: the session ends before them.
             endSession(through: taken.resets)
+            let (request, reply) = ensureBuffers()
             for (queue, chain) in taken.chains {
                 // The driver may change its buffers after handing them over: only the copy is read.
                 let copied = unlessReset(since: taken.resets) {

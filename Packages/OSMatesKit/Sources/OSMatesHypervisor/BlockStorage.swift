@@ -48,19 +48,25 @@ enum SyncResult: Equatable, Sendable {
 }
 
 // Bypasses the host's buffer cache with F_NOCACHE so guest disk I/O is not double-cached, synchronized with F_FULLFSYNC
-// as VZDiskImageSynchronizationMode.full does.
+// by default (as VZDiskImageSynchronizationMode.full does) or F_BARRIERFSYNC in .debugLight.
 final class FileBlockStorage: BlockStorage {
+    enum SynchronizationMode: Equatable, Sendable {
+        case full
+        case barrier
+    }
+
     let size: UInt64
     let path: String
     let isReadOnly: Bool
     let deallocationBlock: UInt64?
     let usesNoCache: Bool
+    let synchronizationMode: SynchronizationMode
     private let descriptor: Int32
     private let usesFsync = Atomic(false)
     private let isClosed = Atomic(false)
     private static let logger = Logger(subsystem: "com.osmates.OSMates", category: "hypervisor")
 
-    init(url: URL, readOnly: Bool) throws {
+    init(url: URL, readOnly: Bool, synchronization: SynchronizationMode = .full) throws {
         let descriptor = open(url.path, (readOnly ? O_RDONLY : O_RDWR) | O_CLOEXEC)
         guard descriptor >= 0 else { throw HypervisorError.diskUnavailable(url.path, String(cString: strerror(errno))) }
         var status = stat()
@@ -80,6 +86,7 @@ final class FileBlockStorage: BlockStorage {
         path = url.path
         isReadOnly = readOnly
         usesNoCache = noCache
+        synchronizationMode = synchronization
         deallocationBlock = readOnly ? nil : Self.deallocationBlock(of: descriptor)
         if !readOnly, deallocationBlock == nil {
             Self.logger.notice(
@@ -181,15 +188,18 @@ final class FileBlockStorage: BlockStorage {
 
     func synchronize() -> SyncResult {
         guard !isReadOnly else { return .done }
+        let command = synchronizationMode == .barrier ? F_BARRIERFSYNC : F_FULLFSYNC
+        let label = synchronizationMode == .barrier ? "F_BARRIERFSYNC" : "F_FULLFSYNC"
         while !usesFsync.load(ordering: .relaxed) {
-            if fcntl(descriptor, F_FULLFSYNC) != -1 { return .done }
+            if fcntl(descriptor, command) != -1 { return .done }
             let error = errno
             if error == EINTR { continue }
-            // What a file system without F_FULLFSYNC answers; fcntl(2) names those that have it.
+            // What a file system without F_FULLFSYNC / F_BARRIERFSYNC answers; fcntl(2) names those that have it.
             guard error == ENOTSUP || error == ENOTTY else { return Self.result(error) }
             if !usesFsync.exchange(true, ordering: .relaxed) {
                 Self.logger.notice(
-                    "The file system of \(self.path, privacy: .public) has no F_FULLFSYNC; flushes use fsync")
+                    "The file system of \(self.path, privacy: .public) has no \(label, privacy: .public); flushes use fsync"
+                )
             }
         }
         while fsync(descriptor) != 0 {

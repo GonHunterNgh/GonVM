@@ -678,4 +678,90 @@ import Testing
         #expect(client.write(created.u64(at: 128), Array("FIRST".utf8))?.error == 0)
         #expect(text(second.read(opened, size: 100)) == "FIRST")
     }
+
+    @Test func negotiatesAsyncReadAndReaddirplusAutoFlags() throws {
+        let fresh = FUSEClient(FUSEServer())
+        let wanted: UInt32 = (1 << 0) | (1 << 13) | (1 << 14) | (1 << 22)
+        let reply = try #require(fresh.initialize(flags: wanted))
+        #expect(reply.error == 0 && reply.u32(at: 12) == wanted)
+    }
+
+    @Test func syncsFilesInBarrierAndFullModes() throws {
+        for mode in [FUSEServer.SyncMode.barrier, .full] {
+            let syncServer = FUSEServer(syncMode: mode)
+            let syncClient = FUSEClient(syncServer)
+            _ = syncServer.setShares([SharedFolder(name: "work", folder: folder.url)], outside: [])
+            syncClient.initialize()
+            let work = try #require(syncClient.node("work"))
+            let created = try #require(syncClient.create(work, "sync-\(mode).txt", flags: Self.readWrite))
+            let handle = created.u64(at: 128)
+            #expect(syncClient.write(handle, Array("payload".utf8))?.error == 0)
+            #expect(syncClient.fsync(handle)?.error == 0)
+            #expect(syncClient.release(handle)?.error == 0)
+        }
+    }
+
+    @Test func evictsDeadHandlesFromRemovedSharesBeforeHittingHandleLimit() throws {
+        let other = try TemporaryFolder()
+        try folder.write("a", to: "a.txt")
+        try folder.write("b", to: "b.txt")
+        try other.write("c", to: "c.txt")
+        let bounded = FUSEServer(limits: FUSEServer.Limits(handles: 2))
+        let client = FUSEClient(bounded)
+        _ = bounded.setShares(
+            [
+                SharedFolder(name: "work", folder: folder.url),
+                SharedFolder(name: "keep", folder: other.url),
+            ], outside: [])
+        client.initialize()
+        let a = try #require(client.node("work/a.txt"))
+        let b = try #require(client.node("work/b.txt"))
+        _ = try #require(client.open(a, flags: Self.readOnly))
+        _ = try #require(client.open(b, flags: Self.readOnly))
+
+        // Remove `work` without calling RELEASE: its 2 handles become dead (`descriptor == -1`), and opening a file in
+        // `keep` must evict dead handles instead of failing with EMFILE.
+        _ = bounded.setShares([SharedFolder(name: "keep", folder: other.url)], outside: [])
+        let c = try #require(client.node("keep/c.txt"))
+        let opened = try #require(client.open(c, flags: Self.readOnly))
+        #expect(opened.error == 0)
+        #expect(text(client.read(opened.u64(at: 0), size: 8)) == "c")
+    }
+
+    @Test func handlesConcurrentIOAndShareUpdatesSafely() throws {
+        try folder.write(String(repeating: "x", count: 4096), to: "stream.bin")
+        let other = try TemporaryFolder()
+        let file = try #require(client.node("work/stream.bin"))
+        let handle = try #require(client.open(file, flags: Self.readWrite)).u64(at: 0)
+
+        let group = DispatchGroup()
+        let workerQueue = DispatchQueue(label: "com.osmates.tests.fuse.concurrent", attributes: .concurrent)
+        for iteration in 0..<24 {
+            group.enter()
+            workerQueue.async { [server] in
+                defer { group.leave() }
+                let local = FUSEClient(server)
+                let data = [UInt8](repeating: UInt8(truncatingIfNeeded: iteration), count: 256)
+                _ = local.write(handle, offset: UInt64(iteration % 8) * 256, data)
+                _ = local.read(handle, offset: 0, size: 256)
+                _ = local.fsync(handle)
+            }
+        }
+        let workURL = folder.url
+        let otherURL = other.url
+        group.enter()
+        workerQueue.async { [server] in
+            defer { group.leave() }
+            for _ in 0..<8 {
+                _ = server.setShares(
+                    [
+                        SharedFolder(name: "work", folder: workURL),
+                        SharedFolder(name: "other", folder: otherURL),
+                    ], outside: [])
+                _ = server.setShares([SharedFolder(name: "work", folder: workURL)], outside: [])
+            }
+        }
+        #expect(group.wait(timeout: .now() + 10) == .success)
+        #expect(client.release(handle)?.error == 0)
+    }
 }

@@ -1,4 +1,6 @@
+import Darwin
 import Foundation
+import Metal
 import OSMatesTesting
 import Synchronization
 import Testing
@@ -269,5 +271,180 @@ import Testing
         renderer.update { $0.failing.insert(.copy) }
         #expect(type(device, Self.setScanoutBlob(0, resource: 1, rectangle: [0, 0, 64, 64])) == 0x1200)
         #expect(device.scanouts[0] == nil && device.frame(of: 0).copy == nil)
+    }
+
+    @Test func gpuRectangleIntersectionHandlesOverlapAndDisjoint() {
+        let a = GPURectangle(x: 10, y: 20, width: 30, height: 40)
+        let b = GPURectangle(x: 25, y: 35, width: 50, height: 50)
+        #expect(a.intersection(b) == GPURectangle(x: 25, y: 35, width: 15, height: 25))
+        #expect(a.intersection(GPURectangle(x: 40, y: 20, width: 10, height: 10)) == nil)
+        #expect(a.intersection(GPURectangle(x: 10, y: 20, width: 0, height: 10)) == nil)
+    }
+
+    static func flushRect(_ resource: UInt32, x: UInt32, y: UInt32, width: UInt32, height: UInt32) -> GPURequest {
+        R.request(R.header(0x0104) + R.words(x, y, width, height, resource, 0))
+    }
+
+    // Dirty-rect RESOURCE_FLUSH updates only the intersecting sub-rectangle, releases staging on stopCopying/reset/trim,
+    // and safely falls back to a full copy after trimMemory.
+    @Test func flushesDirtySubRectangleAndReleasesStagingOnTrimAndReset() throws {
+        let device = makeDevice()
+        writeFramebuffer(frame: 1)
+        guestBlob(device)
+        #expect(type(device, Self.setScanoutBlob(0, resource: 1, rectangle: [8, 4, 16, 16])) == 0x1100)
+        #expect(device.stagingBytes >= 16 * 16 * 4)
+
+        // Mutate the ENTIRE guest framebuffer to frame 2, then flush ONLY a 4x4 sub-rect overlapping (10..14, 6..10).
+        // Because dirty-rect flush only reads the intersected sub-rect from guest RAM, pixels outside that sub-rect
+        // stay at frame 1 inside the scanout copy!
+        writeFramebuffer(frame: 2)
+        #expect(type(device, Self.flushRect(1, x: 10, y: 6, width: 4, height: 4)) == 0x1100)
+        let partial = try #require(renderer.current.copies[0])
+        #expect(partial.width == 16 && partial.height == 16)
+        // Pixel (0, 0) of scanout -> framebuffer (8, 4): untouched (frame 1).
+        #expect(Array(partial.pixels[0..<4]) == Self.pixel(8, 4, frame: 1))
+        // Pixel (2, 2) of scanout -> framebuffer (10, 6): updated (frame 2).
+        let updatedOffset = (2 * 16 + 2) * 4
+        #expect(Array(partial.pixels[updatedOffset..<updatedOffset + 4]) == Self.pixel(10, 6, frame: 2))
+
+        // trimMemory releases staging buffers completely.
+        device.trimMemory(aggressive: false)
+        #expect(device.stagingBytes == 0)
+
+        // A subsequent partial flush after trimMemory detects missing staging and cleanly repopulates the full scanout
+        // (all frame 2) without leaving zeroed/black pixels.
+        #expect(type(device, Self.flushRect(1, x: 10, y: 6, width: 4, height: 4)) == 0x1100)
+        let repopulated = try #require(renderer.current.copies[0])
+        #expect(repopulated.pixels == Self.expected(x: 8, y: 4, width: 16, height: 16, frame: 2))
+
+        // Turning the scanout off releases its staging buffer.
+        #expect(type(device, Self.setScanoutBlob(0, resource: 0, rectangle: [0, 0, 0, 0])) == 0x1100)
+        #expect(device.stagingBytes == 0)
+    }
+
+    @Test func usesCopyRegionWhenRendererSupportsPartialScanoutUploads() throws {
+        let spy = RegionSpyRenderer(wrapping: renderer)
+        let device = VirglDevice(
+            renderer: spy, displays: [GPUDisplay(width: 64, height: 64, edid: nil)])
+        device.features = .offered
+        writeFramebuffer(frame: 1)
+        guestBlob(device)
+        #expect(type(device, Self.setScanoutBlob(0, resource: 1, rectangle: [8, 4, 16, 16])) == 0x1100)
+        #expect(renderer.current.copiesMade == 1)
+
+        // Flush a partial rect extending slightly past the scanout's right/bottom edge to verify intersection clipping.
+        writeFramebuffer(frame: 3)
+        #expect(type(device, Self.flushRect(1, x: 20, y: 16, width: 10, height: 10)) == 0x1100)
+        #expect(renderer.current.copiesMade == 1, "no full copy when copyRegion succeeded")
+        let region = try #require(spy.regions.last)
+        #expect(region.scanout == 0 && region.x == 12 && region.y == 12 && region.width == 4 && region.height == 4)
+        #expect(region.pixels == Self.expected(x: 20, y: 16, width: 4, height: 4, frame: 3))
+    }
+}
+
+private final class RegionSpyRenderer: GPURenderer {
+    struct RegionUpload: Equatable {
+        var scanout: Int
+        var x: Int
+        var y: Int
+        var width: Int
+        var height: Int
+        var order: GPUPixelOrder
+        var pixels: [UInt8]
+    }
+
+    let inner: FakeGPURenderer
+    var regions: [RegionUpload] = []
+
+    init(wrapping inner: FakeGPURenderer) {
+        self.inner = inner
+    }
+
+    var fenceSignaled: ((UInt32) -> Void)? {
+        get { inner.fenceSignaled }
+        set { inner.fenceSignaled = newValue }
+    }
+    var contextFenceSignaled: ((UInt32, UInt8, UInt64) -> Void)? {
+        get { inner.contextFenceSignaled }
+        set { inner.contextFenceSignaled = newValue }
+    }
+    var lastError: String? { inner.lastError }
+    var capsets: [UInt32] { inner.capsets }
+    var metalDevice: (any MTLDevice)? { inner.metalDevice }
+    var supportsCopyRegion: Bool { true }
+
+    func capset(_ id: UInt32) -> (version: UInt32, size: Int) { inner.capset(id) }
+    func fillCapset(_ id: UInt32, version: UInt32, into buffer: UnsafeMutableRawBufferPointer) {
+        inner.fillCapset(id, version: version, into: buffer)
+    }
+    func createResource(_ resource: GPUResourceDescription) -> Bool { inner.createResource(resource) }
+    func rowBytes(ofResource id: UInt32) -> Int? { inner.rowBytes(ofResource: id) }
+    func destroyResource(_ id: UInt32) { inner.destroyResource(id) }
+    func attachBacking(_ vectors: UnsafeMutablePointer<iovec>, count: Int, toResource id: UInt32) -> Bool {
+        inner.attachBacking(vectors, count: count, toResource: id)
+    }
+    func detachBacking(fromResource id: UInt32) { inner.detachBacking(fromResource: id) }
+    func createContext(_ id: UInt32, name: Data, capset: UInt32) -> Bool {
+        inner.createContext(id, name: name, capset: capset)
+    }
+    func destroyContext(_ id: UInt32) { inner.destroyContext(id) }
+    func attach(resource: UInt32, toContext context: UInt32) { inner.attach(resource: resource, toContext: context) }
+    func detach(resource: UInt32, fromContext context: UInt32) { inner.detach(resource: resource, fromContext: context) }
+    func transfer(_ transfer: GPUTransfer, context: UInt32, toHost: Bool) -> Bool {
+        inner.transfer(transfer, context: context, toHost: toHost)
+    }
+    func submit(_ commands: UnsafeRawBufferPointer, toContext id: UInt32) -> Bool {
+        inner.submit(commands, toContext: id)
+    }
+    func createFence(_ id: UInt32) -> Bool { inner.createFence(id) }
+    func createContextFence(_ fence: UInt64, context: UInt32, ring: UInt8) -> Bool {
+        inner.createContextFence(fence, context: context, ring: ring)
+    }
+    func createBlob(_ blob: GPUBlob, context: UInt32, vectors: UnsafeMutablePointer<iovec>?, count: Int) -> Bool {
+        inner.createBlob(blob, context: context, vectors: vectors, count: count)
+    }
+    func mapBlob(_ id: UInt32, length: Int, capset: UInt32) -> GPUBlobMapping? {
+        inner.mapBlob(id, length: length, capset: capset)
+    }
+    func unmapBlob(_ id: UInt32) { inner.unmapBlob(id) }
+    func keepMemory(ofBlob id: UInt32) -> GPUKeptMemory? { inner.keepMemory(ofBlob: id) }
+    func memory(ofBlob id: UInt32) -> UInt64? { inner.memory(ofBlob: id) }
+    func adopt(_ kept: GPUKeptMemory, forBlob id: UInt32) -> GPUBlobMapping? { inner.adopt(kept, forBlob: id) }
+    func release(_ kept: GPUKeptMemory) { inner.release(kept) }
+    func displayBytes(ofBlob id: UInt32, length: Int) -> UnsafeRawPointer? {
+        inner.displayBytes(ofBlob: id, length: length)
+    }
+    func copy(
+        _ pixels: UnsafeRawBufferPointer, toScanout index: Int, width: Int, height: Int, order: GPUPixelOrder
+    ) -> Bool {
+        inner.copy(pixels, toScanout: index, width: width, height: height, order: order)
+    }
+    func copyRegion(
+        _ pixels: UnsafeRawBufferPointer, toScanout index: Int, x: Int, y: Int, width: Int, height: Int,
+        order: GPUPixelOrder
+    ) -> Bool {
+        regions.append(
+            RegionUpload(
+                scanout: index, x: x, y: y, width: width, height: height, order: order, pixels: Array(pixels)))
+        return true
+    }
+    func show(
+        blob id: UInt32, length: Int, offset: Int, rowBytes: Int, width: Int, height: Int, order: GPUPixelOrder,
+        onScanout index: Int
+    ) -> Bool {
+        inner.show(
+            blob: id, length: length, offset: offset, rowBytes: rowBytes, width: width, height: height, order: order,
+            onScanout: index)
+    }
+    func dropCopy(ofScanout index: Int) { inner.dropCopy(ofScanout: index) }
+    func poll() { inner.poll() }
+    func reset() { inner.reset() }
+    func present(_ frame: GPUFrame, into texture: any MTLTexture, signal event: any MTLSharedEvent, value: UInt64)
+        -> Bool
+    {
+        inner.present(frame, into: texture, signal: event, value: value)
+    }
+    func read(_ frame: GPUFrame, width: Int, height: Int, into buffer: UnsafeMutableRawBufferPointer) -> Bool {
+        inner.read(frame, width: width, height: height, into: buffer)
     }
 }

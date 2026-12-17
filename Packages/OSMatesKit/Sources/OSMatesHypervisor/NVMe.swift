@@ -171,8 +171,15 @@ final class NVMeController: PCIFunction, StatefulDevice, @unchecked Sendable {
     static let largestQueue = 1024
     static let queueLimit = 64
     static let threads = 32
-    // MDTS: 2^5 pages.
-    static let largestTransfer = 32 * pageSize
+    static let minimumThreads = 8
+    // MDTS: 2^6 pages (256 KiB): 2x larger sequential I/O transfers while scaled thread pools cut bounce RAM & threads.
+    static let mdtsShift: UInt8 = 6
+    static let largestTransfer = (1 << Int(mdtsShift)) * pageSize
+    let threadCount: Int
+
+    static func threadCount(forCPUCount cpuCount: Int) -> Int {
+        min(threads, max(minimumThreads, cpuCount * 2))
+    }
     // What Write Zeroes writes from, a piece at a time.
     private static let zeros = [UInt8](repeating: 0, count: 1 << 20)
     // AERL in the controller's identity, plus one.
@@ -184,6 +191,7 @@ final class NVMeController: PCIFunction, StatefulDevice, @unchecked Sendable {
     init(
         memory: GuestMemory, storage: any BlockStorage, serial: String, namespaceUUID: UUID, subsystemUUID: UUID,
         interruptLine: @escaping @Sendable (Bool) -> Void, sendMessage: @escaping @Sendable (UInt64, UInt32) -> Void,
+        threadCount: Int = NVMeController.threads,
         retryInterval: DispatchTimeInterval = .seconds(2),
         stalled: @escaping @Sendable (String) -> Void = { _ in }, recovered: @escaping @Sendable () -> Void = {}
     ) {
@@ -194,13 +202,15 @@ final class NVMeController: PCIFunction, StatefulDevice, @unchecked Sendable {
         self.serial = serial
         self.namespaceUUID = namespaceUUID
         self.subsystemUUID = subsystemUUID
+        let workers = max(2, min(Self.threads, threadCount))
+        self.threadCount = workers
         adminQueue = DispatchQueue(label: "com.osmates.hypervisor.nvme.\(serial)")
         interruptQueue = DispatchQueue(label: "com.osmates.hypervisor.nvme.\(serial).interrupts")
         notices = DispatchQueue(label: "com.osmates.hypervisor.nvme.\(serial).notices")
         shutdowns = DispatchQueue(label: "com.osmates.hypervisor.nvme.\(serial).shutdown")
-        pool = BlockIOThreads(name: "NVMe \(serial)", count: Self.threads, bufferSize: Self.largestTransfer)
+        pool = BlockIOThreads(name: "NVMe \(serial)", count: workers, bufferSize: Self.largestTransfer)
         // Half the threads, so that reads always have some.
-        writes = RunningWrites(share: Self.threads / 2)
+        writes = RunningWrites(share: max(1, workers / 2))
         group = SynchronizationGroup(
             storage: storage, label: "com.osmates.hypervisor.nvme.\(serial).sync", name: serial)
         self.retryInterval = retryInterval
@@ -1607,7 +1617,7 @@ final class NVMeController: PCIFunction, StatefulDevice, @unchecked Sendable {
             put("1.0", at: 64, length: 8)
             data[72] = 6
             data.replaceSubrange(73..<76, with: DeviceIdentifiers.nvmeIEEE)
-            data[77] = 5
+            data[77] = Self.mdtsShift
             put(UInt32(0x0001_0400), at: 80)
             // An I/O controller: 1.4 reserves 0h.
             data[111] = 1

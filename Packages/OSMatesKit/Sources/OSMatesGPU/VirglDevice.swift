@@ -281,12 +281,23 @@ final class VirglDevice {
     private var vrendWork = false
     private var lastGLFence: UInt32?
     private var stream: UnsafeMutableRawBufferPointer?
+    private struct BlobStaging {
+        var layout: GPUScanoutBlob
+        var buffer: UnsafeMutableRawBufferPointer
+        var isPopulated: Bool
+    }
+
     // What each scanout that shows a blob shows of it, and the rows copied out of it before the renderer takes them.
     private var blobScanouts: [Int: GPUScanoutBlob] = [:]
     // Scanouts whose blob the renderer shows in place, which nothing copies.
     private var shownInPlace: Set<Int> = []
-    private var staging: UnsafeMutableRawBufferPointer?
+    private var blobStaging: [Int: BlobStaging] = [:]
     private(set) var counters = GPUCounters()
+
+    // Bytes currently held by reusable staging and submit3D scratch buffers (for tests and memory diagnostics).
+    var stagingBytes: Int {
+        blobStaging.values.reduce(0) { $0 + $1.buffer.count } + (stream?.count ?? 0)
+    }
 
     convenience init(
         renderer: any GPURenderer, width: Int, height: Int, edid: [UInt8]?, limits: GPULimits = .standard,
@@ -328,8 +339,7 @@ final class VirglDevice {
         rendererWatch?.cancel()
         renderer.fenceSignaled = nil
         renderer.contextFenceSignaled = nil
-        stream?.deallocate()
-        staging?.deallocate()
+        releaseScratchBuffers()
     }
 
     // Pending fences that no active descriptor watch signals on; watched fences wake the renderer's thread through
@@ -661,6 +671,7 @@ final class VirglDevice {
         }
         blobScanouts.removeAll()
         shownInPlace.removeAll()
+        releaseScratchBuffers()
         resources.removeAll()
         unwatchContexts()
         contexts.removeAll()
@@ -853,7 +864,9 @@ final class VirglDevice {
                 scanouts[index].map { $0.resource == id && $0.rectangle.meets(rectangle) } ?? false
             }
             for index in reached
-            where blobScanouts[index] != nil && !shownInPlace.contains(index) && !copyBlob(onScanout: index) {
+            where blobScanouts[index] != nil && !shownInPlace.contains(index)
+                && !copyBlob(onScanout: index, dirty: rectangle)
+            {
                 rendererFailed("a copy of a scanout's blob", context: nil)
             }
             if !reached.isEmpty {
@@ -1241,53 +1254,175 @@ final class VirglDevice {
                 width: Int(rectangle.width), height: Int(rectangle.height), order: order, onScanout: index)
         else { return false }
         shownInPlace.insert(index)
+        releaseStaging(onScanout: index)
         return true
     }
 
-    // The scanout's rectangle of its blob, row by row, into the renderer's copy; false when the blob's memory is none
-    // the worker reads or the renderer failed.
-    private func copyBlob(onScanout index: Int) -> Bool {
+    // Copies the scanout's blob into the renderer's copy. When `dirty` is set on a flush, only the intersection of
+    // `dirty` with the scanout's rectangle is copied out of guest/host memory; if the renderer supports `copyRegion`,
+    // only the dirty pixels are uploaded, otherwise the cached per-scanout staging buffer is patched in place.
+    private func copyBlob(onScanout index: Int, dirty: GPURectangle? = nil) -> Bool {
         guard let layout = blobScanouts[index], let resource = resources[layout.resource], let blob = resource.blob,
             let order = Self.blobFormats[layout.format], let memory = GPUBlob.Memory(rawValue: blob.memory)
         else { return false }
         let rectangle = layout.rectangle
-        let (width, height) = (Int(rectangle.width), Int(rectangle.height))
-        let (rowBytes, stride) = (width * 4, Int(layout.strides[0]))
-        let start = Int(layout.offsets[0]) + Int(rectangle.y) * stride + Int(rectangle.x) * 4
-        let buffer = stagingBuffer(rowBytes * height)
-        guard let destination = buffer.baseAddress else { return false }
+        let clipped: GPURectangle
+        if let dirty {
+            guard let intersection = rectangle.intersection(dirty) else { return true }
+            clipped = intersection
+        } else {
+            clipped = rectangle
+        }
+        let source: BlobSource
         if memory.isHost, let bytes = renderer.displayBytes(ofBlob: layout.resource, length: Int(blob.size)) {
-            for row in 0..<height {
-                (destination + row * rowBytes).copyMemory(from: bytes + start + row * stride, byteCount: rowBytes)
-            }
+            source = .host(bytes)
         } else if memory.isGuest, let backing = resource.backing {
-            for row in 0..<height {
-                guard backing.read(at: start + row * stride, count: rowBytes, into: destination + row * rowBytes)
-                else { return false }
-            }
+            source = .guest(backing)
         } else {
             Self.logger.notice(
                 "Scanout \(index, privacy: .public) shows blob \(layout.resource, privacy: .public), whose memory the display cannot read"
             )
             return false
         }
-        return renderer.copy(
-            UnsafeRawBufferPointer(rebasing: buffer[0..<rowBytes * height]), toScanout: index, width: width,
-            height: height, order: order)
+        let (width, height) = (Int(rectangle.width), Int(rectangle.height))
+        let (rowBytes, stride) = (width * 4, Int(layout.strides[0]))
+        let isPartial = dirty != nil && clipped != rectangle
+        if isPartial {
+            let relX = Int(clipped.x - rectangle.x)
+            let relY = Int(clipped.y - rectangle.y)
+            let dirtyW = Int(clipped.width)
+            let dirtyH = Int(clipped.height)
+            let dirtyRowBytes = dirtyW * 4
+            let dirtyStart = Int(layout.offsets[0]) + Int(clipped.y) * stride + Int(clipped.x) * 4
+            if renderer.supportsCopyRegion {
+                let uploaded: Bool? = withUnsafeTemporaryAllocation(
+                    byteCount: dirtyRowBytes * dirtyH, alignment: 16
+                ) { packed in
+                    guard let base = packed.baseAddress else { return false }
+                    guard
+                        Self.readRows(
+                            from: source, start: dirtyStart, stride: stride, rows: dirtyH, rowBytes: dirtyRowBytes,
+                            into: base, destinationStride: dirtyRowBytes)
+                    else { return nil }
+                    if let cached = blobStaging[index], cached.isPopulated, cached.layout == layout,
+                        let cachedBase = cached.buffer.baseAddress
+                    {
+                        for row in 0..<dirtyH {
+                            (cachedBase + (relY + row) * rowBytes + relX * 4).copyMemory(
+                                from: base + row * dirtyRowBytes, byteCount: dirtyRowBytes)
+                        }
+                    }
+                    return renderer.copyRegion(
+                        UnsafeRawBufferPointer(packed), toScanout: index, x: relX, y: relY, width: dirtyW,
+                        height: dirtyH, order: order)
+                }
+                guard let uploaded else { return false }
+                if uploaded { return true }
+            }
+            if let cached = blobStaging[index], cached.isPopulated, cached.layout == layout,
+                let destination = cached.buffer.baseAddress
+            {
+                guard
+                    Self.readRows(
+                        from: source, start: dirtyStart, stride: stride, rows: dirtyH, rowBytes: dirtyRowBytes,
+                        into: destination + relY * rowBytes + relX * 4, destinationStride: rowBytes)
+                else { return false }
+                return renderer.copy(
+                    UnsafeRawBufferPointer(rebasing: cached.buffer[0..<rowBytes * height]), toScanout: index,
+                    width: width, height: height, order: order)
+            }
+        }
+        let byteCount = rowBytes * height
+        let buffer = stagingBuffer(forScanout: index, layout: layout, byteCount: byteCount)
+        guard let destination = buffer.baseAddress else { return false }
+        let start = Int(layout.offsets[0]) + Int(rectangle.y) * stride + Int(rectangle.x) * 4
+        guard
+            Self.readRows(
+                from: source, start: start, stride: stride, rows: height, rowBytes: rowBytes, into: destination,
+                destinationStride: rowBytes)
+        else { return false }
+        let ok = renderer.copy(
+            UnsafeRawBufferPointer(rebasing: buffer[0..<byteCount]), toScanout: index, width: width, height: height,
+            order: order)
+        if ok {
+            blobStaging[index]?.isPopulated = true
+        }
+        return ok
+    }
+
+    private enum BlobSource {
+        case host(UnsafeRawPointer)
+        case guest(Backing)
+    }
+
+    private static func readRows(
+        from source: BlobSource, start: Int, stride: Int, rows: Int, rowBytes: Int,
+        into destination: UnsafeMutableRawPointer, destinationStride: Int
+    ) -> Bool {
+        switch source {
+        case .host(let bytes):
+            for row in 0..<rows {
+                (destination + row * destinationStride).copyMemory(
+                    from: bytes + start + row * stride, byteCount: rowBytes)
+            }
+            return true
+        case .guest(let backing):
+            for row in 0..<rows {
+                guard
+                    backing.read(
+                        at: start + row * stride, count: rowBytes, into: destination + row * destinationStride)
+                else { return false }
+            }
+            return true
+        }
     }
 
     private func stopCopying(onScanout index: Int) {
         shownInPlace.remove(index)
+        releaseStaging(onScanout: index)
         guard blobScanouts.removeValue(forKey: index) != nil else { return }
         renderer.dropCopy(ofScanout: index)
     }
 
-    // At least `count` bytes, kept for the next copy.
-    private func stagingBuffer(_ count: Int) -> UnsafeMutableRawBufferPointer {
-        if let staging, staging.count >= count { return staging }
-        staging?.deallocate()
-        let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: count, alignment: 16)
-        staging = buffer
+    // Releases staging and command-stream scratch buffers on idle or host memory pressure; under warning/critical
+    // pressure also unmaps cached Direct3D blob mappings so macOS can reclaim their shared memory immediately.
+    func trimMemory(aggressive: Bool = false) {
+        releaseScratchBuffers()
+        if aggressive, !isResetting, !kept.isEmpty {
+            let dropped = kept
+            kept.removeAll()
+            dropped.forEach(drop)
+        }
+    }
+
+    private func releaseStaging(onScanout index: Int) {
+        blobStaging.removeValue(forKey: index)?.buffer.deallocate()
+    }
+
+    private func releaseScratchBuffers() {
+        for entry in blobStaging.values {
+            entry.buffer.deallocate()
+        }
+        blobStaging.removeAll()
+        stream?.deallocate()
+        stream = nil
+    }
+
+    // At least `byteCount` bytes for scanout `index`, reused across flushes until released.
+    private func stagingBuffer(
+        forScanout index: Int, layout: GPUScanoutBlob, byteCount: Int
+    ) -> UnsafeMutableRawBufferPointer {
+        if var existing = blobStaging[index], existing.buffer.count >= byteCount {
+            if existing.layout != layout {
+                existing.layout = layout
+                existing.isPopulated = false
+                blobStaging[index] = existing
+            }
+            return existing.buffer
+        }
+        blobStaging.removeValue(forKey: index)?.buffer.deallocate()
+        let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: byteCount, alignment: 16)
+        blobStaging[index] = BlobStaging(layout: layout, buffer: buffer, isPopulated: false)
         return buffer
     }
 

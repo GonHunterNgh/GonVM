@@ -52,6 +52,9 @@ final class VirtualCPU: @unchecked Sendable {
     private let activity = Mutex(ActivityRecord())
     // Nil where Hypervisor.framework does not count the time at WFI (ADR-0076, ADR-0221).
     private let readWaitTime: WaitTimeReader?
+    // Gently relaxed to QOS_CLASS_UTILITY while background-idle and restored to QOS_CLASS_USER_INITIATED on activity.
+    private let desiredQoS = Atomic<UInt32>(QOS_CLASS_USER_INITIATED.rawValue)
+    private var appliedQoS: qos_class_t = QOS_CLASS_USER_INITIATED
 
     typealias WaitTimeReader = @Sendable (hv_vcpu_t, UnsafeMutablePointer<UInt64>) -> hv_return_t
 
@@ -109,6 +112,23 @@ final class VirtualCPU: @unchecked Sendable {
             condition.broadcast()
             return true
         }
+    }
+
+    func setIdle(_ idle: Bool) {
+        let wanted = idle ? QOS_CLASS_UTILITY : QOS_CLASS_USER_INITIATED
+        desiredQoS.store(wanted.rawValue, ordering: .relaxed)
+    }
+
+    var targetQoS: qos_class_t {
+        qos_class_t(rawValue: desiredQoS.load(ordering: .relaxed))
+    }
+
+    // Must run on this vCPU's own thread.
+    private func applyQoSIfNeeded() {
+        let wanted = qos_class_t(rawValue: desiredQoS.load(ordering: .relaxed))
+        guard wanted != appliedQoS else { return }
+        appliedQoS = wanted
+        pthread_set_qos_class_self_np(wanted, 0)
     }
 
     func wake() {
@@ -332,6 +352,7 @@ final class VirtualCPU: @unchecked Sendable {
         condition.lock()
         defer { condition.unlock() }
         while !machine.isStopping {
+            applyQoSIfNeeded()
             if !mail.isEmpty {
                 let letters = mail
                 mail.removeAll()
@@ -370,6 +391,7 @@ final class VirtualCPU: @unchecked Sendable {
             // A pause waits for the guest's instructions and what they started in the devices to finish.
             guard let offset = machine.gate.enter(serving: self) else { return }
             defer { machine.gate.leave() }
+            applyQoSIfNeeded()
             try followCounter(to: offset)
             try updateTimer()
             try watchLateTimer()
@@ -800,10 +822,14 @@ final class VirtualCPU: @unchecked Sendable {
     private static let longestWait: TimeInterval = 0.1
     private static let timerInterrupt: UInt64 = 27
 
-    private static func seconds(ticks: UInt64) -> TimeInterval {
-        var timebase = mach_timebase_info_data_t()
-        mach_timebase_info(&timebase)
-        return Double(ticks) * Double(timebase.numer) / Double(timebase.denom) / 1e9
+    private static let timebase: mach_timebase_info_data_t = {
+        var info = mach_timebase_info_data_t()
+        mach_timebase_info(&info)
+        return info
+    }()
+
+    static func seconds(ticks: UInt64) -> TimeInterval {
+        Double(ticks) * Double(timebase.numer) / Double(timebase.denom) / 1e9
     }
 
     // MARK: - Activity (ADR-0076)

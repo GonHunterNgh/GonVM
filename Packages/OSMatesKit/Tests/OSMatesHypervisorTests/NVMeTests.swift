@@ -825,7 +825,9 @@ import Testing
         #expect(run(io(0x02, block: 0xFFFF_FFFF_FFFF_FFF0, count: 32), queue: 1) == 0x80)
         #expect(run(io(0x02, block: 2047, count: 2), queue: 1) == 0x80)
         #expect(run(io(0x02, block: 2047), queue: 1) == 0)
-        #expect(run(io(0x02, block: 0, count: 257), queue: 1) == 0x02, "more than MDTS")
+        #expect(
+            run(io(0x02, block: 0, count: NVMeController.largestTransfer / NVMeController.blockSize + 1), queue: 1)
+                == 0x02, "more than MDTS")
     }
 
     @Test func acceptsAListPointerWithAnOffset() {
@@ -2047,6 +2049,25 @@ import Testing
         #expect(identity.commands == 0x0008 && identity.deallocation == 0x01)
         #expect(run(deallocation([(0, 8)]), queue: 1) == 0x01)
         #expect(other.operations.isEmpty)
+    }
+
+    @Test func scalesThreadCountToCPUCountAndSupports256KiBTransfers() {
+        #expect(NVMeController.threadCount(forCPUCount: 1) == 8)
+        #expect(NVMeController.threadCount(forCPUCount: 4) == 8)
+        #expect(NVMeController.threadCount(forCPUCount: 6) == 12)
+        #expect(NVMeController.threadCount(forCPUCount: 16) == 32)
+        #expect(NVMeController.threadCount(forCPUCount: 64) == 32)
+        #expect(NVMeController.mdtsShift == 6 && NVMeController.largestTransfer == 256 << 10)
+
+        enable()
+        createQueues(1)
+        let length = 256 << 10
+        storage.store(pattern(length), at: 0)
+        let pages = (0..<64).map { Self.buffer + UInt64($0) * 0x1000 }
+        writeEntries(Array(pages.dropFirst()), at: Self.lists)
+        #expect(run(io(0x02, block: 0, count: 512, prp1: pages[0], prp2: Self.lists), queue: 1) == 0)
+        let data = pages.flatMap { bytes(at: $0, count: 4096) }
+        #expect(data == pattern(length))
     }
 
     static func nvmeState(_ state: DeviceState) -> NVMeController.SavedState? {

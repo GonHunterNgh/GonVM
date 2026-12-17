@@ -10,8 +10,11 @@ final class AcceleratedDisplayView: NSView {
     let scanout: ScanoutView
     let input: AcceleratedInputView
 
-    init(_ inputView: AcceleratedInputView, source: any ScanoutSource) {
-        scanout = ScanoutView(source: source)
+    init(
+        _ inputView: AcceleratedInputView, source: any ScanoutSource,
+        performanceProfile: PerformanceProfile = PerformanceProfileDefaults.current()
+    ) {
+        scanout = ScanoutView(source: source, performanceProfile: performanceProfile)
         input = inputView
         super.init(frame: .zero)
         for view in [inputView, scanout] {

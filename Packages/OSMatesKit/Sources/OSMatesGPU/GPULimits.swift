@@ -54,7 +54,9 @@ public struct GPULimits: Equatable, Sendable {
         case .debugLight:
             limits.resourceBytes = 512 << 20
             limits.mappedBytes = 512 << 20
-            limits.serverContexts = 16
+            // Windows 11's idle desktop alone holds 21–27 Direct3D render-server contexts, so keep half of .windows
+            // (32) rather than starving Windows apps at 16.
+            limits.serverContexts = windows ? 32 : 16
             return limits
         }
     }
