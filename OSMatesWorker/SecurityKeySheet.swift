@@ -79,12 +79,23 @@ final class SecurityKeySheet {
         let window = NSWindow(contentViewController: controller)
         window.title = SecurityKeyWords.title(question.purpose)
         shown = window
-        NSApp.activate()
+        let isActive = NSApp.isActive
+        if isActive {
+            NSApp.activate()
+        }
         if let parent {
             parent.beginSheet(window)
+            if !isActive {
+                NSApp.requestUserAttention(.informationalRequest)
+            }
         } else {
             window.center()
-            window.makeKeyAndOrderFront(nil)
+            if isActive {
+                window.makeKeyAndOrderFront(nil)
+            } else {
+                window.orderBack(nil)
+                NSApp.requestUserAttention(.informationalRequest)
+            }
         }
         Self.logger.notice("The security key of \(self.question.machine, privacy: .public) asks the person")
     }

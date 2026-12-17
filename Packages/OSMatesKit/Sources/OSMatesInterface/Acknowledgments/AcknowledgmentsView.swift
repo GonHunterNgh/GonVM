@@ -12,6 +12,7 @@ public struct AcknowledgmentsView: View {
 
     @Bindable private var model: AcknowledgmentsModel
     @FocusState private var searchFocused: Bool
+    @State private var findAction = FindAction()
     @State private var columns = NavigationSplitViewVisibility.automatic
 
     public init(model: AcknowledgmentsModel) {
@@ -32,7 +33,8 @@ public struct AcknowledgmentsView: View {
     }
 
     private var components: some View {
-        NavigationSplitView(columnVisibility: $columns) {
+        let searchFocus = $searchFocused
+        return NavigationSplitView(columnVisibility: $columns) {
             List(selection: $model.selection) {
                 ForEach(model.groups) { group in
                     Section(AcknowledgmentsWords.title(of: group.section)) {
@@ -61,7 +63,7 @@ public struct AcknowledgmentsView: View {
                     description: Text(AcknowledgmentsWords.noComponentDescription))
             }
         }
-        .focusedSceneValue(\.find, FindAction { searchFocused = true })
+        .focusedSceneValue(\.find, findAction.setting { searchFocus.wrappedValue = true })
         .focusedSceneValue(\.sidebarVisibility, $columns)
         .task(id: model.selected?.id) { await model.loadNotices() }
     }

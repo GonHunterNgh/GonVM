@@ -12,6 +12,7 @@ public struct LibraryShell<Destination: View, UpdatePending: View>: View {
     @Binding private var columns: NavigationSplitViewVisibility
     @Binding private var search: String
     @FocusState private var searchFocused: Bool
+    @State private var findAction = FindAction()
     private let sections: LibrarySections
     private let detail: LibraryDetail
     private let unavailable: LibraryUnavailable
@@ -39,6 +40,7 @@ public struct LibraryShell<Destination: View, UpdatePending: View>: View {
     }
 
     public var body: some View {
+        let searchFocus = $searchFocused
         NavigationSplitView(columnVisibility: $columns) {
             LibrarySidebar(sections, selection: $selection)
         } detail: {
@@ -50,7 +52,7 @@ public struct LibraryShell<Destination: View, UpdatePending: View>: View {
             text: $search, placement: .toolbar, prompt: Text(verbatim: LibraryWords.searchPrompt(scope))
         )
         .searchFocused($searchFocused)
-        .focusedSceneValue(\.find, FindAction { searchFocused = true })
+        .focusedSceneValue(\.find, findAction.setting { searchFocus.wrappedValue = true })
         .toolbar { toolbar }
         // Rename… edits the name where it is, so a hidden sidebar shows (ADR-0235).
         .onChange(of: handlers.renaming?.machine) { _, machine in

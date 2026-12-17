@@ -83,17 +83,27 @@ public enum LibraryFocusArea: Hashable, Sendable {
     case sidebar, overview, snapshots
 }
 
-// SwiftUI gives `.searchable` no Find command.
-public struct FindAction {
-    private let focus: @MainActor () -> Void
+// SwiftUI gives `.searchable` no Find command. Reference-backed and Equatable so repeated body evaluations do not
+// emit duplicate FocusedSceneValue updates within a frame.
+@MainActor
+public final class FindAction: Equatable {
+    private var focus: @MainActor () -> Void
 
-    public init(_ focus: @escaping @MainActor () -> Void) {
+    public init(_ focus: @escaping @MainActor () -> Void = {}) {
         self.focus = focus
     }
 
-    @MainActor
+    public func setting(_ focus: @escaping @MainActor () -> Void) -> FindAction {
+        self.focus = focus
+        return self
+    }
+
     public func callAsFunction() {
         focus()
+    }
+
+    public nonisolated static func == (lhs: FindAction, rhs: FindAction) -> Bool {
+        lhs === rhs
     }
 }
 

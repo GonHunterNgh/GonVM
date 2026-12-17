@@ -194,9 +194,24 @@ extension SettingsSidebarNavigation where Entry == SettingsItem {
 }
 
 // The View menu's Back and Forward while a settings window is in front; each is nil when there's nowhere to go.
-public struct SettingsHistory {
+public struct SettingsHistory: Equatable {
+    private let owner: ObjectIdentifier?
     public let back: (@MainActor () -> Void)?
     public let forward: (@MainActor () -> Void)?
+
+    public init(
+        owner: ObjectIdentifier? = nil,
+        back: (@MainActor () -> Void)?,
+        forward: (@MainActor () -> Void)?
+    ) {
+        self.owner = owner
+        self.back = back
+        self.forward = forward
+    }
+
+    public static func == (lhs: SettingsHistory, rhs: SettingsHistory) -> Bool {
+        lhs.owner == rhs.owner && (lhs.back != nil) == (rhs.back != nil) && (lhs.forward != nil) == (rhs.forward != nil)
+    }
 }
 
 extension FocusedValues {

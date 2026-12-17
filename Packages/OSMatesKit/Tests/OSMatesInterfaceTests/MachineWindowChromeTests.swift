@@ -494,3 +494,87 @@ import Testing
         #expect(window.dockTile.contentView == nil)
     }
 }
+
+@MainActor
+@Suite struct HUDToastAndFocusTests {
+    @Test func hudToastIsPassThroughAndThrottlesRepeatedMessages() {
+        var clock: TimeInterval = 100
+        let toast = HUDToastView(frame: NSRect(x: 0, y: 0, width: 320, height: 36))
+        toast.now = { clock }
+
+        #expect(toast.isHidden)
+        #expect(toast.hitTest(NSPoint(x: 160, y: 18)) == nil)
+        #expect(!toast.isAccessibilityElement())
+
+        #expect(toast.show(MachineWindowWords.agentDrivingHint, symbolName: "hand.raised", duration: 0))
+        #expect(!toast.isHidden)
+        #expect(toast.currentMessage == MachineWindowWords.agentDrivingHint)
+
+        // Repeated identical message within 2.5s is throttled.
+        clock += 1.0
+        #expect(!toast.show(MachineWindowWords.agentDrivingHint, symbolName: "hand.raised", duration: 0))
+
+        // Different message shows immediately without waiting for the previous message's throttle.
+        #expect(toast.show(MachineWindowWords.exitFullScreenHint, duration: 0))
+        #expect(toast.currentMessage == MachineWindowWords.exitFullScreenHint)
+
+        // Matching hide clears current message and resets throttle; non-matching hide leaves it alone.
+        toast.hide(matching: MachineWindowWords.agentDrivingHint)
+        #expect(!toast.isHidden)
+        toast.hide(matching: MachineWindowWords.exitFullScreenHint)
+        #expect(toast.isHidden)
+        #expect(toast.currentMessage == nil)
+
+        // After 2.5s elapses, the original message can show again.
+        clock += 2.6
+        #expect(toast.show(MachineWindowWords.agentDrivingHint, duration: 0))
+        toast.hide()
+        #expect(toast.isHidden)
+    }
+
+    @Test func controlAccessoryTogglesFullScreenMinHeight() {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 700, height: 400),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let accessory = ControlAccessory(target: window)
+        accessory.show(MachineWindowChromeViewsTests.driving)
+        window.addTitlebarAccessoryViewController(accessory)
+        window.layoutIfNeeded()
+        accessory.view.layoutSubtreeIfNeeded()
+
+        #expect(accessory.showsInFullScreen)
+        #expect(accessory.fullScreenMinHeight >= 36)
+
+        accessory.showsInFullScreen = false
+        #expect(accessory.fullScreenMinHeight == 0)
+
+        accessory.showsInFullScreen = true
+        #expect(accessory.fullScreenMinHeight >= 36)
+    }
+
+    @Test func findActionAndSettingsHistoryAreStableEquatableFocusedValues() {
+        var calls: [Int] = []
+        let first = FindAction { calls.append(1) }
+        let updated = first.setting { calls.append(2) }
+        let other = FindAction { calls.append(3) }
+
+        #expect(first == updated)
+        #expect(first != other)
+        updated()
+        #expect(calls == [2])
+
+        final class DummyOwner {}
+        let ownerA = DummyOwner()
+        let ownerB = DummyOwner()
+        let h1 = SettingsHistory(owner: ObjectIdentifier(ownerA), back: {}, forward: nil)
+        let h2 = SettingsHistory(owner: ObjectIdentifier(ownerA), back: {}, forward: nil)
+        let h3 = SettingsHistory(owner: ObjectIdentifier(ownerA), back: nil, forward: nil)
+        let h4 = SettingsHistory(owner: ObjectIdentifier(ownerB), back: {}, forward: nil)
+
+        #expect(h1 == h2)
+        #expect(h1 != h3)
+        #expect(h1 != h4)
+    }
+}

@@ -39,7 +39,7 @@ final class DisplayContainerView: NSView {
             if let page {
                 page.frame = bounds
                 page.autoresizingMask = [.width, .height]
-                addSubview(page)
+                addSubview(page, positioned: .below, relativeTo: hudToast)
             }
             displayView.isHidden = page != nil
             cover?.isHidden = page != nil
@@ -49,6 +49,8 @@ final class DisplayContainerView: NSView {
     var machineName: String
     // While an agent drives a Virtualization.framework machine (ADR-0085).
     private var cover: WatchCover?
+    // Non-activating HUD pill for explicit-takeover / pure full-screen hints.
+    private let hudToast = HUDToastView()
 
     init(displaying view: NSView, focusing focusView: NSView, width: Int, height: Int, machineName: String) {
         displayView = view
@@ -59,6 +61,7 @@ final class DisplayContainerView: NSView {
         wantsLayer = true
         layer?.backgroundColor = NSColor.black.cgColor
         addSubview(view)
+        addSubview(hudToast)
     }
 
     @available(*, unavailable)
@@ -78,6 +81,24 @@ final class DisplayContainerView: NSView {
             width: displaySize.width, height: displaySize.height, in: bounds,
             backingScale: window?.backingScaleFactor ?? 2)
         cover?.frame = displayView.frame
+        layoutToast()
+    }
+
+    func showHUDToast(_ message: String, symbolName: String? = nil) {
+        if hudToast.show(message, symbolName: symbolName) {
+            layoutToast()
+        }
+    }
+
+    func hideHUDToast(matching message: String? = nil) {
+        hudToast.hide(matching: message)
+    }
+
+    private func layoutToast() {
+        let size = hudToast.preferredSize(maxWidth: max(80, bounds.width - 32))
+        let x = ((bounds.width - size.width) / 2).rounded()
+        let y = max(16, (bounds.height - size.height - 24).rounded())
+        hudToast.frame = NSRect(x: x, y: y, width: size.width, height: size.height)
     }
 
     // Over the display view, which then gets no event from hit testing.

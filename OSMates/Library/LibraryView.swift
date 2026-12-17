@@ -38,6 +38,7 @@ struct LibraryView: View {
     // A question's link that came before the library met osmatesd, for the copy that runs it.
     @State private var unshownQuestion: URL?
     @State private var unopenedBundle: URL?
+    @State private var focus = LibraryFocus()
 
     var body: some View {
         LibraryShell(
@@ -135,8 +136,7 @@ struct LibraryView: View {
         }
         .focusedSceneValue(
             \.library,
-            LibraryFocus(
-                model: model, navigation: navigation, handlers: handlers, newMachine: newMachine, open: chooseFile)
+            configuredFocus
         )
         .focusedSceneValue(\.sidebarVisibility, $columns)
         .onOpenURL { open($0) }
@@ -200,7 +200,40 @@ struct LibraryView: View {
         .performsBackgroundServiceActions()
     }
 
+    private var configuredFocus: LibraryFocus {
+        let model = self.model
+        let navigation = self.navigation
+        let requests = self.requests
+        let welcome = self.welcome
+        let openWindow = self.openWindow
+        let showsCreator = $showsCreator
+        let openNewMachine: @MainActor () -> Void = { showsCreator.wrappedValue = true }
+        let openFile: @MainActor () -> Void = {
+            LibraryPerformer.chooseFile { url in
+                requests.requestCreation(ChosenFiles.opened(url))
+            }
+        }
+        return focus.configured(
+            model: model, navigation: navigation,
+            handlers: {
+                Self.makeHandlers(
+                    model: model, navigation: navigation, requests: requests, welcome: welcome, openWindow: openWindow,
+                    newMachine: openNewMachine, open: openFile)
+            },
+            newMachine: openNewMachine, open: openFile)
+    }
+
     private var handlers: LibraryHandlers {
+        Self.makeHandlers(
+            model: model, navigation: navigation, requests: requests, welcome: welcome, openWindow: openWindow,
+            newMachine: newMachine, open: chooseFile)
+    }
+
+    private static func makeHandlers(
+        model: LibraryModel, navigation: LibraryNavigation, requests: WindowRequests, welcome: WelcomeWindowModel,
+        openWindow: OpenWindowAction, newMachine: @escaping @MainActor () -> Void,
+        open: @escaping @MainActor () -> Void
+    ) -> LibraryHandlers {
         let performer = LibraryPerformer(
             model: model, navigation: navigation, requests: requests, openWindow: openWindow)
         return LibraryHandlers(
@@ -211,7 +244,7 @@ struct LibraryView: View {
                 guard model.isAvailable else { return }
                 Task { await model.performPrimaryAction(on: entry) }
             },
-            newMachine: newMachine, getStarted: { welcome.open(.emptyLibrary, with: openWindow) }, open: chooseFile,
+            newMachine: newMachine, getStarted: { welcome.open(.emptyLibrary, with: openWindow) }, open: open,
             openRemote: { mac, machine in
                 openWindow(id: RemoteMachineWindow.id, value: RemoteMachineWindow.Key(mac: mac, machine: machine.id))
             },

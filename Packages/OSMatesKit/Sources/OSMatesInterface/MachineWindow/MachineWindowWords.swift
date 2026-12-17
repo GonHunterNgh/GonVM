@@ -229,6 +229,12 @@ public enum MachineWindowWords {
     public static let controlSleep = String(
         localized: "Closing the lid or a low battery still puts the Mac to sleep.", bundle: .module)
 
+    // Brief HUD hints shown over the display so pure full screen and explicit takeover never look frozen.
+    public static let agentDrivingHint = String(
+        localized: "Agent driving — press ⌘⇧C to take control", bundle: .module)
+    public static let exitFullScreenHint = String(
+        localized: "⌃⌘F to exit full screen", bundle: .module)
+
     public static let recorded = String(localized: "Recorded", bundle: .module)
     public static let recordedHelp = String(localized: "This session is recorded", bundle: .module)
 

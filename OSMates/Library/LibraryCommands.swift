@@ -4,12 +4,38 @@ import OSMatesInterface
 import OSMatesPresentation
 import SwiftUI
 
-struct LibraryFocus {
-    var model: LibraryModel
-    var navigation: LibraryNavigation
-    var handlers: LibraryHandlers
-    var newMachine: () -> Void
-    var open: () -> Void
+// Reference-backed and Equatable so repeated LibraryView body evaluations do not emit duplicate FocusedSceneValue
+// updates within a frame; `handlers` reads the `@Observable` model lazily when menus evaluate.
+@MainActor
+final class LibraryFocus: Equatable {
+    private(set) var model: LibraryModel?
+    private(set) var navigation: LibraryNavigation?
+    private var makeHandlers: () -> LibraryHandlers = { LibraryHandlers(isAvailable: false) }
+    private(set) var newMachine: () -> Void = {}
+    private(set) var open: () -> Void = {}
+
+    var handlers: LibraryHandlers {
+        makeHandlers()
+    }
+
+    func configured(
+        model: LibraryModel,
+        navigation: LibraryNavigation,
+        handlers: @escaping () -> LibraryHandlers,
+        newMachine: @escaping () -> Void,
+        open: @escaping () -> Void
+    ) -> LibraryFocus {
+        self.model = model
+        self.navigation = navigation
+        self.makeHandlers = handlers
+        self.newMachine = newMachine
+        self.open = open
+        return self
+    }
+
+    nonisolated static func == (lhs: LibraryFocus, rhs: LibraryFocus) -> Bool {
+        lhs === rhs
+    }
 }
 
 extension FocusedValues {
@@ -38,10 +64,10 @@ struct LibraryCommands: Commands {
                 .disabled(find == nil)
         }
         CommandGroup(before: .sidebar) {
-            Button(LibraryWords.overview) { library?.navigation.machineView = .overview }
+            Button(LibraryWords.overview) { library?.navigation?.machineView = .overview }
                 .keyboardShortcut("1")
                 .disabled(selected == nil)
-            Button(LibraryWords.snapshots) { library?.navigation.machineView = .snapshots }
+            Button(LibraryWords.snapshots) { library?.navigation?.machineView = .snapshots }
                 .keyboardShortcut("2")
                 .disabled(selected?.actions.allows(.showSnapshots) != true)
             Divider()
@@ -63,7 +89,7 @@ struct LibraryCommands: Commands {
     }
 
     private var selected: LibraryEntry? {
-        library?.model.selectedItem
+        library?.model?.selectedItem
     }
 
     private var isSidebarShown: Bool {

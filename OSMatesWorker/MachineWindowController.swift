@@ -63,6 +63,8 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     var openLink: (AppLink) -> Void = { _ in }
     // Opens Settings > Account in that app (ADR-0164 point 18).
     var openAccountSettings: () -> Void = {}
+    // Notifies WorkerAppDelegate when window visibility/miniaturization changes so worker activity QoS updates.
+    var visibilityChanged: (() -> Void)?
     // View > Enter Full Screen on All Displays, which the worker runs over every window of the machine (ADR-0226).
     weak var allDisplays: AllDisplaysController?
     private let offersAllDisplays: Bool
@@ -151,6 +153,9 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
             guard let model else { return }
             Task { await model.personUsedWindow() }
         }
+        capture.inputBlockedByAgent = { [weak self] targetWindow in
+            self?.showAgentDrivingToast(on: targetWindow)
+        }
         self.capture = capture
         window.firstResponderChanged = { [weak capture] responder in capture?.firstResponderChanged(responder) }
         // VoiceOver takes the release chord, so the window words the menu's way instead (ADR-0048).
@@ -171,11 +176,15 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     func show(activating: Bool) {
         machineWindow.level = .normal
         if activating {
+            if machineWindow.isMiniaturized {
+                machineWindow.deminiaturize(nil)
+            }
             machineWindow.makeKeyAndOrderFront(nil)
         } else if !machineWindow.isVisible, !machineWindow.isMiniaturized {
             machineWindow.orderBack(nil)
         }
         followAgentPointer()
+        visibilityChanged?()
         let model = model
         Task { await model.windowShown() }
     }
@@ -471,6 +480,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
                 capture.watchAgent()
             } else {
                 capture.stopWatchingAgent()
+                hideAgentDrivingToast()
             }
             if let control, machineWindow.isVisible, !machineWindow.isMiniaturized {
                 if drives {
@@ -614,6 +624,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     func hideForAppsOnly() {
         machineWindow.orderOut(nil)
         followAgentPointer()
+        visibilityChanged?()
     }
 
     // The display follows the window again, at its size.
@@ -980,10 +991,12 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     func windowDidMiniaturize(_ notification: Notification) {
         followAgentPointer()
+        visibilityChanged?()
     }
 
     func windowDidDeminiaturize(_ notification: Notification) {
         followAgentPointer()
+        visibilityChanged?()
     }
 
     func windowDidChangeBackingProperties(_ notification: Notification) {
@@ -1011,15 +1024,49 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
     }
 
+    @objc func toggleBannerInFullScreen(_ sender: Any?) {
+        let preference = FullScreenBannerPreference()
+        preference.isOn.toggle()
+        controlAccessory?.showsInFullScreen = preference.isOn
+        if machineWindow.styleMask.contains(.fullScreen) {
+            machineWindow.layoutIfNeeded()
+        }
+    }
+
+    private func showAgentDrivingToast(on targetWindow: NSWindow?) {
+        let targetContainer = container(for: targetWindow) ?? container
+        targetContainer?.showHUDToast(MachineWindowWords.agentDrivingHint, symbolName: "hand.raised")
+    }
+
+    private func hideAgentDrivingToast() {
+        container?.hideHUDToast(matching: MachineWindowWords.agentDrivingHint)
+        for entry in displayWindows.values {
+            entry.controller.value?.container.hideHUDToast(matching: MachineWindowWords.agentDrivingHint)
+        }
+    }
+
+    private func container(for window: NSWindow?) -> DisplayContainerView? {
+        guard let window else { return container }
+        if window === machineWindow {
+            return container
+        }
+        return displayWindows.values.first { $0.controller.value?.window === window }?.controller.value?.container
+    }
+
     func windowDidEnterFullScreen(_ notification: Notification) {
         applySystemShortcuts()
         applyPresentation()
         followAgentPointer()
         sizer.fullScreenChanged()
         allDisplays?.windowEntered(0)
+        if !FullScreenToolbarPreference().isOn {
+            container?.showHUDToast(
+                MachineWindowWords.exitFullScreenHint, symbolName: "arrow.down.right.and.arrow.up.left")
+        }
     }
 
     func windowDidExitFullScreen(_ notification: Notification) {
+        container?.hideHUDToast(matching: MachineWindowWords.exitFullScreenHint)
         restoreToolbar()
         displayWindowFullScreenChanged()
         followAgentPointer()
@@ -1065,6 +1112,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
         sender.orderOut(nil)
         followAgentPointer()
+        visibilityChanged?()
         let model = model
         Task { await model.windowClosed() }
         return false
@@ -1462,6 +1510,9 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
             return model.report.state == .running || model.report.state == .paused
         case #selector(toggleToolbarInFullScreen(_:)):
             menuItem?.state = FullScreenToolbarPreference().isOn ? .on : .off
+            return true
+        case #selector(toggleBannerInFullScreen(_:)):
+            menuItem?.state = FullScreenBannerPreference().isOn ? .on : .off
             return true
         // Dimmed with its reason for a machine of one display or a Mac of one screen (ADR-0226).
         case #selector(toggleFullScreenOnAllDisplays(_:)):

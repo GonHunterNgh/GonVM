@@ -39,6 +39,8 @@ final class InputCapture {
     var changed: ((CaptureState.Change) -> Void)?
     // Agents' input never comes through here (ADR-0077 point 9).
     var personUsed: (() -> Void)?
+    // Called when intentional key/pointer input is swallowed because an agent holds an explicit-takeover lease.
+    var inputBlockedByAgent: ((NSWindow?) -> Void)?
 
     static let watchInterval: TimeInterval = 0.25
     private static let logger = Logger(subsystem: "com.osmates.OSMates", category: "agent-pointer")
@@ -327,11 +329,15 @@ final class InputCapture {
             let key = MacKeyEvent(event)
             let outcome = router.route(Self.routed(key), event, macModifiers: key.modifierKeys)
             if shared.isWatching, shared.policy == .explicit {
+                var handledByMenu = false
                 if event.type == .keyDown {
-                    _ = NSApp.mainMenu?.performKeyEquivalent(with: event)
+                    handledByMenu = NSApp.mainMenu?.performKeyEquivalent(with: event) ?? false
                 }
                 if outcome.releasesKeyboard {
                     release()
+                }
+                if event.type == .keyDown, !handledByMenu, !outcome.releasesKeyboard {
+                    inputBlockedByAgent?(keySurface?.window ?? window)
                 }
                 return nil
             }
@@ -367,6 +373,9 @@ final class InputCapture {
             guard let routed = pointerEvent(event, in: window, surface.container) else { return event }
             switch shared.route(routed, redelivered: redelivered) {
             case .drop:
+                if shared.isWatching, shared.policy == .explicit, Self.isIntentionalBlockedInput(routed) {
+                    inputBlockedByAgent?(window)
+                }
                 return nil
             case .activate:
                 if !shared.isWatching {
@@ -472,6 +481,20 @@ final class InputCapture {
         if phase.contains(.ended) || phase.contains(.cancelled) { return .ended }
         if phase.contains(.changed) || phase.contains(.stationary) { return .changed }
         return .none
+    }
+
+    private static func isIntentionalBlockedInput(_ event: SharedControl.Event) -> Bool {
+        switch event {
+        case .press(_, overDisplay: true, windowIsKey: true):
+            return true
+        case .scroll(overDisplay: true, _, _, moves: true, _):
+            return true
+        case .gesture(overDisplay: true, phase: .began, _),
+            .gesture(overDisplay: true, phase: .none, _):
+            return true
+        default:
+            return false
+        }
     }
 
     private func pointer(

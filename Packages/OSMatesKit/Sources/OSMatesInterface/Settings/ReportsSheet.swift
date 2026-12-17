@@ -11,6 +11,7 @@ public struct ReportsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var selection: UUID?
     @State private var finder = ReportFinder()
+    @State private var findAction = FindAction()
     // The arrows move in the reports as soon as they show.
     @FocusState private var listFocused: Bool
 
@@ -66,8 +67,9 @@ public struct ReportsSheet: View {
                     .accessibilityIdentifier("reports.list")
                 } detail: {
                     if let selected {
-                        ReportTextView(json: selected.json, finder: finder)
-                            .focusedSceneValue(\.find, FindAction { finder.showFindBar() })
+                        let reportFinder = finder
+                        ReportTextView(json: selected.json, finder: reportFinder)
+                            .focusedSceneValue(\.find, findAction.setting { reportFinder.showFindBar() })
                     } else {
                         ContentUnavailableView {
                             Label {

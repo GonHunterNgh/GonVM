@@ -6,6 +6,7 @@ import SwiftUI
 struct SettingsSplitView<Entry: SettingsIndexEntry, Pane: View>: View {
     @Environment(SettingsSidebarNavigation<Entry>.self) private var navigation
     @FocusState private var searchFocused: Bool
+    @State private var findAction = FindAction()
     let panes: [Entry.Pane]
     let search: SettingsSearch<Entry>
     let identifier: String
@@ -14,6 +15,7 @@ struct SettingsSplitView<Entry: SettingsIndexEntry, Pane: View>: View {
     @ViewBuilder let pane: (Entry.Pane) -> Pane
 
     var body: some View {
+        let searchFocus = $searchFocused
         NavigationSplitView {
             SettingsSidebar(panes: panes, search: search, identifier: identifier, searchFocused: $searchFocused)
                 .toolbar(removing: .sidebarToggle)
@@ -30,13 +32,14 @@ struct SettingsSplitView<Entry: SettingsIndexEntry, Pane: View>: View {
                 }
         }
         .settingsWindowFrame()
-        .focusedSceneValue(\.find, FindAction { searchFocused = true })
+        .focusedSceneValue(\.find, findAction.setting { searchFocus.wrappedValue = true })
         .focusedSceneValue(\.settingsHistory, history)
         .onAppear { navigation.clearHistory() }
     }
 
     private var history: SettingsHistory {
         SettingsHistory(
+            owner: ObjectIdentifier(navigation),
             back: navigation.canGoBack ? navigation.goBack : nil,
             forward: navigation.canGoForward ? navigation.goForward : nil)
     }

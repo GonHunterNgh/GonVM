@@ -57,10 +57,26 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     private var terminationSignal: TerminationSignal?
     // osmatesd's showWindow came, for a window made now or later: the person asked for it (ADR-0074).
     private var attentionAsked = false
-    private let launchedAt = ProcessInfo.processInfo.systemUptime
-    // The app in use before the worker, which the log names when the worker becomes active without the person.
-    private var appBefore = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+    // Deferred Dock tile while running in stealth mode (`opensWindow == false && !attentionAsked`).
+    private var pendingDockTile: DockTileModel?
+    private var dockTileTask: Task<Void, Never>?
+    // Uptime when DockPresence.show promoted an unattended worker to `.regular`, used to scope spurious activation yield.
+    private var dockShownAt: TimeInterval?
+    // The app in use before the worker, tracked by PID (with bundle ID fallback) for yielding spurious launch activations.
+    private var appBefore: String? = {
+        let front = NSWorkspace.shared.frontmostApplication
+        return front == .current ? nil : front?.bundleIdentifier
+    }()
+    private var appBeforePID: pid_t? = {
+        let front = NSWorkspace.shared.frontmostApplication
+        return front == .current ? nil : front?.processIdentifier
+    }()
     private var activations: (any NSObjectProtocol)?
+    // Dynamic ProcessInfo activity assertion: drops `.latencyCritical` when occluded/hidden and agent-idle.
+    private var isRunningMachine = false
+    private var agentIsDriving = false
+    private var workerActivity: (tier: WorkerActivityTier, token: any NSObjectProtocol)?
+    private var visibilityObservers: [any NSObjectProtocol] = []
     // View > Show Apps Only of a Windows machine on the engine (ADR-0249).
     private var appsOnly: AppsOnlyController?
     // osmatesd's launchers of the guest's apps, which the worker reports the apps to and asks to open.
@@ -240,9 +256,9 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                 NSApp.appearance = NSAppearance(named: look == "dark" ? .darkAqua : .aqua)
             }
         #endif
-        // The security key asks on the machine's window, which comes forward for it (ADR-0199).
+        // The security key asks on the machine's window, activating only when this worker is already active (ADR-0199).
         let securityKeyQuestions = SecurityKeyQuestions { [weak self] in
-            self?.windowController?.prepareForQuestion(activating: true)
+            self?.windowController?.prepareForQuestion(activating: NSApp.isActive)
         }
         let engine = EngineRouter([
             .virtualization: virtualization,
@@ -335,7 +351,11 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             let application = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             guard let application, application != .current else { return }
             let identifier = application.bundleIdentifier
-            MainActor.assumeIsolated { self?.appBefore = identifier }
+            let pid = application.processIdentifier
+            MainActor.assumeIsolated {
+                self?.appBefore = identifier
+                self?.appBeforePID = pid
+            }
         }
         self.runner = runner
         watchForTermination(of: runner)
@@ -348,8 +368,15 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         let follower = HostSleepFollower(sleep: sleep, runner: runner) { logger.notice("\($0, privacy: .public)") }
         Task { await follower.run() }
         Task {
-            for await report in await runner.reports() where QuitPolicy.refusesPendingQuit(report) {
-                refusePendingQuit()
+            for await report in await runner.reports() {
+                if QuitPolicy.refusesPendingQuit(report) {
+                    refusePendingQuit()
+                }
+                let driving = report.control.map { !$0.isPaused } ?? false
+                if driving != agentIsDriving {
+                    agentIsDriving = driving
+                    updateWorkerActivity()
+                }
             }
         }
 
@@ -368,7 +395,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                 logger.notice(
                     "Worker of \(assignment.spec.name, privacy: .public) (\(assignment.spec.id.description, privacy: .public)), OSMates \(build.description, privacy: .public), \(assignment.spec.boot.engine.rawValue, privacy: .public)"
                 )
-                opensWindow = assignment.opensWindow
+                opensWindow = assignment.opensWindow || attentionAsked
                 hostMacOS = assignment.macOS
                 // An installation's window never stays: the worker ends with its creation (ADR-0063).
                 let model = MachineWindowModel(
@@ -378,17 +405,20 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                 Task { await model.follow() }
                 Task { _ = try? await model.learnTraits() }
                 let tile = DockTileModel(source: DockPresence.source(runner))
-                Task { await tile.follow(await runner.reports()) }
-                DockPresence.show(tile)
+                if opensWindow || attentionAsked {
+                    showDock(tile, forPerson: attentionAsked)
+                } else {
+                    // True Stealth Mode: stay `.accessory` (no window, no Dock icon) until revealed for the person.
+                    pendingDockTile = tile
+                }
                 NSApp.mainMenu = MainMenu.make(
                     traits: model.traits, offersAppsOnly: AppLaunchers.takes(assignment.spec), submenuDelegate: self)
-                // App Nap throttles a hidden worker; without .latencyCritical it still clamps it (ADR-0053).
-                let activity = ProcessInfo.processInfo.beginActivity(
-                    options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
-                    reason: "Runs a virtual machine")
+                isRunningMachine = true
+                updateWorkerActivity()
                 await runner.run(assignment)
                 hostAddresses.stop()
-                ProcessInfo.processInfo.endActivity(activity)
+                isRunningMachine = false
+                endWorkerActivity()
             } catch {
                 logger.error("Check-in failed: \(String(describing: error), privacy: .public)")
             }
@@ -413,6 +443,8 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         let isRunning = await model?.machineIsRunning ?? false
         appsOnly?.stop()
         appsOnly = nil
+        pendingDockTile = nil
+        clearVisibilityObservers()
         guard let model, let windowController, let window = windowController.window,
             StopPolicy.keepsWindow(
                 isTerminating: isTerminating || endsWorker, windowIsVisible: window.isVisible && !window.isMiniaturized,
@@ -585,19 +617,28 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         controller.openLink = { link in Self.open(link) }
         makeAllDisplays(model: model, machine: controller, oneDisplay: hostMacOS == nil ? .noDisplay : oneDisplay)
         controller.openAccountSettings = { AppLinkOpener.open(AccountLink.settings.url, in: Self.app) }
-        if let window = controller.window, let runner {
-            let pointer = AgentPointerOverlay(parent: window)
-            controller.agentPointer = pointer
-            agentPointers.set(pointer, for: 0)
-            Task { await runner.show(agentPointer: agentPointers) }
+        if let window = controller.window {
+            observeVisibility(of: window)
+            if let runner {
+                let pointer = AgentPointerOverlay(parent: window)
+                controller.agentPointer = pointer
+                agentPointers.set(pointer, for: 0)
+                Task { await runner.show(agentPointer: agentPointers) }
+            }
+        }
+        controller.visibilityChanged = { [weak self] in
+            self?.updateWorkerActivity()
         }
         windowController = controller
         controller.showsForLease = false
         if attentionAsked {
-            controller.show(activating: NSApp.isActive)
+            revealPendingDockIfNeeded(forPerson: true)
+            NSApp.activate()
+            controller.show(activating: true)
         } else if opensWindow {
             controller.show(activating: false)
         }
+        updateWorkerActivity()
     }
 
     // The Mac's screens, which a Debug worker's TestScreens and TestSeparateSpaces feign for one machine (ADR-0226).
@@ -649,7 +690,10 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             runner: runner, model: model, machine: windowController, display: view, keys: keys,
             build: own.signature, catalog: launcherCatalog, pasteboard: pasteboard,
             log: { logger.notice("\($0, privacy: .public)") })
-        controller.changed = { [weak windowController] in windowController?.window?.toolbar?.validateVisibleItems() }
+        controller.changed = { [weak self, weak windowController] in
+            windowController?.window?.toolbar?.validateVisibleItems()
+            self?.updateWorkerActivity()
+        }
         windowController.appsOnly = controller
         appsOnly = controller
     }
@@ -711,6 +755,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                 apply(displayWindows.personClosed(index))
             }
             displayControllers[display.index] = controller
+            observeVisibility(of: controller.displayWindow)
             let input = RoutedDisplayInput(
                 displayView: display.focusView, keys: machineKeys, showsMacPointer: display.showsMacPointer)
             agentPointers.set(windowController.adopt(controller, input: input), for: display.index)
@@ -785,11 +830,111 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         AppLinkOpener.open(link.url, in: app)
     }
 
-    // The library's Show Window ends the apps-only view, whose machine window then shows.
+    // Reveal-on-Finish / Show Window: promotes a stealth worker to `.regular` with its Dock icon, marks user intent,
+    // ends apps-only view, and brings the window cleanly onto screen (deminiaturizing if needed).
     private func personAskedForTheWindow() {
         attentionAsked = true
+        opensWindow = true
+        dockShownAt = nil
+        revealPendingDockIfNeeded(forPerson: true)
         appsOnly?.leave()
         windowController?.personAskedForTheWindow()
+        if let window = windowController?.window, window.isMiniaturized {
+            window.deminiaturize(nil)
+        }
+        NSApp.activate()
+        windowController?.show(activating: true)
+        updateWorkerActivity()
+    }
+
+    private func showDock(_ tile: DockTileModel, forPerson: Bool) {
+        pendingDockTile = nil
+        dockShownAt = forPerson ? nil : ProcessInfo.processInfo.systemUptime
+        DockPresence.show(tile)
+        if let report = model?.report {
+            tile.show(report)
+        }
+        if let runner, dockTileTask == nil {
+            dockTileTask = Task { await tile.follow(await runner.reports()) }
+        }
+    }
+
+    private func revealPendingDockIfNeeded(forPerson: Bool) {
+        guard let tile = pendingDockTile else { return }
+        showDock(tile, forPerson: forPerson)
+    }
+
+    private var hasVisibleMachineWindow: Bool {
+        if appsOnly?.isOn == true {
+            return true
+        }
+        if let window = windowController?.window, Self.isWindowVisibleOnScreen(window) {
+            return true
+        }
+        return displayControllers.values.contains { controller in
+            Self.isWindowVisibleOnScreen(controller.displayWindow)
+        }
+    }
+
+    private static func isWindowVisibleOnScreen(_ window: NSWindow) -> Bool {
+        window.isVisible && !window.isMiniaturized && window.occlusionState.contains(.visible)
+    }
+
+    private func observeVisibility(of window: NSWindow) {
+        let center = NotificationCenter.default
+        for name in [
+            NSWindow.didChangeOcclusionStateNotification,
+            NSWindow.didMiniaturizeNotification,
+            NSWindow.didDeminiaturizeNotification,
+            NSWindow.willCloseNotification,
+        ] {
+            visibilityObservers.append(
+                center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.updateWorkerActivity() }
+                })
+        }
+    }
+
+    private func clearVisibilityObservers() {
+        visibilityObservers.forEach(NotificationCenter.default.removeObserver)
+        visibilityObservers = []
+    }
+
+    private func updateWorkerActivity() {
+        guard isRunningMachine else { return }
+        let desired = WorkerActivityTier.tier(
+            hasVisibleWindow: hasVisibleMachineWindow, agentIsDriving: agentIsDriving)
+        guard workerActivity?.tier != desired else { return }
+        let nextToken = ProcessInfo.processInfo.beginActivity(
+            options: desired.options, reason: "Runs a virtual machine")
+        if let previous = workerActivity?.token {
+            ProcessInfo.processInfo.endActivity(previous)
+        }
+        workerActivity = (desired, nextToken)
+        logger.debug("Worker activity tier: \(String(describing: desired), privacy: .public)")
+    }
+
+    private func endWorkerActivity() {
+        if let previous = workerActivity?.token {
+            ProcessInfo.processInfo.endActivity(previous)
+        }
+        workerActivity = nil
+    }
+
+    private func previousApplication() -> NSRunningApplication? {
+        if let pid = appBeforePID,
+            let app = NSRunningApplication(processIdentifier: pid),
+            !app.isTerminated, app != .current
+        {
+            return app
+        }
+        if let previous = appBefore,
+            let app = NSRunningApplication.runningApplications(withBundleIdentifier: previous)
+                .first(where: { !$0.isTerminated && $0 != .current })
+        {
+            return app
+        }
+        return nil
     }
 
     // The library's Show Window passes activation to this worker, and a click on its Dock icon reopens it; either
@@ -797,22 +942,21 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     // person has yet to come to says how to type in it, and the log names the app in use before (ADR-0074).
     func applicationDidBecomeActive(_ notification: Notification) {
         guard appsOnly?.isOn != true else { return }
-        if !attentionAsked, ProcessInfo.processInfo.systemUptime - launchedAt < 3.0 {
+        if !attentionAsked, let shownAt = dockShownAt, ProcessInfo.processInfo.systemUptime - shownAt < 3.0 {
+            dockShownAt = nil
             if opensWindow {
                 windowController?.show(activating: false)
             }
             logger.notice(
-                "became active without the person at launch; yielding back to \(self.appBefore ?? "unknown", privacy: .public)"
+                "became active without the person after Dock promotion; yielding back to \(self.appBefore ?? "unknown", privacy: .public)"
             )
-            if let previous = appBefore,
-                let app = NSRunningApplication.runningApplications(withBundleIdentifier: previous)
-                    .first(where: { !$0.isTerminated && $0 != .current })
-            {
+            if let app = previousApplication() {
                 NSApp.yieldActivation(to: app)
                 _ = app.activate(from: .current)
             }
             return
         }
+        guard pendingDockTile == nil || attentionAsked else { return }
         windowController?.show(activating: true)
         if windowController?.becameActive() == true {
             logger.notice(
@@ -823,9 +967,15 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     // While the apps show in windows of their own, activation brings them forward and the machine window stays hidden.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         guard appsOnly?.isOn != true else { return false }
+        attentionAsked = true
+        opensWindow = true
+        dockShownAt = nil
+        revealPendingDockIfNeeded(forPerson: true)
         apply(displayWindows.personReopened())
         windowController?.personCame()
+        NSApp.activate()
         windowController?.show(activating: true)
+        updateWorkerActivity()
         return false
     }
 

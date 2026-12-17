@@ -85,3 +85,21 @@ import Testing
         #expect(AgentPointerMotion.dragSegment(reduceMotion: false) == AgentPointerMotion.dragSegment)
     }
 }
+
+@Suite struct WorkerActivityTierTests {
+    @Test func holdsLatencyCriticalWhenVisibleOrAgentDrivesAndDropsWhenIdleHidden() {
+        let visibleIdle = WorkerActivityTier.tier(hasVisibleWindow: true, agentIsDriving: false)
+        #expect(visibleIdle == .interactive)
+        #expect(visibleIdle.options.contains(.latencyCritical))
+        #expect(visibleIdle.options.contains(.userInitiatedAllowingIdleSystemSleep))
+
+        let hiddenDriving = WorkerActivityTier.tier(hasVisibleWindow: false, agentIsDriving: true)
+        #expect(hiddenDriving == .interactive)
+        #expect(hiddenDriving.options.contains(.latencyCritical))
+
+        let hiddenIdle = WorkerActivityTier.tier(hasVisibleWindow: false, agentIsDriving: false)
+        #expect(hiddenIdle == .backgroundIdle)
+        #expect(!hiddenIdle.options.contains(.latencyCritical))
+        #expect(hiddenIdle.options.contains(.userInitiatedAllowingIdleSystemSleep))
+    }
+}

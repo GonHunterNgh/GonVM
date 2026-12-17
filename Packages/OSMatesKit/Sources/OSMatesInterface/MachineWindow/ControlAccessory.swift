@@ -25,6 +25,8 @@ public final class ControlAccessory: NSTitlebarAccessoryViewController {
     public private(set) var state: ControlState?
     public var showsInFullScreen: Bool = true {
         didSet {
+            guard showsInFullScreen != oldValue else { return }
+            fullScreenMinHeight = showsInFullScreen ? max(Self.height, view.frame.height) : 0
             view.needsLayout = true
         }
     }

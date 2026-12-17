@@ -55,7 +55,11 @@ final class AppsOnlyDesktop {
         case .above(let number?):
             window.order(.above, relativeTo: number)
         case .above(nil):
-            window.orderFront(nil)
+            if NSApp.isActive {
+                window.orderFront(nil)
+            } else {
+                window.orderBack(nil)
+            }
         }
         if monitor == nil {
             monitor = LocalEventMonitor(matching: [.keyDown, .keyUp, .flagsChanged], owner: self) { desktop, event in

@@ -114,10 +114,13 @@ enum MainMenu {
         add(
             MachineWindowWords.enterFullScreenOnAllDisplays,
             #selector(MachineWindowController.toggleFullScreenOnAllDisplays(_:)), to: menu)
-        // On by default: the title and how to release stay on screen in full screen.
+        // Both off by default for pure full screen; either can be pinned on from View.
         add(
             String(localized: "Always Show Toolbar in Full Screen"),
             #selector(MachineWindowController.toggleToolbarInFullScreen(_:)), to: menu)
+        add(
+            String(localized: "Show Agent Banner in Full Screen"),
+            #selector(MachineWindowController.toggleBannerInFullScreen(_:)), to: menu)
         if offersAppsOnly {
             menu.addItem(.separator())
             add(
