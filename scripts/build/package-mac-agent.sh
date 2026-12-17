@@ -84,22 +84,37 @@ if [[ ! -d "$BUNDLE" || "$(cat "$SIGNED/inputs" 2>/dev/null)" != "$INPUTS" ]]; t
     printf '%s' "$INPUTS" >"$SIGNED/inputs"
 fi
 
-PACKAGE="$SIGNED/package"
-SUPPORT="$PACKAGE/root/Library/Application Support/OSMates"
-rm -rf "$PACKAGE"
-mkdir -p "$SUPPORT" "$PACKAGE/root/Library/LaunchDaemons" "$PACKAGE/root/Library/LaunchAgents" "$PACKAGE/scripts"
-ditto "$BUNDLE" "$SUPPORT/OSMates Agent.app"
-install -m 0644 "$CRATE/macos/com.osmates.agent.plist" "$PACKAGE/root/Library/LaunchDaemons/"
-install -m 0644 "$CRATE/macos/com.osmates.agent.session.plist" "$PACKAGE/root/Library/LaunchAgents/"
-install -m 0755 "$CRATE/macos/postinstall" "$PACKAGE/scripts/"
-# `make release` names its Developer ID Installer identity; other builds leave the package unsigned (ADR-0083).
-INSTALLER=()
-if [[ -n "${OSMATES_INSTALLER_IDENTITY:-}" ]]; then
-    INSTALLER=(--sign "$OSMATES_INSTALLER_IDENTITY" --timestamp)
+PKG_INPUTS="$( (shasum -a 256 \
+    "$CRATE/macos/com.osmates.agent.plist" \
+    "$CRATE/macos/com.osmates.agent.session.plist" \
+    "$CRATE/macos/postinstall" \
+    "$CRATE/macos/component.plist" | cut -d ' ' -f 1
+    printf '%s\n%s\n%s\n' "$INPUTS" "${SIGNING[*]}" "${OSMATES_INSTALLER_IDENTITY:-}") | digest)"
+OUT_KEY="$(printf '%s' "$OUTPUT" | digest | cut -c 1-16)"
+PKG_INPUTS_FILE="$SIGNED/pkg-$OUT_KEY.inputs"
+PKG_SHA_FILE="$SIGNED/pkg-$OUT_KEY.sha256"
+
+if [[ ! -f "$OUTPUT" || "$(cat "$PKG_INPUTS_FILE" 2>/dev/null || true)" != "$PKG_INPUTS" || \
+      "$(shasum -a 256 "$OUTPUT" | cut -d ' ' -f 1)" != "$(cat "$PKG_SHA_FILE" 2>/dev/null || true)" ]]; then
+    PACKAGE="$SIGNED/package"
+    SUPPORT="$PACKAGE/root/Library/Application Support/OSMates"
+    rm -rf "$PACKAGE"
+    mkdir -p "$SUPPORT" "$PACKAGE/root/Library/LaunchDaemons" "$PACKAGE/root/Library/LaunchAgents" "$PACKAGE/scripts"
+    ditto "$BUNDLE" "$SUPPORT/OSMates Agent.app"
+    install -m 0644 "$CRATE/macos/com.osmates.agent.plist" "$PACKAGE/root/Library/LaunchDaemons/"
+    install -m 0644 "$CRATE/macos/com.osmates.agent.session.plist" "$PACKAGE/root/Library/LaunchAgents/"
+    install -m 0755 "$CRATE/macos/postinstall" "$PACKAGE/scripts/"
+    # `make release` names its Developer ID Installer identity; other builds leave the package unsigned (ADR-0083).
+    INSTALLER=()
+    if [[ -n "${OSMATES_INSTALLER_IDENTITY:-}" ]]; then
+        INSTALLER=(--sign "$OSMATES_INSTALLER_IDENTITY" --timestamp)
+    fi
+    mkdir -p "$(dirname "$OUTPUT")"
+    pkgbuild --quiet --root "$PACKAGE/root" --component-plist "$CRATE/macos/component.plist" \
+        --scripts "$PACKAGE/scripts" --identifier com.osmates.agent --version "$VERSION" --install-location / \
+        ${INSTALLER[@]+"${INSTALLER[@]}"} "$OUTPUT"
+    rm -rf "$PACKAGE"
+    printf '%s' "$PKG_INPUTS" >"$PKG_INPUTS_FILE"
+    printf '%s' "$(shasum -a 256 "$OUTPUT" | cut -d ' ' -f 1)" >"$PKG_SHA_FILE"
 fi
-mkdir -p "$(dirname "$OUTPUT")"
-pkgbuild --quiet --root "$PACKAGE/root" --component-plist "$CRATE/macos/component.plist" \
-    --scripts "$PACKAGE/scripts" --identifier com.osmates.agent --version "$VERSION" --install-location / \
-    ${INSTALLER[@]+"${INSTALLER[@]}"} "$OUTPUT"
-rm -rf "$PACKAGE"
 echo "$BUNDLE/Contents/MacOS/osmates-agent"

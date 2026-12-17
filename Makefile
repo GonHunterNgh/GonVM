@@ -122,7 +122,7 @@ SBOM_OUTPUT   ?= $(dir $(DMG))
 # The disk image `make dmg` lays out APP in, the tree's build unless APP names another (ADR-0213).
 OUT           ?= .build/dmg/OSMates.dmg
 
-.PHONY: help all build edition build-tests agent agent-variant update-variant libtpms virgl dxmt test test-build \
+.PHONY: help all build local-install local-fast edition build-tests agent agent-variant update-variant libtpms virgl dxmt test test-build \
 	test-swift test-repository test-timing test-fuzz-corpus test-agent test-scripts test-sdk hdr-look fuzz fuzz-names \
 	fuzz-swift fuzz-agent integration windows-base macos-base \
 	uitest contract soak soak-week benchmark mcp-conformance format lint check clean integration-locked \
@@ -138,6 +138,12 @@ build: $(LIBTPMS) $(VIRGL) $(DXMT) ## Build the app and sync string catalogs.
 		-derivedDataPath $(DERIVED_DATA) -destination "platform=macOS,arch=arm64" \
 		$(XCODEBUILD_PACKAGES) $(XCODEBUILD_FLAGS) $(XCODEBUILD_SETTINGS) -quiet build
 	scripts/build/sync-strings.sh $(DERIVED_DATA) $(CONFIGURATION)
+
+local-install: ## Build and install local ad-hoc GON VM.app via SwiftPM.
+	sh scripts/build/local-dev-build.sh --bundle-app --install $(LOCAL_BUILD_FLAGS)
+
+local-fast: ## Fast worker-only rebuild and install of local GON VM.app.
+	sh scripts/build/local-dev-build.sh --bundle-app --skip-agent --worker-only --install $(LOCAL_BUILD_FLAGS)
 
 ## The official app: the build above with the private package in Packages/OSMatesEdition/Pro, which only the official
 ## build's checkout has; without it the app builds from source, Free, with make build. Xcode reads a package manifest it

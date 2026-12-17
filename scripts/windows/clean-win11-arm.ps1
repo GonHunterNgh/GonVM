@@ -126,11 +126,14 @@ $bloatPatterns = @(
     'MicrosoftCorporationII.QuickAssist',
     'MSTeams'
 )
+$provisioned = Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue
 foreach ($pattern in $bloatPatterns) {
     Get-AppxPackage -AllUsers -Name $pattern -ErrorAction SilentlyContinue | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue
-    Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue |
-        Where-Object { $_.DisplayName -eq $pattern } |
-        Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Out-Null
+    if ($provisioned) {
+        $provisioned |
+            Where-Object { $_.DisplayName -eq $pattern } |
+            Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Out-Null
+    }
 }
 
 Write-Host '[4/6] Stopping OneDrive auto-start and VM disk thrashing (SysMain/DiagTrack)...' -ForegroundColor Cyan
