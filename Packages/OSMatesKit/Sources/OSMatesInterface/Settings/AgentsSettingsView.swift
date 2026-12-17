@@ -7,16 +7,46 @@ import SwiftUI
 // ADR-0155).
 public struct AgentsSettingsView: View {
     @Environment(AgentAppsModel.self) private var model
+    @AppStorage(TakeoverPreference.key) private var takeoverRaw = TakeoverPolicy.explicit.rawValue
+    @AppStorage(AutoResumePreference.key) private var autoResumeSeconds = 0
 
     public init() {}
 
     public var body: some View {
         Form {
+            Section {
+                Toggle(
+                    isOn: Binding(
+                        get: { (TakeoverPolicy(rawValue: takeoverRaw) ?? .explicit) == .explicit },
+                        set: { takeoverRaw = ($0 ? TakeoverPolicy.explicit : .instant).rawValue })
+                ) {
+                    Text(SettingsItem.explicitTakeControl.title)
+                }
+                .accessibilityIdentifier("settings.explicitTakeControl")
+                .settingsItem(.explicitTakeControl)
+                Picker(selection: $autoResumeSeconds) {
+                    ForEach(AutoResumePreference.choices, id: \.self) { seconds in
+                        Text(SettingsWords.autoResume(seconds)).tag(seconds)
+                    }
+                } label: {
+                    Text(SettingsItem.autoResumeAgent.title)
+                }
+                .accessibilityIdentifier("settings.autoResumeAgent")
+                .settingsItem(SettingsItem.autoResumeAgent)
+            } header: {
+                Text("Agent Control", bundle: .module)
+            } footer: {
+                Text(
+                    "With Explicit Take Control on, clicking or scrolling a machine’s window never pauses a driving agent until you press ⌘⇧C. Auto-Resume Agent hands control back after you stay idle while paused; click Keep Control during the countdown to stay in control.",
+                    bundle: .module
+                )
+                .foregroundStyle(.primary)
+            }
             if !model.canRegister {
                 Section {
                     Warning(
                         Text(
-                            "OSMates runs from a disk image. Move it to the Applications folder to connect apps: an app’s settings would name a copy that goes when the image is ejected.",
+                            "GON VM runs from a disk image. Move it to the Applications folder to connect apps: an app’s settings would name a copy that goes when the image is ejected.",
                             bundle: .module)
                     )
                     .accessibilityIdentifier("agents.apps.readOnly")
@@ -26,7 +56,7 @@ public struct AgentsSettingsView: View {
             Section {
                 rows(model.apps(.yes))
                 if model.apps(.yes).isEmpty {
-                    Text("OSMates found none of these apps on this Mac.", bundle: .module)
+                    Text("GON VM found none of these apps on this Mac.", bundle: .module)
                         .foregroundStyle(.primary)
                 }
             } header: {
@@ -40,7 +70,7 @@ public struct AgentsSettingsView: View {
                     Text("Settings Can’t Be Read", bundle: .module)
                 } footer: {
                     Text(
-                        "OSMates can’t tell whether these apps are on this Mac until it can read their settings.",
+                        "GON VM can’t tell whether these apps are on this Mac until it can read their settings.",
                         bundle: .module
                     )
                     .foregroundStyle(.primary)

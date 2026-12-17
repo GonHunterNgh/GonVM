@@ -30,15 +30,37 @@ struct SharingPane: View {
                     .accessibilityIdentifier("settings.clipboard")
                     .settingsItem(.clipboard)
                     SettingProblem(model.error(of: .clipboard))
+                    if model.isRunning, let clipboard = model.info?.clipboard, clipboard.sharing != .off {
+                        Label {
+                            Text(verbatim: ClipboardWords.channel(clipboard.channel))
+                                .foregroundStyle(.secondary)
+                        } icon: {
+                            Image(
+                                systemName: clipboard.channel.isReady
+                                    ? "checkmark.circle.fill" : "clock"
+                            )
+                            .symbolRenderingMode(.multicolor)
+                            .accessibilityHidden(true)
+                        }
+                        .font(.callout)
+                        .accessibilityIdentifier("settings.clipboard.status")
+                    }
                 } else {
                     Text("Windows, Linux and macOS machines share the clipboard with this Mac.", bundle: .module)
                 }
             } header: {
                 Text("Clipboard", bundle: .module)
             } footer: {
-                if clipboardManaged {
-                    ManagedFooter(identifier: "settings.clipboard")
+                VStack(alignment: .leading, spacing: 4) {
+                    if clipboardManaged {
+                        ManagedFooter(identifier: "settings.clipboard")
+                    } else if model.offersClipboard, !model.isAgentSandbox {
+                        Text(
+                            "Both Ways keeps text, images and files synced continuously between this Mac and this machine.",
+                            bundle: .module)
+                    }
                 }
+                .foregroundStyle(.primary)
             }
             if model.offersDragAndDrop {
                 Section {
@@ -62,28 +84,39 @@ struct SharingPane: View {
             }
             Section {
                 if model.offersShares {
-                    List(selection: $model.shareSelection) {
-                        ForEach(model.shares) { row in
-                            ShareRowView(row: row, model: model)
-                                .tag(row.id)
-                                .settingsRecords()
+                    if model.shares.isEmpty {
+                        Text(
+                            "No shared folders yet. Add a folder on this Mac to share files continuously with this machine without restarting.",
+                            bundle: .module
+                        )
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 8)
+                        .accessibilityIdentifier("settings.sharing.empty")
+                    } else {
+                        List(selection: $model.shareSelection) {
+                            ForEach(model.shares) { row in
+                                ShareRowView(row: row, model: model)
+                                    .tag(row.id)
+                                    .settingsRecords()
+                            }
                         }
-                    }
-                    .contextMenu(forSelectionType: MachineSettingsModel.ShareRow.ID.self) { ids in
-                        Button {
-                            model.shareSelection = ids.first
+                        .contextMenu(forSelectionType: MachineSettingsModel.ShareRow.ID.self) { ids in
+                            Button {
+                                model.shareSelection = ids.first
+                                Task { await model.removeSelectedShare() }
+                            } label: {
+                                Text("Remove", bundle: .module)
+                            }
+                            .disabled(ids.isEmpty)
+                        }
+                        .onDeleteCommand {
                             Task { await model.removeSelectedShare() }
-                        } label: {
-                            Text("Remove", bundle: .module)
                         }
-                        .disabled(ids.isEmpty)
+                        .frame(minHeight: 120)
+                        .accessibilityLabel(Text("Shared Folders", bundle: .module))
                     }
-                    .onDeleteCommand {
-                        Task { await model.removeSelectedShare() }
-                    }
-                    .frame(minHeight: 120)
-                    .accessibilityLabel(Text("Shared Folders", bundle: .module))
-                    HStack(spacing: 0) {
+                    HStack(spacing: 8) {
                         Button {
                             showsImporter = true
                         } label: {
@@ -99,6 +132,17 @@ struct SharingPane: View {
                         .disabled(model.selectedShare == nil)
                         .accessibilityLabel(Text("Remove Shared Folder", bundle: .module))
                         Spacer()
+                        if model.shares.isEmpty {
+                            Button {
+                                showsImporter = true
+                            } label: {
+                                Text("Add Folder…", bundle: .module)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .disabled(model.isAgentSandbox || sharesManaged)
+                            .accessibilityIdentifier("settings.sharing.addFolder")
+                        }
                     }
                     .buttonStyle(.borderless)
                     SettingProblem(model.error(of: .newShare))
@@ -206,6 +250,32 @@ private struct ShareRowView: View {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .symbolRenderingMode(.multicolor)
                         .accessibilityHidden(true)
+                }
+            } else if !row.isApplying, row.id.name != model.addingShare?.name.lowercased() {
+                if model.isRunning {
+                    Label {
+                        if let guestPath = row.guestPath, !guestPath.isEmpty {
+                            Text("Shared live at \(guestPath)", bundle: .module)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text("Shared live", bundle: .module)
+                                .foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "checkmark.circle.fill")
+                            .symbolRenderingMode(.multicolor)
+                            .accessibilityHidden(true)
+                    }
+                    .font(.caption)
+                    if let eventsOff = row.eventsOff, !eventsOff.isEmpty {
+                        Text(verbatim: eventsOff)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    Text("Connects automatically when started", bundle: .module)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
             if row.holdsRepository {

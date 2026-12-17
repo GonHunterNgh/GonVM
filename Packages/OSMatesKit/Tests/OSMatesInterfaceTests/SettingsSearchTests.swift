@@ -33,7 +33,10 @@ import Testing
             found("remote") == [
                 .remoteThisMac, .remoteThisNetwork, .pairedMacs, .tailnetBrowser, .cloudClients, .remoteTokens,
             ])
-        #expect(found("general") == [.menuBarExtra, .quitChoice, .backgroundService])
+        #expect(found("general") == [.menuBarExtra, .quitChoice, .performanceProfile, .backgroundService])
+        #expect(found("30 Hz") == [.performanceProfile])
+        #expect(found("auto-resume") == [.autoResumeAgent])
+        #expect(found("takeover") == [.explicitTakeControl])
         #expect(found("privacy") == [.crashReports, .usageStatistics, .sentReports])
         #expect(
             search.results(for: "updates").first { $0.pane == .updates }?.items == [

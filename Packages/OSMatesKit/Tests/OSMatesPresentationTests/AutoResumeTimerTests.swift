@@ -1,4 +1,5 @@
 import Foundation
+import OSMatesDomain
 import OSMatesPresentation
 import Testing
 
@@ -6,7 +7,10 @@ import Testing
     let suite = "com.osmates.tests.auto-resume.\(UUID().uuidString)"
 
     @Test func preferenceDefaultsToDisabledAndPersistsPositiveSeconds() {
-        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        #expect(AutoResumePreference.defaultSuite == "com.osmates.OSMates")
+        #expect(AutoResumePreference.choices == [0, 30, 60, 120])
+        #expect(TakeoverPreference.defaultSuite == "com.osmates.OSMates")
         let pref = AutoResumePreference(suite: suite)
         #expect(pref.seconds == 0)
 
@@ -15,6 +19,37 @@ import Testing
 
         pref.seconds = -3
         #expect(AutoResumePreference(suite: suite).seconds == 0)
+    }
+
+    @Test func performanceProfilePreferenceUsesSharedSuiteAndDefaultsToStandard() {
+        let profileSuite = "com.osmates.tests.performance-profile.\(UUID().uuidString)"
+        defer { UserDefaults().removePersistentDomain(forName: profileSuite) }
+        #expect(PerformanceProfilePreference.defaultSuite == "com.osmates.OSMates")
+        #expect(PerformanceProfilePreference.key == "PerformanceProfile")
+
+        let pref = PerformanceProfilePreference(suite: profileSuite)
+        #expect(pref.profile == .standard)
+
+        pref.profile = .debugLight
+        #expect(UserDefaults(suiteName: profileSuite)?.string(forKey: "PerformanceProfile") == "debugLight")
+        #expect(PerformanceProfilePreference(suite: profileSuite).profile == .debugLight)
+
+        UserDefaults(suiteName: profileSuite)?.set("unknown", forKey: PerformanceProfilePreference.key)
+        #expect(PerformanceProfilePreference(suite: profileSuite).profile == .standard)
+    }
+
+    @Test func machineTemplateOnEnginePreservesValidScale() throws {
+        let omarchy = try #require(MachineTemplate.named("omarchy"))
+        #expect(omarchy.display?.scale == 2)
+        let onVirtualization = try #require(omarchy.on(.virtualization))
+        #expect(onVirtualization.display?.scale == 2)
+
+        // A display with scale 2 whose raw width exceeds target engine limits gets fitted while keeping scale 2.
+        var wide = omarchy
+        wide.display = DisplaySpec(width: 4096, height: 2160, scale: 2)
+        let fitted = try #require(wide.on(.virtualization))
+        #expect(fitted.display?.scale == 2)
+        try #require(fitted.display).validate(engine: .virtualization, system: fitted.system)
     }
 
     @Test func autoResumeResetsOnActivityAndFiresAfterIdleDuration() {

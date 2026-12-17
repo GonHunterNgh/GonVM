@@ -115,10 +115,10 @@ import Testing
 
         #expect(alert.buttons.map(\.title) == ["Show in Finder", "Quit"])
         #expect(alert.buttons.map(\.keyEquivalent) == ["\r", "\u{1b}"])
-        #expect(alert.messageText == "Move OSMates to Applications")
+        #expect(alert.messageText == "Move GON VM to Applications")
         #expect(
             alert.informativeText
-                == "OSMates is open from its disk image, so it can’t run machines or update itself. Drag OSMates to the Applications folder, then open it from there."
+                == "GON VM is open from its disk image, so it can’t run machines or update itself. Drag GON VM to the Applications folder, then open it from there."
         )
     }
 }

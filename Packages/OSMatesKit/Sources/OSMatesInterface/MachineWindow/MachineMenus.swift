@@ -137,7 +137,7 @@ public enum MachineMenus {
                 line(
                     String(
                         localized:
-                            "Choose a device for OSMates in the Virtual Machine Accessories menu in the menu bar.",
+                            "Choose a device for GON VM in the Virtual Machine Accessories menu in the menu bar.",
                         bundle: .module)))
         }
         menu.addItem(.separator())

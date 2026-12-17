@@ -203,6 +203,8 @@ public final class LibraryModel {
     public private(set) var pendingSSH: VirtualMachineID?
     // The address ssh dials first for the selected machine, from its guest's and the Mac's networks.
     public private(set) var selectedSSHAddress: IPv4Address?
+    // Opportunistically cached RAM/CPU metrics from existing info polls and memory events (zero extra polling).
+    public private(set) var usage: [VirtualMachineID: LibraryEntry.ResourceUsage] = [:]
 
     private let service: any VirtualMachineService
     private let jobs: any JobService
@@ -464,8 +466,10 @@ public final class LibraryModel {
             guestNetworks = [:]
             microphones = [:]
             microphonesAsked = []
+            usage = [:]
             noteNetworks(in: events)
             noteMicrophones(in: events)
+            noteResourceUsage(in: events)
             try await reloadListing()
             connectionProblem = nil
             otherBuild = nil
@@ -507,6 +511,7 @@ public final class LibraryModel {
             item.export = exports[item.id]
             item.network = guestNetworks[item.id]
             item.microphone = microphones[item.id]
+            item.resourceUsage = item.isUnderway ? usage[item.id] : nil
             return item
         }
         for item in items {
@@ -553,6 +558,7 @@ public final class LibraryModel {
                 guard try await service.status().startedAt == status?.startedAt else { return }
                 noteNetworks(in: events)
                 noteMicrophones(in: events)
+                noteResourceUsage(in: events)
                 noteStartsWhenReady(in: events)
                 if !events.isEmpty {
                     try await reloadListing()
@@ -617,6 +623,41 @@ public final class LibraryModel {
         }
     }
 
+    // Live memory events and stop transitions keep the cached resource glance current without extra polling.
+    private func noteResourceUsage(in events: [VirtualMachineEvent]) {
+        for event in events {
+            switch event.kind {
+            case .memoryOverBudget(let memory), .memoryWithinBudget(let memory):
+                var current = usage[event.machine] ?? LibraryEntry.ResourceUsage()
+                current.memory = memory
+                usage[event.machine] = current
+            case .state(let state, _) where state == .starting || state.isFinal:
+                usage[event.machine] = nil
+            default:
+                break
+            }
+        }
+    }
+
+    private func recordUsage(from info: MachineInfo) {
+        let id = info.status.id
+        if info.status.state.isFinal {
+            usage[id] = nil
+            if let index = items.firstIndex(where: { $0.id == id }) {
+                items[index].resourceUsage = nil
+            }
+            return
+        }
+        guard info.memory != nil || info.activity != nil else { return }
+        var current = usage[id] ?? LibraryEntry.ResourceUsage()
+        if let memory = info.memory { current.memory = memory }
+        if let activity = info.activity { current.activity = activity }
+        usage[id] = current
+        if let index = items.firstIndex(where: { $0.id == id }) {
+            items[index].resourceUsage = current
+        }
+    }
+
     // osmatesd keeps the last 2,000 events of all machines, so a load may not see a microphone's: each running
     // machine whose microphone is on is asked once, in a task of its own, and each running machine with sound on
     // Virtualization.framework, whose run may record with the setting off (ADR-0144). Its events say the rest.
@@ -625,7 +666,9 @@ public final class LibraryModel {
             guard microphones[item.id] == nil, !microphonesAsked.contains(item.id) else { continue }
             microphonesAsked.insert(item.id)
             Task {
-                guard let state = await info(of: item)?.sound?.microphone, microphones[item.id] == nil,
+                guard let info = await info(of: item) else { return }
+                recordUsage(from: info)
+                guard let state = info.sound?.microphone, microphones[item.id] == nil,
                     microphonesAsked.contains(item.id)
                 else { return }
                 microphones[item.id] = state
@@ -680,6 +723,7 @@ public final class LibraryModel {
                 info.space = selectedInfo?.space
             }
             selectedInfo = info
+            recordUsage(from: info)
             let networks = ssh.macNetworks()
             selectedSSHAddress = info.agent?.guest.flatMap {
                 SSHRoute.candidates($0.addresses, subnets: networks.subnets, macAddresses: networks.addresses).first

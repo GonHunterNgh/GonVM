@@ -105,6 +105,10 @@ private struct MachineMenu: View {
                 Text(verbatim: viewed)
                     .accessibilityIdentifier("menuBar.viewed.\(id)")
             }
+            if let resources = MenuBarWords.resources(of: row) {
+                Text(verbatim: resources)
+                    .accessibilityIdentifier("menuBar.resources.\(id)")
+            }
             ForEach(row.groups, id: \.self) { group in
                 Divider()
                 ForEach(group, id: \.self) { action in

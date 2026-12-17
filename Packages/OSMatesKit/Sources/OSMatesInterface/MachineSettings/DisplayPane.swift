@@ -49,6 +49,21 @@ struct DisplayPane: View {
                         }
                         .accessibilityIdentifier("settings.retina")
                         .settingsItem(.retina)
+                        if let backingScale = screen?.backingScale, display.scale < backingScale {
+                            Label {
+                                Text(
+                                    "This Mac has a Retina display. Turn on Retina (2×) for sharper text and interface scaling.",
+                                    bundle: .module
+                                )
+                                .foregroundStyle(.secondary)
+                            } icon: {
+                                Image(systemName: "sparkles")
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityHidden(true)
+                            }
+                            .font(.callout)
+                            .accessibilityIdentifier("settings.retinaHint")
+                        }
                     }
                     SettingProblem(model.error(of: .display))
                     if let result = model.displayProblem {

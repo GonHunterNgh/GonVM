@@ -60,6 +60,7 @@ struct HardwarePane: View {
                 }
                 .foregroundStyle(.primary)
             }
+            PerformanceProfileSection()
             if let engine = model.engine {
                 EngineSection(engine: engine, facts: model.engineFacts)
             }
@@ -300,6 +301,32 @@ private struct FirmwareSection: View {
         case .start: Task { await firmware.startMachine() }
         case .shutDown: Task { await model.shutDown() }
         default: break
+        }
+    }
+}
+
+// App-wide performance profile stored in the app's shared defaults so every worker reads it.
+private struct PerformanceProfileSection: View {
+    @AppStorage(PerformanceProfilePreference.key) private var performanceProfile = PerformanceProfile.standard
+
+    var body: some View {
+        Section {
+            Picker(selection: $performanceProfile) {
+                ForEach(PerformanceProfile.allCases, id: \.self) { profile in
+                    Text(SettingsWords.performanceProfile(profile)).tag(profile)
+                }
+            } label: {
+                Text(MachineSettingsItem.performanceProfile.title)
+            }
+            .accessibilityIdentifier("settings.performanceProfile")
+            .settingsItem(MachineSettingsItem.performanceProfile)
+        } footer: {
+            Text(
+                "Applies to all machines on this Mac. Light (30 Hz) caps display refresh at 30 Hz and reduces background GPU and disk overhead.",
+                bundle: .module
+            )
+            .foregroundStyle(.primary)
+            .accessibilityIdentifier("settings.performanceProfileFooter")
         }
     }
 }

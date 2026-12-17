@@ -100,7 +100,7 @@ public enum MachineWindowWords {
     public static var pointerOnFirstDisplayOnly: String {
         String(
             localized:
-                "The pointer works on Display 1 only. OSMates reads the display layout of X11, GNOME, Plasma and Hyprland desktops.",
+                "The pointer works on Display 1 only. GON VM reads the display layout of X11, GNOME, Plasma and Hyprland desktops.",
             bundle: .module)
     }
 
@@ -234,6 +234,10 @@ public enum MachineWindowWords {
         localized: "Agent driving — press ⌘⇧C to take control", bundle: .module)
     public static let exitFullScreenHint = String(
         localized: "⌃⌘F to exit full screen", bundle: .module)
+
+    public static let keepControl = String(localized: "Keep Control", bundle: .module)
+    public static let keepControlHelp = String(
+        localized: "Keep control and cancel the auto-resume countdown.", bundle: .module)
 
     public static let recorded = String(localized: "Recorded", bundle: .module)
     public static let recordedHelp = String(localized: "This session is recorded", bundle: .module)

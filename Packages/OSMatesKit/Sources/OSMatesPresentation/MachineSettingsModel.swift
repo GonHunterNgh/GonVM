@@ -45,8 +45,12 @@ public final class MachineSettingsModel {
         public var share: SharedFolder
         public var isApplying: Bool
         public var problem: String?
+        // Where the guest sees it once mounted while running.
+        public var guestPath: String? = nil
         // Why the guest has not mounted it, on Virtualization.framework (ADR-0082).
         public var unmounted: String?
+        // Why host file-change events are paused for this share.
+        public var eventsOff: String? = nil
         // Writable, its folder holds a git repository whose hooks the guest can change (ADR-0168).
         public var holdsRepository = false
 
@@ -811,7 +815,9 @@ public final class MachineSettingsModel {
         var rows: [ShareRow] =
             if let served = info?.shares, isRunning {
                 served.map {
-                    ShareRow(share: $0.share, isApplying: false, problem: $0.problem, unmounted: $0.unmounted)
+                    ShareRow(
+                        share: $0.share, isApplying: false, problem: $0.problem, guestPath: $0.guestPath,
+                        unmounted: $0.unmounted, eventsOff: $0.eventsOff)
                 }
             } else {
                 (info?.configuration?.shares ?? []).map { ShareRow(share: $0, isApplying: false, problem: nil) }

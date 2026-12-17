@@ -268,6 +268,20 @@ import Testing
         #expect(shownButtons(accessory).map(\.title) == ["Resume Agent", "End Agent Session", "Undo Agent Session…"])
     }
 
+    @Test func keepControlAppearsDuringAutoResumeCountdownAndHidesWhenCleared() {
+        let (window, accessory) = pausedLease(width: 960)
+        defer { window.close() }
+        accessory.autoResumeRemainingSeconds = 25
+        window.layoutIfNeeded()
+        accessory.view.layoutSubtreeIfNeeded()
+        #expect(shownButtons(accessory).map(\.title).prefix(2) == ["Keep Control", "Resume Agent (25s)"])
+
+        accessory.autoResumeRemainingSeconds = nil
+        window.layoutIfNeeded()
+        accessory.view.layoutSubtreeIfNeeded()
+        #expect(shownButtons(accessory).map(\.title) == ["Resume Agent", "End Agent Session", "Undo Agent Session…"])
+    }
+
     // At 600 points the sentence wraps whole and the buttons that do not fit stay in the Machine menu, Resume Agent
     // first to stay; none is cut.
     @Test func aNarrowPausedLeaseNeverTruncatesItsSentence() throws {

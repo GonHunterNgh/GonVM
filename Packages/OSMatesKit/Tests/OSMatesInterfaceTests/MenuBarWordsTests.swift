@@ -52,4 +52,36 @@ import Testing
         held.phase = .paused(.person)
         #expect(MenuBarWords.status(of: held, system: .linux) == "Paused")
     }
+
+    @Test func resourceGlanceUsesLiveMetricsWhenPresentAndFallsBackToConfiguredResources() throws {
+        let id = VirtualMachineID()
+        let listed = ListedMachine(
+            status: VirtualMachineStatus(id: id, name: "Windows 11", state: .running, workerProcessIdentifier: 42),
+            configuration: MachineConfiguration(
+                id: id, name: "Windows 11", cpuCount: 4, memorySize: 8 << 30, diskSize: 64 << 30, network: nil,
+                display: DisplaySpec(width: 2880, height: 1800, scale: 2), account: GuestAccount(user: "me")))
+        let entries = LibraryEntry.items(from: LibraryListing(machines: [listed], creations: []), templates: [])
+
+        let fallback = MenuBarContent(
+            items: entries, isLoaded: true, isUnreachable: false, isUpdating: false)
+        let fallbackRow = try #require(fallback.running.first)
+        let configuredLine = try #require(MenuBarWords.resources(of: fallbackRow))
+        #expect(configuredLine.contains("4 CPUs") && configuredLine.contains("RAM"))
+        #expect(!configuredLine.contains("\u{2014}") && !configuredLine.contains("\u{00B7}"))
+
+        let spec = VirtualMachineSpec(
+            id: id, name: "Windows 11", cpuCount: 4, memorySize: 8 << 30,
+            boot: .linuxKernel(LinuxKernelBoot(kernel: URL(filePath: "/Image"), commandLine: "")))
+        let usage = LibraryEntry.ResourceUsage(
+            memory: MachineMemory(
+                footprint: 3 << 30, peak: 4 << 30, budget: MemoryBudget(for: spec), isOverBudget: false),
+            activity: MachineActivity(
+                elapsed: Milliseconds(5_000), guestCPUs: 4, guestBusy: 0.1, macCPU: 0.12, watts: nil))
+        let live = MenuBarContent(
+            items: entries, isLoaded: true, isUnreachable: false, isUpdating: false, usage: [id: usage])
+        let liveRow = try #require(live.running.first)
+        let liveLine = try #require(MenuBarWords.resources(of: liveRow))
+        #expect(liveLine.contains("RAM") && liveLine.contains("CPU"))
+        #expect(!liveLine.contains("\u{2014}") && !liveLine.contains("\u{00B7}"))
+    }
 }

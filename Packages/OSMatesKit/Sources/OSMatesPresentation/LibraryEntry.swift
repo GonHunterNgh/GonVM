@@ -47,6 +47,21 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
         }
     }
 
+    // Live RAM/CPU metrics captured opportunistically from existing polls/events (zero extra polling).
+    public struct ResourceUsage: Hashable, Sendable {
+        public var memory: MachineMemory?
+        public var activity: MachineActivity?
+
+        public init(memory: MachineMemory? = nil, activity: MachineActivity? = nil) {
+            self.memory = memory
+            self.activity = activity
+        }
+
+        public var isEmpty: Bool {
+            memory == nil && activity == nil
+        }
+    }
+
     // A creation's identifier is its machine's, so a selection stays on the machine when it joins the library.
     public var id: VirtualMachineID
     public var name: String
@@ -90,6 +105,8 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
     public var workerCanSuspend = false
     // The microphone's state the machine's events or its info last gave, while it runs (ADR-0099, ADR-0111).
     public var microphone: MicrophoneState? = nil
+    // Opportunistically captured live resource usage while running or paused.
+    public var resourceUsage: ResourceUsage? = nil
 
     public var isCreation: Bool { creation != nil }
 

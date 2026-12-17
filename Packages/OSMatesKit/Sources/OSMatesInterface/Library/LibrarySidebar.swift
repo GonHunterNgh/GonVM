@@ -128,10 +128,32 @@ public struct MachineSidebarRow: View {
     }
 
     private var status: some View {
-        Text(verbatim: LibraryWords.status(of: entry))
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
+        HStack(spacing: 4) {
+            Text(verbatim: LibraryWords.status(of: entry))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            if let glance = resourceGlance {
+                Spacer(minLength: 4)
+                Text(verbatim: glance)
+                    .font(.caption2)
+                    .monospacedDigit()
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    private var resourceGlance: String? {
+        guard entry.state == .running, let usage = entry.resourceUsage, !usage.isEmpty else { return nil }
+        var parts: [String] = []
+        if let memory = usage.memory {
+            parts.append(MachineMemory.spoken(memory.footprint))
+        }
+        if let activity = usage.activity {
+            parts.append(Formats.percent(activity.macCPU))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
     private var icon: some View {

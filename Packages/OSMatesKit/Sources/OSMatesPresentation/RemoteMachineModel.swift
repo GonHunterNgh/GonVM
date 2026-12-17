@@ -249,7 +249,7 @@ public final class RemoteMachineModel {
             for await bytes in channel.messages {
                 guard let self, await self.take(bytes, receiver: receiver) else { break }
             }
-            await self?.channelEnded(channel)
+            self?.channelEnded(channel)
         }
         ticking = Task { [weak self, timing] in
             while !Task.isCancelled {

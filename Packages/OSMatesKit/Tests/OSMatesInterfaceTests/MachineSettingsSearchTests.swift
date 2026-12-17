@@ -75,6 +75,8 @@ struct MachineSettingsSearchTests {
         let search = try await search(try await fixtures.debian())
         #expect(found("wake", in: search).isEmpty)
         #expect(found("RAM", in: search) == [.memory])
+        #expect(found("30 Hz", in: search) == [.performanceProfile])
+        #expect(found("auto-resume", in: search) == [.autoResumeAgent])
     }
 
     @Test func resultsComeInPaneOrder() async throws {

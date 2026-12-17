@@ -27,8 +27,8 @@ final class UpdateNotifications {
 
     func askToFinish() {
         post(
-            title: String(localized: "Finish updating OSMates"),
-            body: String(localized: "Machines or jobs still run in the earlier OSMates. Choose what happens to them."),
+            title: String(localized: "Finish updating GON VM"),
+            body: String(localized: "Machines or jobs still run in the earlier GON VM. Choose what happens to them."),
             category: Self.identifier)
     }
 

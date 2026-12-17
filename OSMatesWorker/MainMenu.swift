@@ -121,6 +121,10 @@ enum MainMenu {
         add(
             String(localized: "Show Agent Banner in Full Screen"),
             #selector(MachineWindowController.toggleBannerInFullScreen(_:)), to: menu)
+        menu.addItem(.separator())
+        add(
+            String(localized: "Use Retina (2×)"),
+            #selector(MachineWindowController.toggleRetina(_:)), to: menu)
         if offersAppsOnly {
             menu.addItem(.separator())
             add(
@@ -297,7 +301,7 @@ enum MainMenu {
     // The guide on the web, as the app's Help menu opens it (ADR-0087).
     private static func helpMenu() -> NSMenu {
         let menu = NSMenu(title: String(localized: "Help"))
-        add(String(localized: "OSMates Help"), #selector(WorkerAppDelegate.openGuide(_:)), "?", to: menu)
+        add(String(localized: "GON VM Help"), #selector(WorkerAppDelegate.openGuide(_:)), "?", to: menu)
         return menu
     }
 }

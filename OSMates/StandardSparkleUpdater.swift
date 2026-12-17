@@ -99,7 +99,7 @@ private final class UpdaterDelegate: NSObject, SPUUpdaterDelegate {
                 userInfo: [
                     NSLocalizedDescriptionKey: String(
                         localized:
-                            "OSMates couldn’t read this Mac’s edition, which decides the updates it gets. Settings > Account says why."
+                            "GON VM couldn’t read this Mac’s edition, which decides the updates it gets. Settings > Account says why."
                     )
                 ])
         }

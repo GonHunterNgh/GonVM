@@ -353,10 +353,10 @@ struct LibraryView: View {
         let copy = Explanation(
             problem: String(
                 localized:
-                    "“\(url.lastPathComponent)” is a copy of a machine, and OSMates keeps copies out of the library."
+                    "“\(url.lastPathComponent)” is a copy of a machine, and GON VM keeps copies out of the library."
             ),
             suggestion: String(
-                localized: "To run a copy of a machine, clone it in OSMates. You can delete this copy in Finder."),
+                localized: "To run a copy of a machine, clone it in GON VM. You can delete this copy in Finder."),
             kind: .wrongInput)
         model.report(
             .open, machine: url.deletingPathExtension().lastPathComponent, error: ServiceFailure(explanation: copy))

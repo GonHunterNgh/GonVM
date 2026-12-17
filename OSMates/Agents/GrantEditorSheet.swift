@@ -48,7 +48,7 @@ enum ProgramPanel {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.treatsFilePackagesAsDirectories = false
-        panel.message = String(localized: "Choose the program that runs OSMates’ MCP server.")
+        panel.message = String(localized: "Choose the program that runs GON VM’s MCP server.")
         panel.prompt = String(localized: "Choose")
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         let program = url.pathExtension == "app" ? Bundle(url: url)?.executableURL ?? url : url

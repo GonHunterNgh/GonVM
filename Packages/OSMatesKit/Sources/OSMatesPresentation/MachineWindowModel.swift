@@ -205,6 +205,22 @@ public final class MachineWindowModel {
         await runner.windowAsksForDisplay(display, display: index)
     }
 
+    // Toggles Retina (2x) scaling for Windows/Linux guests while preserving the window's logical point size.
+    public func setRetina(_ retina: Bool) async throws -> DisplayResizeResult? {
+        guard spec.guestSystem == .windows || spec.guestSystem == .linux else { return nil }
+        guard let current = report.display ?? spec.display else { return nil }
+        let scale = retina ? 2 : 1
+        guard scale != current.scale else { return nil }
+        let target = DisplaySpec.fitted(
+            width: current.width / current.scale * scale, height: current.height / current.scale * scale,
+            scale: scale, engine: spec.boot.engine, system: spec.guestSystem)
+        if hasLibraryWindows {
+            return try await service.resizeDisplay(
+                of: spec.id.description, width: target.width, height: target.height, scale: target.scale)
+        }
+        return await runner.windowAsksForDisplay(target, display: 0)
+    }
+
     // Full Screen on All Displays: a port for each screen it fills, or nil to go back to the machine's count, and the
     // Mac's arrangement of them (ADR-0226).
     public func connectFullScreenDisplays(_ ports: Set<Int>?) async throws {

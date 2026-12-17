@@ -25,7 +25,7 @@ public struct GeneralSettingsView: View {
                 Section {
                     Label {
                         Text(
-                            "Notifications are off for OSMates. Turn them on in System Settings > Notifications.",
+                            "Notifications are off for GON VM. Turn them on in System Settings > Notifications.",
                             bundle: .module)
                     } icon: {
                         Image(systemName: "bell.slash")
@@ -118,7 +118,7 @@ private struct MenuBarSection: View {
             Toggle(isOn: $showsMenuBarExtra) {
                 Text(SettingsItem.menuBarExtra.title)
                 Text(
-                    "Lists the machines that run, with quick actions. While it shows, closing the library keeps OSMates open.",
+                    "Lists the machines that run, with quick actions. While it shows, closing the library keeps GON VM open.",
                     bundle: .module
                 )
                 .foregroundStyle(.primary)
@@ -131,9 +131,11 @@ private struct MenuBarSection: View {
     }
 }
 
-// What a machine's Quit does; each worker reads it from the app's defaults at the quit (ADR-0091).
+// What a machine's Quit does and the app-wide performance profile; each worker reads both from the app's defaults
+// (ADR-0091).
 private struct QuitSection: View {
     @AppStorage(QuitPreference.key) private var quitChoice = QuitChoice.ask
+    @AppStorage(PerformanceProfilePreference.key) private var performanceProfile = PerformanceProfile.standard
 
     var body: some View {
         Section {
@@ -146,13 +148,28 @@ private struct QuitSection: View {
             }
             .accessibilityIdentifier("settings.quitChoice")
             .settingsItem(.quitChoice)
+            Picker(selection: $performanceProfile) {
+                ForEach(PerformanceProfile.allCases, id: \.self) { profile in
+                    Text(SettingsWords.performanceProfile(profile)).tag(profile)
+                }
+            } label: {
+                Text(SettingsItem.performanceProfile.title)
+            }
+            .accessibilityIdentifier("settings.performanceProfile")
+            .settingsItem(SettingsItem.performanceProfile)
         } header: {
             Text("Machines", bundle: .module)
         } footer: {
-            Text(
-                "Quitting OSMates from its library stops no machine. Quitting a machine, with ⌘Q in its window or from its Dock icon, does what you choose here. Logging out or restarting the Mac never asks: it suspends machines that can be suspended, unless you choose Shut Down.",
-                bundle: .module
-            )
+            VStack(alignment: .leading, spacing: 4) {
+                Text(
+                    "Quitting GON VM from its library stops no machine. Quitting a machine, with ⌘Q in its window or from its Dock icon, does what you choose here. Logging out or restarting the Mac never asks: it suspends machines that can be suspended, unless you choose Shut Down.",
+                    bundle: .module
+                )
+                Text(
+                    "Light (30 Hz) caps display refresh at 30 Hz and lowers background GPU and disk overhead for all machines on this Mac.",
+                    bundle: .module
+                )
+            }
             .foregroundStyle(.primary)
         }
     }

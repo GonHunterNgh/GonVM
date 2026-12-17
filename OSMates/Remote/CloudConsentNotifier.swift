@@ -29,7 +29,7 @@ final class CloudConsentNotifier {
         NSApp.requestUserAttention(.informationalRequest)
         let content = UNMutableNotificationContent()
         content.title = CloudConsentView.title(of: consent)
-        content.body = String(localized: "Its codes go to \(consent.client.redirectHost). Allow it in OSMates.")
+        content.body = String(localized: "Its codes go to \(consent.client.redirectHost). Allow it in GON VM.")
         content.threadIdentifier = Self.identifier
         content.interruptionLevel = .active
         content.categoryIdentifier = Self.identifier

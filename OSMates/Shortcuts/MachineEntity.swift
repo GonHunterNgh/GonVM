@@ -100,7 +100,7 @@ enum MachineState: String, AppEnum {
 // Shortcuts makes Find Machines from it, with filters by name, system and state.
 struct MachineQuery: EnumerableEntityQuery, EntityStringQuery {
     static let findIntentDescription: IntentDescription? = IntentDescription(
-        "Finds machines of your OSMates library by name, system or state.")
+        "Finds machines of your GON VM library by name, system or state.")
     @available(macOS 27.0, *)
     static let allowedExecutionTargets: ExecutionTargets = .main
 

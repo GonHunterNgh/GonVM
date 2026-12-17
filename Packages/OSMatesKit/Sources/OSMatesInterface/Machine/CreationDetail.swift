@@ -59,7 +59,7 @@ public struct CreationDetail: View {
                 // osmatesd starts it once it is made (ADR-0233).
                 if entry.creation?.request.start != nil, entry.canCancel {
                     Label {
-                        Text("Starts when it’s ready, even if you quit OSMates.", bundle: .module)
+                        Text("Starts when it’s ready, even if you quit GON VM.", bundle: .module)
                     } icon: {
                         Image(systemName: "play.circle")
                     }

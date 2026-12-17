@@ -22,7 +22,7 @@ final class InputCapture {
     private var container: DisplayContainerView { surfaces[0].container }
     private var input: any DisplayInput { surfaces[0].input }
     private var router: KeyRouter<NSEvent>
-    private var shared = SharedControl(policy: TakeoverPreference().policy)
+    private var shared = SharedControl(policy: TakeoverPreference(suite: WorkerAppDelegate.appSuite).policy)
     private(set) var state: CaptureState
     private var monitor: LocalEventMonitor?
     private var voiceOver: NSKeyValueObservation?

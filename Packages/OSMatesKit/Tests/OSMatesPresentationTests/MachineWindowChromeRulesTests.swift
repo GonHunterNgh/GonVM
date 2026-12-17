@@ -99,7 +99,13 @@ import Testing
 
         let hiddenIdle = WorkerActivityTier.tier(hasVisibleWindow: false, agentIsDriving: false)
         #expect(hiddenIdle == .backgroundIdle)
+        #expect(hiddenIdle.isBackgroundIdle)
+        #expect(!visibleIdle.isBackgroundIdle)
+        #expect(!hiddenDriving.isBackgroundIdle)
         #expect(!hiddenIdle.options.contains(.latencyCritical))
         #expect(hiddenIdle.options.contains(.userInitiatedAllowingIdleSystemSleep))
+        #expect(
+            WorkerActivityTier.activityTierDidChangeNotification
+                == Notification.Name("com.osmates.worker.activityTierDidChange"))
     }
 }

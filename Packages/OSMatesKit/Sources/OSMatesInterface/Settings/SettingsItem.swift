@@ -3,9 +3,9 @@ import SwiftUI
 
 // What the Settings window's search finds: a setting, or a section of them, in its pane's order (ADR-0217).
 public enum SettingsItem: String, SettingsIndexEntry {
-    case menuBarExtra, quitChoice, backgroundService
+    case menuBarExtra, quitChoice, performanceProfile, backgroundService
     case edition, signIn, coverage, editionFeatures
-    case agentApps
+    case explicitTakeControl, autoResumeAgent, agentApps
     case commandLineLink, commandLinePath, sshByName, sshQualifiedNames
     case remoteThisMac, remoteThisNetwork, pairedMacs, tailnetBrowser, cloudClients, remoteTokens
     case backUpMachines, downloadedImages
@@ -14,9 +14,9 @@ public enum SettingsItem: String, SettingsIndexEntry {
 
     public var pane: SettingsPane {
         switch self {
-        case .menuBarExtra, .quitChoice, .backgroundService: .general
+        case .menuBarExtra, .quitChoice, .performanceProfile, .backgroundService: .general
         case .edition, .signIn, .coverage, .editionFeatures: .account
-        case .agentApps: .agents
+        case .explicitTakeControl, .autoResumeAgent, .agentApps: .agents
         case .commandLineLink, .commandLinePath, .sshByName, .sshQualifiedNames: .commandLine
         case .remoteThisMac, .remoteThisNetwork, .pairedMacs, .tailnetBrowser, .cloudClients, .remoteTokens: .remote
         case .backUpMachines, .downloadedImages: .storage
@@ -27,7 +27,8 @@ public enum SettingsItem: String, SettingsIndexEntry {
 
     public var kind: SettingsEntryKind {
         switch self {
-        case .menuBarExtra, .quitChoice, .commandLineLink, .commandLinePath, .sshByName, .backUpMachines, .version,
+        case .menuBarExtra, .quitChoice, .performanceProfile, .explicitTakeControl, .autoResumeAgent, .commandLineLink,
+            .commandLinePath, .sshByName, .backUpMachines, .version,
             .automaticChecks, .automaticDownloads, .betaVersions, .crashReports, .usageStatistics:
             .row
         case .backgroundService, .edition, .signIn, .coverage, .editionFeatures, .agentApps, .sshQualifiedNames,
@@ -41,13 +42,16 @@ public enum SettingsItem: String, SettingsIndexEntry {
     // label names a folder found at run time.
     public var title: LocalizedStringResource {
         switch self {
-        case .menuBarExtra: LocalizedStringResource("Show OSMates in the menu bar", bundle: Self.bundle)
+        case .menuBarExtra: LocalizedStringResource("Show GON VM in the menu bar", bundle: Self.bundle)
         case .quitChoice: LocalizedStringResource("When you quit a machine", bundle: Self.bundle)
+        case .performanceProfile: LocalizedStringResource("Performance Profile", bundle: Self.bundle)
         case .backgroundService: LocalizedStringResource("Background Service", bundle: Self.bundle)
         case .edition: LocalizedStringResource("Edition", bundle: Self.bundle)
         case .signIn: LocalizedStringResource("Account", bundle: Self.bundle)
         case .coverage: LocalizedStringResource("Coverage", bundle: Self.bundle)
         case .editionFeatures: LocalizedStringResource("What Pro and Team Add", bundle: Self.bundle)
+        case .explicitTakeControl: LocalizedStringResource("Explicit Take Control", bundle: Self.bundle)
+        case .autoResumeAgent: LocalizedStringResource("Auto-Resume Agent", bundle: Self.bundle)
         case .agentApps: LocalizedStringResource("Agent Apps", bundle: Self.bundle)
         case .commandLineLink: LocalizedStringResource("osmates in Terminal", bundle: Self.bundle)
         case .commandLinePath: LocalizedStringResource("Add to the PATH", bundle: Self.bundle)
@@ -93,6 +97,15 @@ public enum SettingsItem: String, SettingsIndexEntry {
                 LocalizedStringResource("log out", bundle: Self.bundle),
                 LocalizedStringResource("restart", bundle: Self.bundle),
             ]
+        case .performanceProfile:
+            [
+                LocalizedStringResource("performance", bundle: Self.bundle),
+                LocalizedStringResource("Standard", bundle: Self.bundle),
+                LocalizedStringResource("Light", bundle: Self.bundle),
+                LocalizedStringResource("30 Hz", bundle: Self.bundle),
+                LocalizedStringResource("frame rate", bundle: Self.bundle),
+                LocalizedStringResource("battery", bundle: Self.bundle),
+            ]
         case .backgroundService:
             [
                 LocalizedStringResource("osmatesd", bundle: Self.bundle),
@@ -136,6 +149,21 @@ public enum SettingsItem: String, SettingsIndexEntry {
                 LocalizedStringResource("features", bundle: Self.bundle),
                 LocalizedStringResource("plans", bundle: Self.bundle),
                 LocalizedStringResource("License Agreement", bundle: Self.bundle),
+            ]
+        case .explicitTakeControl:
+            [
+                LocalizedStringResource("take control", bundle: Self.bundle),
+                LocalizedStringResource("takeover", bundle: Self.bundle),
+                LocalizedStringResource("click", bundle: Self.bundle),
+                LocalizedStringResource("scroll", bundle: Self.bundle),
+                LocalizedStringResource("pause", bundle: Self.bundle),
+            ]
+        case .autoResumeAgent:
+            [
+                LocalizedStringResource("auto-resume", bundle: Self.bundle),
+                LocalizedStringResource("countdown", bundle: Self.bundle),
+                LocalizedStringResource("idle", bundle: Self.bundle),
+                LocalizedStringResource("resume", bundle: Self.bundle),
             ]
         case .agentApps:
             [

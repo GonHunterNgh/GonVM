@@ -8,6 +8,7 @@ import SwiftUI
 struct AgentsPane: View {
     let model: MachineSettingsModel
     let host: MachineSettingsHost
+    @AppStorage(AutoResumePreference.key) private var autoResumeSeconds = 0
 
     var body: some View {
         Form {
@@ -56,7 +57,26 @@ struct AgentsPane: View {
                 }
             } footer: {
                 Text(
-                    "OSMates keeps what agents see and do on this machine for 14 days, outside Time Machine: the screenshots they take, the screen after each of their steps, their programs’ output, the machine’s network log and, with video, the display without sound. With Trajectory, also every input the agent sends, its typed and pasted text included, and a tree after each step. OSMates takes screens and video of its own only while an agent holds the machine, never while you have it. Agents can’t read recordings through OSMates; programs that run as you, an agent’s shell included, can.",
+                    "GON VM keeps what agents see and do on this machine for 14 days, outside Time Machine: the screenshots they take, the screen after each of their steps, their programs’ output, the machine’s network log and, with video, the display without sound. With Trajectory, also every input the agent sends, its typed and pasted text included, and a tree after each step. GON VM takes screens and video of its own only while an agent holds the machine, never while you have it. Agents can’t read recordings through GON VM; programs that run as you, an agent’s shell included, can.",
+                    bundle: .module
+                )
+                .foregroundStyle(.primary)
+            }
+            Section {
+                Picker(selection: $autoResumeSeconds) {
+                    ForEach(AutoResumePreference.choices, id: \.self) { seconds in
+                        Text(SettingsWords.autoResume(seconds)).tag(seconds)
+                    }
+                } label: {
+                    Text(MachineSettingsItem.autoResumeAgent.title)
+                }
+                .accessibilityIdentifier("settings.autoResumeAgent")
+                .settingsItem(MachineSettingsItem.autoResumeAgent)
+            } header: {
+                Text("Agent Control", bundle: .module)
+            } footer: {
+                Text(
+                    "Applies to all machines on this Mac. Hands control back to a paused agent after you stay idle; click Keep Control during the countdown to stay in control.",
                     bundle: .module
                 )
                 .foregroundStyle(.primary)

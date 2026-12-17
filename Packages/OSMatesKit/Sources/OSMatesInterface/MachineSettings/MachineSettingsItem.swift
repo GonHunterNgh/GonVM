@@ -7,7 +7,7 @@ import SwiftUI
 // the machines whose pane draws it, as `isShown(by:screen:)` says (ADR-0219).
 public enum MachineSettingsItem: String, SettingsIndexEntry {
     case name, hostName, reach
-    case processors, memory, engine, processorName, firmware, rosetta, secureBoot, nestedVirtualization
+    case processors, memory, performanceProfile, engine, processorName, firmware, rosetta, secureBoot, nestedVirtualization
     case disk
     case displaySize, retina, displayCount, highDynamicRange, acceleratedGraphics, appLaunchers
     case mute, microphone
@@ -17,7 +17,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
     case camera, macCamera, securityKey
     case usbDevices
     case snapshotsBeforeReverting, snapshotSchedule, snapshotsIncludeMemory, snapshotsKeep
-    case recording, guestRequests, permissions, credentials
+    case recording, autoResumeAgent, guestRequests, permissions, credentials
 
     // The switch of a preset in Allowed Destinations Only.
     public init(_ preset: EgressPreset) {
@@ -32,7 +32,8 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
     public var pane: MachineSettingsPane {
         switch self {
         case .name, .hostName, .reach: .general
-        case .processors, .memory, .engine, .processorName, .firmware, .rosetta, .secureBoot, .nestedVirtualization:
+        case .processors, .memory, .performanceProfile, .engine, .processorName, .firmware, .rosetta, .secureBoot,
+            .nestedVirtualization:
             .hardware
         case .disk: .storage
         case .displaySize, .retina, .displayCount, .highDynamicRange, .acceleratedGraphics, .appLaunchers: .display
@@ -45,7 +46,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         case .camera, .macCamera, .securityKey: .devices
         case .usbDevices: .usb
         case .snapshotsBeforeReverting, .snapshotSchedule, .snapshotsIncludeMemory, .snapshotsKeep: .snapshots
-        case .recording, .guestRequests, .permissions, .credentials: .agents
+        case .recording, .autoResumeAgent, .guestRequests, .permissions, .credentials: .agents
         }
     }
 
@@ -66,6 +67,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         case .reach: LocalizedStringResource("What It Reaches", bundle: Self.bundle)
         case .processors: LocalizedStringResource("CPUs", bundle: Self.bundle)
         case .memory: LocalizedStringResource("Memory", bundle: Self.bundle)
+        case .performanceProfile: LocalizedStringResource("Performance Profile", bundle: Self.bundle)
         case .engine: LocalizedStringResource("Engine", bundle: Self.bundle)
         case .processorName: LocalizedStringResource("Processor Name", bundle: Self.bundle)
         case .firmware: LocalizedStringResource("Firmware", bundle: Self.bundle)
@@ -98,12 +100,13 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         case .camera: LocalizedStringResource("Camera", bundle: Self.bundle)
         case .macCamera: LocalizedStringResource("Mac Camera", bundle: Self.bundle)
         case .securityKey: LocalizedStringResource("Security Key", bundle: Self.bundle)
-        case .usbDevices: LocalizedStringResource("Devices Given to OSMates", bundle: Self.bundle)
+        case .usbDevices: LocalizedStringResource("Devices Given to GON VM", bundle: Self.bundle)
         case .snapshotsBeforeReverting: LocalizedStringResource("Before Reverting", bundle: Self.bundle)
         case .snapshotSchedule: LocalizedStringResource("While Running", bundle: Self.bundle)
         case .snapshotsIncludeMemory: LocalizedStringResource("Include Memory", bundle: Self.bundle)
         case .snapshotsKeep: LocalizedStringResource("Keep", bundle: Self.bundle)
         case .recording: LocalizedStringResource("Record Agent Sessions", bundle: Self.bundle)
+        case .autoResumeAgent: LocalizedStringResource("Auto-Resume Agent", bundle: Self.bundle)
         case .guestRequests:
             LocalizedStringResource(
                 "Programs in This Machine May Ask for Snapshots, Reverts and Restarts", bundle: Self.bundle)
@@ -143,9 +146,18 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
                 LocalizedStringResource("security", bundle: Self.bundle),
             ]
         case .memory: [LocalizedStringResource("RAM", bundle: Self.bundle)]
+        case .performanceProfile:
+            [
+                LocalizedStringResource("Standard", bundle: Self.bundle),
+                LocalizedStringResource("Light", bundle: Self.bundle),
+                LocalizedStringResource("30 Hz", bundle: Self.bundle),
+                LocalizedStringResource("frame rate", bundle: Self.bundle),
+                LocalizedStringResource("battery", bundle: Self.bundle),
+            ]
         case .engine:
             [
                 LocalizedStringResource("Apple Virtualization", bundle: Self.bundle),
+                LocalizedStringResource("GON VM engine", bundle: Self.bundle),
                 LocalizedStringResource("OSMates engine", bundle: Self.bundle),
                 LocalizedStringResource("hypervisor", bundle: Self.bundle),
             ]
@@ -379,6 +391,13 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
                 LocalizedStringResource("video", bundle: Self.bundle),
                 LocalizedStringResource("trajectory", bundle: Self.bundle),
             ]
+        case .autoResumeAgent:
+            [
+                LocalizedStringResource("auto-resume", bundle: Self.bundle),
+                LocalizedStringResource("countdown", bundle: Self.bundle),
+                LocalizedStringResource("idle", bundle: Self.bundle),
+                LocalizedStringResource("Keep Control", bundle: Self.bundle),
+            ]
         case .guestRequests:
             [
                 LocalizedStringResource("osmates-agent host", bundle: Self.bundle),
@@ -410,10 +429,10 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
     public func isShown(by model: MachineSettingsModel, screen: MachineSettingsHost.Screen?) -> Bool {
         let display = model.configuration?.display != nil
         return switch self {
-        case .name, .hostName, .processors, .memory, .engine, .disk, .keepMacAwake, .startAtLogin, .watchdog,
-            .connection,
+        case .name, .hostName, .processors, .memory, .performanceProfile, .engine, .disk, .keepMacAwake, .startAtLogin,
+            .watchdog, .connection,
             .networkAccess, .identity, .portForwards, .sharedFolders, .usbDevices, .snapshotsBeforeReverting,
-            .snapshotSchedule, .snapshotsIncludeMemory, .snapshotsKeep, .recording, .permissions:
+            .snapshotSchedule, .snapshotsIncludeMemory, .snapshotsKeep, .recording, .autoResumeAgent, .permissions:
             true
         case .processorName: model.processorName != nil
         case .firmware: model.firmware.isOffered

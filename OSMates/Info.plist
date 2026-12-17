@@ -35,7 +35,7 @@
             <key>UTTypeIdentifier</key>
             <string>com.osmates.machine</string>
             <key>UTTypeDescription</key>
-            <string>OSMates Machine</string>
+            <string>GON VM Machine</string>
             <key>UTTypeConformsTo</key>
             <array>
                 <string>com.apple.package</string>
@@ -112,7 +112,7 @@
         </dict>
         <dict>
             <key>CFBundleTypeName</key>
-            <string>OSMates Machine</string>
+            <string>GON VM Machine</string>
             <key>CFBundleTypeRole</key>
             <string>Viewer</string>
             <key>LSHandlerRank</key>

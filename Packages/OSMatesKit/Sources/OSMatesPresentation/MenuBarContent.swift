@@ -44,17 +44,20 @@ public struct MenuBarContent: Hashable, Sendable {
         public var groups: [[Action]]
         // A name once per view (ADR-0174).
         public var viewers: [String]
+        // Live RAM/CPU metrics when already polled; nil otherwise.
+        public var usage: LibraryEntry.ResourceUsage?
 
         public var id: VirtualMachineID { item.id }
 
         public var actions: [Action] { Array(groups.joined()) }
 
-        // Control Center names OSMates for every worker; the extra names the machine (ADR-0099 point 10).
+        // Control Center names GON VM for every worker; the extra names the machine (ADR-0099 point 10).
         public var usesMicrophone: Bool { status.overlays.contains(.microphone) }
 
-        init(_ item: LibraryEntry, viewers: [String] = []) {
+        init(_ item: LibraryEntry, viewers: [String] = [], usage: LibraryEntry.ResourceUsage? = nil) {
             self.item = item
             self.viewers = viewers
+            self.usage = usage ?? item.resourceUsage
             status = item.status
             groups = item.actions.items(in: .menuBarExtra)
                 .map { group in group.compactMap { Action($0.action) } }
@@ -89,7 +92,7 @@ public struct MenuBarContent: Hashable, Sendable {
     // the order the Agent Question window shows them.
     public init(
         items: [LibraryEntry], isLoaded: Bool, isUnreachable: Bool, isUpdating: Bool, questions: [WaitingQuestion] = [],
-        viewers: [VirtualMachineID: [String]] = [:]
+        viewers: [VirtualMachineID: [String]] = [:], usage: [VirtualMachineID: LibraryEntry.ResourceUsage] = [:]
     ) {
         self.questions = questions.first.map { Questions(first: $0, count: questions.count) }
         service =
@@ -108,7 +111,7 @@ public struct MenuBarContent: Hashable, Sendable {
             return
         }
         let ordered = MachineOrder.sorted(items, name: \.name, id: \.id)
-        running = ordered.filter(\.isUnderway).map { Row($0, viewers: viewers[$0.id] ?? []) }
+        running = ordered.filter(\.isUnderway).map { Row($0, viewers: viewers[$0.id] ?? [], usage: usage[$0.id]) }
         startable = ordered.filter { $0.condition.origin == .library && $0.canStart }
     }
 

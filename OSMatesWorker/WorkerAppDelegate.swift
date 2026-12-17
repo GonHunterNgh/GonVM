@@ -368,14 +368,19 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         let follower = HostSleepFollower(sleep: sleep, runner: runner) { logger.notice("\($0, privacy: .public)") }
         Task { await follower.run() }
         Task {
+            var announcedRunningTier = false
             for await report in await runner.reports() {
                 if QuitPolicy.refusesPendingQuit(report) {
                     refusePendingQuit()
                 }
                 let driving = report.control.map { !$0.isPaused } ?? false
-                if driving != agentIsDriving {
+                let becameRunning = report.state == .running && !announcedRunningTier
+                if becameRunning {
+                    announcedRunningTier = true
+                }
+                if driving != agentIsDriving || becameRunning {
                     agentIsDriving = driving
-                    updateWorkerActivity()
+                    updateWorkerActivity(broadcast: becameRunning)
                 }
             }
         }
@@ -638,7 +643,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         } else if opensWindow {
             controller.show(activating: false)
         }
-        updateWorkerActivity()
+        updateWorkerActivity(broadcast: true)
     }
 
     // The Mac's screens, which a Debug worker's TestScreens and TestSeparateSpaces feign for one machine (ADR-0226).
@@ -821,10 +826,15 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     // The agent's pointer over the display each action names (ADR-0085, ADR-0226).
     private let agentPointers = AgentPointerOverlays()
 
-    // The OSMates.app the worker sits in: links open there, never in another copy that registered the same scheme
-    // (ADR-0079), and its defaults hold what a Quit does (ADR-0091).
+    // The app bundle the worker sits in: links open there, never in another copy that registered the same scheme
+    // (ADR-0079), and its defaults hold shared preferences such as Quit, Takeover, Auto-Resume and Performance Profile
+    // (ADR-0091).
     private static let app = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent()
+
+    static var appSuite: String {
+        Bundle(url: app)?.bundleIdentifier ?? PerformanceProfilePreference.defaultSuite
+    }
 
     private static func open(_ link: AppLink) {
         AppLinkOpener.open(link.url, in: app)
@@ -844,7 +854,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         }
         NSApp.activate()
         windowController?.show(activating: true)
-        updateWorkerActivity()
+        updateWorkerActivity(broadcast: true)
     }
 
     private func showDock(_ tile: DockTileModel, forPerson: Bool) {
@@ -900,25 +910,38 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         visibilityObservers = []
     }
 
-    private func updateWorkerActivity() {
+    private func updateWorkerActivity(broadcast: Bool = false) {
         guard isRunningMachine else { return }
         let desired = WorkerActivityTier.tier(
             hasVisibleWindow: hasVisibleMachineWindow, agentIsDriving: agentIsDriving)
-        guard workerActivity?.tier != desired else { return }
-        let nextToken = ProcessInfo.processInfo.beginActivity(
-            options: desired.options, reason: "Runs a virtual machine")
-        if let previous = workerActivity?.token {
-            ProcessInfo.processInfo.endActivity(previous)
+        let changed = workerActivity?.tier != desired
+        if changed {
+            let nextToken = ProcessInfo.processInfo.beginActivity(
+                options: desired.options, reason: "Runs a virtual machine")
+            if let previous = workerActivity?.token {
+                ProcessInfo.processInfo.endActivity(previous)
+            }
+            workerActivity = (desired, nextToken)
+            logger.debug("Worker activity tier: \(String(describing: desired), privacy: .public)")
         }
-        workerActivity = (desired, nextToken)
-        logger.debug("Worker activity tier: \(String(describing: desired), privacy: .public)")
+        if changed || broadcast {
+            NotificationCenter.default.post(
+                name: WorkerActivityTier.activityTierDidChangeNotification, object: nil,
+                userInfo: ["idle": desired.isBackgroundIdle])
+        }
     }
 
     private func endWorkerActivity() {
+        let wasIdle = workerActivity?.tier == .backgroundIdle
         if let previous = workerActivity?.token {
             ProcessInfo.processInfo.endActivity(previous)
         }
         workerActivity = nil
+        if wasIdle {
+            NotificationCenter.default.post(
+                name: WorkerActivityTier.activityTierDidChangeNotification, object: nil,
+                userInfo: ["idle": false])
+        }
     }
 
     private func previousApplication() -> NSRunningApplication? {

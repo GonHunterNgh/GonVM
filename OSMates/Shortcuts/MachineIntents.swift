@@ -7,7 +7,7 @@ import OSMatesPresentation
 struct StartMachineIntent: AppIntent {
     static let title: LocalizedStringResource = "Start Machine"
     static let description = IntentDescription(
-        "Starts a machine of your OSMates library, or continues one where it was suspended.")
+        "Starts a machine of your GON VM library, or continues one where it was suspended.")
     static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
     @available(macOS 27.0, *)
     static let allowedExecutionTargets: ExecutionTargets = .main
@@ -54,7 +54,7 @@ enum StartReadiness: String, AppEnum {
 struct ShutDownMachineIntent: AppIntent {
     static let title: LocalizedStringResource = "Shut Down Machine"
     static let description = IntentDescription(
-        "Asks a machine to shut down, as OSMates does. A machine still running 30 seconds later is turned off, unless Windows is installing updates."
+        "Asks a machine to shut down, as GON VM does. A machine still running 30 seconds later is turned off, unless Windows is installing updates."
     )
     static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
     @available(macOS 27.0, *)

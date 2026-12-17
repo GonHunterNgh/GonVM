@@ -38,6 +38,20 @@ enum SettingsWords {
         }
     }
 
+    static func performanceProfile(_ profile: PerformanceProfile) -> String {
+        switch profile {
+        case .standard: String(localized: "Standard", bundle: .module)
+        case .debugLight: String(localized: "Light (30 Hz)", bundle: .module)
+        }
+    }
+
+    static func autoResume(_ seconds: Int) -> String {
+        switch seconds {
+        case ..<1: String(localized: "Off", bundle: .module)
+        default: String(localized: "\(seconds)s", bundle: .module)
+        }
+    }
+
     static func report(_ subject: ReportsModel.Row.Subject) -> String {
         switch subject {
         case .crash(let process):

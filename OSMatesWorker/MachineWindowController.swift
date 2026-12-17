@@ -431,7 +431,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
         guard !wasPausedControl else { return }
         wasPausedControl = true
-        autoResumeTimer = AutoResumeTimer(delaySeconds: AutoResumePreference().seconds)
+        autoResumeTimer = AutoResumeTimer(delaySeconds: AutoResumePreference(suite: WorkerAppDelegate.appSuite).seconds)
         guard autoResumeTimer.isEnabled else {
             controlAccessory?.autoResumeRemainingSeconds = nil
             return
@@ -477,6 +477,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         let drives = control != nil && container != nil && model.commands.agentDrives
         if let capture, drives != capture.isWatching {
             if drives {
+                capture.takeoverPolicy = TakeoverPreference(suite: WorkerAppDelegate.appSuite).policy
                 capture.watchAgent()
             } else {
                 capture.stopWatchingAgent()
@@ -709,6 +710,13 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         Task { await model.takeControl() }
     }
 
+    @objc func keepControl(_ sender: Any?) {
+        autoResumeTimer.pinForPerson()
+        autoResumeTask?.cancel()
+        autoResumeTask = nil
+        controlAccessory?.autoResumeRemainingSeconds = nil
+    }
+
     @objc func resumeAgent(_ sender: Any?) {
         run(failure: String(localized: "The agent was not resumed")) { try await $0.resumeAgent() }
     }
@@ -890,26 +898,26 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         switch SystemShortcutPolicy.allowStep(hasAsked: UserDefaults.standard.bool(forKey: Self.askedForTrust)) {
         case .explain:
             let alert = NSAlert()
-            alert.messageText = String(localized: "Let OSMates control this Mac’s interface?")
+            alert.messageText = String(localized: "Let GON VM control this Mac’s interface?")
             // macOS 27 renamed the pane (ADR-0081, ADR-0221).
             alert.informativeText =
                 switch MacAccessibilityPane(host: SystemHostFacts.macOS) {
                 case .deviceControlAndDataAccess:
                     String(
                         localized: """
-                            macOS lists this under Device Control and Data Access. OSMates then turns off the Mac’s \
+                            macOS lists this under Device Control and Data Access. GON VM then turns off the Mac’s \
                             shortcuts, such as ⌘Space and Mission Control, while a machine’s window holds the \
                             keyboard. Any app allowed here can press buttons and type in other apps. Machines on the \
-                            OSMates engine run their devices inside OSMates, so a guest that broke out of them would \
+                            GON VM engine run their devices inside GON VM, so a guest that broke out of them would \
                             get the same control.
                             """)
                 case .accessibility:
                     String(
                         localized: """
-                            macOS lists this under Accessibility. OSMates then turns off the Mac’s shortcuts, such as \
+                            macOS lists this under Accessibility. GON VM then turns off the Mac’s shortcuts, such as \
                             ⌘Space and Mission Control, while a machine’s window holds the keyboard. Any app allowed \
-                            here can press buttons and type in other apps. Machines on the OSMates engine run their \
-                            devices inside OSMates, so a guest that broke out of them would get the same control.
+                            here can press buttons and type in other apps. Machines on the GON VM engine run their \
+                            devices inside GON VM, so a guest that broke out of them would get the same control.
                             """)
                 }
             alert.addButton(withTitle: String(localized: "Continue"))
@@ -925,15 +933,15 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
                 case .deviceControlAndDataAccess:
                     String(
                         localized:
-                            "Open System Settings > Privacy & Security > Device Control and Data Access, turn on OSMates, then click the machine’s window."
+                            "Open System Settings > Privacy & Security > Device Control and Data Access, turn on GON VM, then click the machine’s window."
                     )
                 case .accessibility:
                     String(
                         localized:
-                            "Open System Settings > Privacy & Security > Accessibility, turn on OSMates, then click the machine’s window."
+                            "Open System Settings > Privacy & Security > Accessibility, turn on GON VM, then click the machine’s window."
                     )
                 }
-            alert(String(localized: "Turn on OSMates in System Settings"), steps)
+            alert(String(localized: "Turn on GON VM in System Settings"), steps)
         }
     }
 
@@ -1415,8 +1423,22 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         capture.capturePointer()
     }
 
+    @objc func toggleRetina(_ sender: Any?) {
+        guard let display = model.report.display ?? model.spec.display else { return }
+        let enable = display.scale < 2
+        let model = model
+        Task {
+            do {
+                _ = try await model.setRetina(enable)
+            } catch {
+                present(
+                    model.recoverable(title: String(localized: "\(model.name) could not change Retina scaling"), error))
+            }
+        }
+    }
+
     @objc func toggleTakeoverPolicy(_ sender: Any?) {
-        let preference = TakeoverPreference()
+        let preference = TakeoverPreference(suite: WorkerAppDelegate.appSuite)
         preference.policy = preference.policy == .explicit ? .instant : .explicit
         capture?.takeoverPolicy = preference.policy
     }
@@ -1514,6 +1536,24 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(toggleBannerInFullScreen(_:)):
             menuItem?.state = FullScreenBannerPreference().isOn ? .on : .off
             return true
+        case #selector(toggleRetina(_:)):
+            let currentDisplay = model.report.display ?? model.spec.display
+            let supportsRetina =
+                (model.spec.guestSystem == .windows || model.spec.guestSystem == .linux) && currentDisplay != nil
+            let currentScale = currentDisplay?.scale ?? 1
+            let backingScale = Int(machineWindow.backingScaleFactor)
+            let visible = supportsRetina && (currentScale < backingScale || currentScale >= 2)
+            if let menuItem {
+                menuItem.isHidden = !visible
+                menuItem.state = currentScale >= 2 ? .on : .off
+                if let menu = menuItem.menu {
+                    let index = menu.index(of: menuItem)
+                    if index > 0, menu.items[index - 1].isSeparatorItem {
+                        menu.items[index - 1].isHidden = !visible
+                    }
+                }
+            }
+            return visible && (model.report.state == .running || model.report.state == .paused)
         // Dimmed with its reason for a machine of one display or a Mac of one screen (ADR-0226).
         case #selector(toggleFullScreenOnAllDisplays(_:)):
             menuItem?.title = allDisplays?.title ?? MachineWindowWords.enterFullScreenOnAllDisplays
@@ -1541,12 +1581,14 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
             menuItem?.title = MachineText.captureItem(state.pointerMenuItem)
             return container != nil && model.traits.capturesPointer && (state.holdsPointer || state.machineTakesInput)
         case #selector(toggleTakeoverPolicy(_:)):
-            menuItem?.state = TakeoverPreference().policy == .explicit ? .on : .off
+            menuItem?.state = TakeoverPreference(suite: WorkerAppDelegate.appSuite).policy == .explicit ? .on : .off
             return true
         case #selector(paste(_:)):
             return model.report.clipboard.map { $0.sharing.carriesToGuest && $0.channel.isReady } ?? false
         case #selector(takeControl(_:)):
             return allows(.takeControl)
+        case #selector(keepControl(_:)):
+            return wasPausedControl && autoResumeTimer.isEnabled && !autoResumeTimer.isPinnedForPerson
         case #selector(resumeAgent(_:)):
             return allows(.resumeAgent)
         case #selector(endAgentSession(_:)):

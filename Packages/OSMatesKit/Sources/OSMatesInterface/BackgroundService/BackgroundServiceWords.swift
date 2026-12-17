@@ -10,7 +10,7 @@ public enum BackgroundServiceWords {
     public static var purpose: String {
         String(
             localized:
-                "Your machines run in OSMates’ background service, so they keep running when you close OSMates’ windows or quit it.",
+                "Your machines run in GON VM’s background service, so they keep running when you close GON VM’s windows or quit it.",
             bundle: .module)
     }
 
@@ -18,9 +18,9 @@ public enum BackgroundServiceWords {
         switch state {
         case .running: String(localized: "Background Service Is On", bundle: .module)
         case .off: String(localized: "Background Service Is Off", bundle: .module)
-        case .waitingForApproval: String(localized: "Allow OSMates in System Settings", bundle: .module)
+        case .waitingForApproval: String(localized: "Allow GON VM in System Settings", bundle: .module)
         case .didNotStart: String(localized: "Background Service Didn’t Start", bundle: .module)
-        case .missingFromApp: String(localized: "OSMates Is Missing a Part", bundle: .module)
+        case .missingFromApp: String(localized: "GON VM Is Missing a Part", bundle: .module)
         case .notResponding: String(localized: "Background Service Isn’t Responding", bundle: .module)
         }
     }
@@ -29,19 +29,19 @@ public enum BackgroundServiceWords {
     public static func description(_ state: BackgroundServiceState) -> String {
         switch state {
         case .running:
-            String(localized: "OSMates runs in the background.", bundle: .module)
+            String(localized: "GON VM runs in the background.", bundle: .module)
         case .off:
             String(
-                localized: "OSMates runs machines in its background service. Turn it on to use them.", bundle: .module)
+                localized: "GON VM runs machines in its background service. Turn it on to use them.", bundle: .module)
         case .waitingForApproval:
             String(
                 localized:
-                    "macOS keeps OSMates’ background service off until you allow it. In Login Items & Extensions, turn on OSMates under App Background Activity, then come back to this window.",
+                    "macOS keeps GON VM’s background service off until you allow it. In Login Items & Extensions, turn on GON VM under App Background Activity, then come back to this window.",
                 bundle: .module)
         case .didNotStart(let error):
             reason(error)
         case .missingFromApp:
-            String(localized: "This copy lacks its background service. Download OSMates again.", bundle: .module)
+            String(localized: "This copy lacks its background service. Download GON VM again.", bundle: .module)
         case .notResponding(let problem):
             problem.description
         }
@@ -84,7 +84,7 @@ public enum BackgroundServiceWords {
     }
     public static var turnOffMessage: String {
         String(
-            localized: "No machine can start until you turn it on again here. OSMates doesn’t turn it on by itself.",
+            localized: "No machine can start until you turn it on again here. GON VM doesn’t turn it on by itself.",
             bundle: .module)
     }
     public static var turnOffConfirmation: String { String(localized: "Turn Off", bundle: .module) }

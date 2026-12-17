@@ -187,7 +187,14 @@ public struct MachineTemplate: Codable, Hashable, Sendable, Identifiable {
         template.sound = engine.takesSound(system) || (sound && isDesktop)
         template.acceleratedGraphics = acceleratedGraphics && engine.has(.acceleratedGraphics, for: system)
         if let display, (try? display.validate(engine: engine, system: system)) == nil {
-            template.display = DisplaySpec(width: display.width, height: display.height)
+            let fitted = DisplaySpec.fitted(
+                width: display.width, height: display.height, scale: display.scale, engine: engine, system: system)
+            if (try? fitted.validate(engine: engine, system: system)) != nil {
+                template.display = fitted
+            } else {
+                template.display = DisplaySpec.fitted(
+                    width: display.width, height: display.height, scale: 1, engine: engine, system: system)
+            }
         }
         return template
     }

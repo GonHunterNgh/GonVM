@@ -60,7 +60,7 @@ struct PowerPane: View {
                     } label: {
                         Label {
                             Text(
-                                "OSMates’ login item isn’t registered, so “\(model.name)” won’t start at login.",
+                                "GON VM’s login item isn’t registered, so “\(model.name)” won’t start at login.",
                                 bundle: .module)
                         } icon: {
                             Image(systemName: "exclamationmark.triangle.fill")
@@ -101,7 +101,7 @@ struct PowerPane: View {
             } footer: {
                 footer(.watchdog, isOn: model.watchdog, identifier: "settings.watchdog") {
                     Text(
-                        "When its guest agent doesn’t answer for 3 minutes while the machine runs and the Mac is awake, OSMates shuts the machine down, turning it off if it doesn’t shut down in time, and starts it again. After 3 restarts in an hour, the next time it stays shut down and you’re notified.",
+                        "When its guest agent doesn’t answer for 3 minutes while the machine runs and the Mac is awake, GON VM shuts the machine down, turning it off if it doesn’t shut down in time, and starts it again. After 3 restarts in an hour, the next time it stays shut down and you’re notified.",
                         bundle: .module
                     )
                     .foregroundStyle(.primary)

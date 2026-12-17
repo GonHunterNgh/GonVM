@@ -285,10 +285,10 @@ private struct MemoryRows: View {
                 .help(
                     String(
                         localized:
-                            "The machine’s memory and what OSMates needs beside it, as Activity Monitor counts them.",
+                            "The machine’s memory and what GON VM needs beside it, as Activity Monitor counts them.",
                         bundle: .module))
         case .virtualization:
-            ValueRow(used) { Text("OSMates’ Process", bundle: .module) }
+            ValueRow(used) { Text("GON VM’s Process", bundle: .module) }
                 .help(
                     String(
                         localized:

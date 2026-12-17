@@ -23,12 +23,34 @@ public enum MenuBarWords {
         return status.phase.title(system: system)
     }
 
-    static var finishUpdating: String { String(localized: "Finish Updating OSMates…", bundle: .module) }
+    // Subtle RAM/CPU glance using already-polled live metrics or configured resources (zero extra polling).
+    public static func resources(of row: MenuBarContent.Row) -> String? {
+        if let usage = row.usage, !usage.isEmpty {
+            var parts: [String] = []
+            if let memory = usage.memory {
+                parts.append(String(localized: "\(MachineMemory.spoken(memory.footprint)) RAM", bundle: .module))
+            }
+            if let activity = usage.activity, row.item.state == .running {
+                parts.append(String(localized: "\(Formats.percent(activity.macCPU)) CPU", bundle: .module))
+            }
+            if !parts.isEmpty {
+                return parts.joined(separator: ", ")
+            }
+        }
+        guard let configuration = row.item.configuration else { return nil }
+        let cpus =
+            configuration.cpuCount == 1
+            ? String(localized: "1 CPU", bundle: .module)
+            : String(localized: "\(configuration.cpuCount) CPUs", bundle: .module)
+        return String(localized: "\(cpus), \(Formats.size(configuration.memorySize)) RAM", bundle: .module)
+    }
+
+    static var finishUpdating: String { String(localized: "Finish Updating GON VM…", bundle: .module) }
     static var waitingForService: String {
         String(localized: "Waiting for the background service…", bundle: .module)
     }
     static var serviceUnavailable: String {
-        String(localized: "OSMates can’t reach its background service", bundle: .module)
+        String(localized: "GON VM can’t reach its background service", bundle: .module)
     }
     static var noneRunning: String { String(localized: "No Machines Running", bundle: .module) }
     static var showLibrary: String { String(localized: "Show Library", bundle: .module) }

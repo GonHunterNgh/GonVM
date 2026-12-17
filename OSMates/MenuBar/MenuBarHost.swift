@@ -16,7 +16,8 @@ struct MenuBarHost: View {
         MenuBarMenu(
             MenuBarContent(
                 items: library.items, isLoaded: library.isLoaded, isUnreachable: library.connectionProblem != nil,
-                isUpdating: library.otherBuild != nil, questions: questions.all, viewers: viewers.names),
+                isUpdating: library.otherBuild != nil, questions: questions.all, viewers: viewers.names,
+                usage: library.usage),
             update: update,
             handlers: MenuBarHandlers(
                 perform: { action, item in Task { await actions.perform(action, on: item) } },

@@ -13,10 +13,10 @@ public enum MoveToApplicationsAlert {
     public static func make() -> NSAlert {
         let alert = NSAlert()
         alert.alertStyle = .informational
-        alert.messageText = String(localized: "Move OSMates to Applications", bundle: .module)
+        alert.messageText = String(localized: "Move GON VM to Applications", bundle: .module)
         alert.informativeText = String(
             localized:
-                "OSMates is open from its disk image, so it can’t run machines or update itself. Drag OSMates to the Applications folder, then open it from there.",
+                "GON VM is open from its disk image, so it can’t run machines or update itself. Drag GON VM to the Applications folder, then open it from there.",
             bundle: .module)
         alert.addButton(withTitle: String(localized: "Show in Finder", bundle: .module))
         alert.addButton(withTitle: String(localized: "Quit", bundle: .module)).keyEquivalent = "\u{1b}"

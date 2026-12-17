@@ -17,6 +17,7 @@ public final class ControlAccessory: NSTitlebarAccessoryViewController {
     private let recordedSymbol = NSImageView()
     private let recordedLabel = NSTextField(labelWithString: MachineWindowWords.recorded)
     private let take = NSButton()
+    private let keep = NSButton()
     private let resume = NSButton()
     private let end = NSButton()
     private let undo = NSButton()
@@ -65,6 +66,14 @@ public final class ControlAccessory: NSTitlebarAccessoryViewController {
             button.setContentCompressionResistancePriority(.required, for: .horizontal)
             button.setAccessibilityIdentifier(identifier)
         }
+        keep.title = MachineWindowWords.keepControl
+        keep.bezelStyle = .push
+        keep.toolTip = MachineWindowWords.keepControlHelp
+        keep.target = target
+        keep.action = #selector(MachineWindowActions.keepControl(_:))
+        keep.setContentCompressionResistancePriority(.required, for: .horizontal)
+        keep.setAccessibilityIdentifier("control.keep")
+        keep.isHidden = true
         recordedSymbol.image = NSImage(
             systemSymbolName: MachineStatus.Overlay.recorded.symbolName, accessibilityDescription: nil)
         recordedSymbol.setAccessibilityElement(false)
@@ -86,7 +95,7 @@ public final class ControlAccessory: NSTitlebarAccessoryViewController {
         symbol.setAccessibilityElement(false)
         let space = NSView()
         space.setContentHuggingPriority(.init(1), for: .horizontal)
-        row.setViews([symbol, headline, recorded, space, take, resume, end, undo], in: .leading)
+        row.setViews([symbol, headline, recorded, space, take, keep, resume, end, undo], in: .leading)
         row.orientation = .horizontal
         row.alignment = .centerY
         row.spacing = 8
@@ -108,22 +117,27 @@ public final class ControlAccessory: NSTitlebarAccessoryViewController {
 
     public func show(_ state: ControlState) {
         self.state = state
-        let paused = state.isPaused
         headline.stringValue = MachineWindowWords.control(state)
         row.setAccessibilityLabel(headline.stringValue)
         row.setAccessibilityHelp(MachineWindowWords.controlSleep)
-        offered = paused ? [resume, end] + (state.canUndo ? [undo] : []) : [take]
         recorded.isHidden = !state.recorded
         updateResumeTitle()
         view.needsLayout = true
     }
 
     private func updateResumeTitle() {
-        if state?.isPaused == true, let remaining = autoResumeRemainingSeconds, remaining > 0 {
+        guard let state else { return }
+        let countingDown = state.isPaused && (autoResumeRemainingSeconds ?? 0) > 0
+        if countingDown, let remaining = autoResumeRemainingSeconds {
             resume.title = "\(MachineAction.resumeAgent.title) (\(remaining)s)"
         } else {
             resume.title = MachineAction.resumeAgent.title
         }
+        offered =
+            state.isPaused
+            ? (countingDown ? [keep, resume] : [resume]) + [end] + (state.canUndo ? [undo] : [])
+            : [take]
+        view.needsLayout = true
     }
 
     // The sentence takes the width the rest leaves; the Machine menu's commands go first when that is too little, then
@@ -143,7 +157,7 @@ public final class ControlAccessory: NSTitlebarAccessoryViewController {
         while sentenceWidth(beside: shown, word: word) < Self.leastSentenceWidth, !shown.isEmpty {
             shown.removeLast()
         }
-        for button in [take, resume, end, undo] {
+        for button in [take, keep, resume, end, undo] {
             button.isHidden = !shown.contains(button)
         }
         recordedLabel.isHidden = !word

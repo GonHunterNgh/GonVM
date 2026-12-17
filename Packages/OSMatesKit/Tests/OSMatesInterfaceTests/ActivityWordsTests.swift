@@ -76,7 +76,7 @@ import Testing
     @Test func aRecordingNamesItsMachinesSystemAndEngine() {
         #expect(LibraryWords.system(.windows) == "Windows")
         #expect(LibraryWords.engine(.virtualization) == "Apple Virtualization")
-        #expect(LibraryWords.engine(.hypervisor) == "OSMates")
+        #expect(LibraryWords.engine(.hypervisor) == "GON VM")
         for engine in VirtualMachineEngineKind.allCases {
             #expect(LibraryWords.engine(engine) != engine.rawValue)
         }

@@ -47,13 +47,18 @@ public struct MachineSettingsHost {
         public var visibleWidth: Int
         public var visibleHeight: Int
         public var showsExtendedRange: Bool
+        public var backingScale: Int
 
-        public init(width: Int, height: Int, visibleWidth: Int, visibleHeight: Int, showsExtendedRange: Bool = false) {
+        public init(
+            width: Int, height: Int, visibleWidth: Int, visibleHeight: Int, showsExtendedRange: Bool = false,
+            backingScale: Int = 1
+        ) {
             self.width = width
             self.height = height
             self.visibleWidth = visibleWidth
             self.visibleHeight = visibleHeight
             self.showsExtendedRange = showsExtendedRange
+            self.backingScale = max(1, backingScale)
         }
     }
 
@@ -142,7 +147,7 @@ private struct UnreachableNotice: View {
         Label {
             VStack(alignment: .leading, spacing: 4) {
                 Text(
-                    "OSMates’ background service isn’t responding, so these settings are the last it gave, and they can’t change until it answers again.",
+                    "GON VM’s background service isn’t responding, so these settings are the last it gave, and they can’t change until it answers again.",
                     bundle: .module)
                 Text(verbatim: Explanation(problem).description)
             }

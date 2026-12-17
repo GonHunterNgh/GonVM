@@ -3,23 +3,30 @@ import Foundation
 // Optional auto-resume delay (in seconds) after the person stops interacting with a paused machine window.
 // 0 disables auto-resume (default under explicit takeover).
 public struct AutoResumePreference: Sendable {
+    public static let defaultSuite = "com.osmates.OSMates"
     public static let key = "AgentAutoResumeSeconds"
+    public static let choices = [0, 30, 60, 120]
 
     private let suite: String?
 
-    public init(suite: String? = nil) {
+    public init(suite: String? = defaultSuite) {
         self.suite = suite
+    }
+
+    private var defaults: UserDefaults? {
+        guard let suite, suite != Bundle.main.bundleIdentifier else { return .standard }
+        return UserDefaults(suiteName: suite)
     }
 
     public var seconds: Int {
         get {
-            guard let raw = UserDefaults(suiteName: suite)?.object(forKey: Self.key) as? Int, raw > 0 else {
+            guard let raw = defaults?.object(forKey: Self.key) as? Int, raw > 0 else {
                 return 0
             }
             return raw
         }
         nonmutating set {
-            UserDefaults(suiteName: suite)?.set(max(0, newValue), forKey: Self.key)
+            defaults?.set(max(0, newValue), forKey: Self.key)
         }
     }
 }

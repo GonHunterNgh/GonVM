@@ -34,7 +34,7 @@ struct USBPane: View {
                             }
                         } description: {
                             Text(
-                                "Choose a device for OSMates in the Virtual Machine Accessories menu, in the menu bar while a machine runs.",
+                                "Choose a device for GON VM in the Virtual Machine Accessories menu, in the menu bar while a machine runs.",
                                 bundle: .module)
                         }
                         .accessibilityIdentifier("settings.usb.none")
@@ -47,7 +47,7 @@ struct USBPane: View {
                     Text(MachineSettingsItem.usbDevices.title)
                 } footer: {
                     Text(
-                        "A device goes to OSMates once you choose it in the Virtual Machine Accessories menu. An attached device is remembered and attached again whenever it comes back.",
+                        "A device goes to GON VM once you choose it in the Virtual Machine Accessories menu. An attached device is remembered and attached again whenever it comes back.",
                         bundle: .module
                     )
                     .foregroundStyle(.secondary)

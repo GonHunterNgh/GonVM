@@ -22,14 +22,14 @@ import Testing
         #expect(BackgroundServiceWords.title(off) == "Background Service Is Off")
         #expect(
             BackgroundServiceWords.description(off)
-                == "OSMates runs machines in its background service. Turn it on to use them.")
+                == "GON VM runs machines in its background service. Turn it on to use them.")
         #expect(off.actions.map(BackgroundServiceWords.title(of:)) == ["Turn On"])
 
         let approval = BackgroundServiceState.waitingForApproval
-        #expect(BackgroundServiceWords.title(approval) == "Allow OSMates in System Settings")
+        #expect(BackgroundServiceWords.title(approval) == "Allow GON VM in System Settings")
         #expect(
             BackgroundServiceWords.description(approval)
-                == "macOS keeps OSMates’ background service off until you allow it. In Login Items & Extensions, turn on OSMates under App Background Activity, then come back to this window."
+                == "macOS keeps GON VM’s background service off until you allow it. In Login Items & Extensions, turn on GON VM under App Background Activity, then come back to this window."
         )
         #expect(approval.actions.map(BackgroundServiceWords.title(of:)) == ["Open Login Items Settings…"])
 
@@ -42,10 +42,10 @@ import Testing
                 == "macOS was still turning it off. Try again in a moment.")
 
         let missing = BackgroundServiceState.missingFromApp
-        #expect(BackgroundServiceWords.title(missing) == "OSMates Is Missing a Part")
+        #expect(BackgroundServiceWords.title(missing) == "GON VM Is Missing a Part")
         #expect(
             BackgroundServiceWords.description(missing)
-                == "This copy lacks its background service. Download OSMates again.")
+                == "This copy lacks its background service. Download GON VM again.")
         #expect(missing.actions.map(BackgroundServiceWords.title(of:)) == ["Open Download Page…"])
 
         let silent = BackgroundServiceState.notResponding(Self.silent)
