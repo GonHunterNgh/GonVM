@@ -468,6 +468,15 @@ private struct WindowsSection: View {
                 .accessibilityIdentifier("creator.productKey")
                 ProblemLabels(creator.problems(for: .productKey))
             }
+            Toggle(isOn: $creator.debloatWindows) {
+                Text("Clean Mode (Remove Bloatware & Telemetry)", bundle: .module)
+            }
+            .accessibilityIdentifier("creator.debloatWindows")
+            if creator.debloatWindows {
+                Text(
+                    "Removes preinstalled Xbox, Copilot, Widgets, Bing and sponsored apps during setup while keeping Windows Defender, WebView2 and .NET.",
+                    bundle: .module)
+            }
             if creator.languages.count > 1 {
                 Picker(selection: $creator.language) {
                     ForEach(creator.languages, id: \.self) { tag in

@@ -30,7 +30,11 @@ extension MachineCreatorModelTests {
         #expect(model.editions.map(\.name).contains("Windows 11 Education"))
         #expect(model.takesProductKey && !model.needsProductKey)
         let request = try #require(model.request)
-        #expect(request.windows == WindowsChoices(edition: "Professional"))
+        #expect(model.debloatWindows)
+        #expect(request.windows == WindowsChoices(edition: "Professional", debloat: true))
+        model.debloatWindows = false
+        #expect(model.request?.windows == WindowsChoices(edition: "Professional"))
+        model.debloatWindows = true
         #expect(
             request.locale
                 == LocaleChoices(

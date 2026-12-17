@@ -438,4 +438,24 @@ import Testing
             #expect(!answers.text.contains(bypass))
         }
     }
+
+    @Test func debloatsWindowsDuringFirstLogonWhenAsked() throws {
+        let base = try firstLogonCommands(Self.pro)
+        #expect(base.allSatisfy { !$0.contains("DisableWindowsConsumerFeatures") && !$0.contains("(echo debloat)") })
+
+        var clean = Self.pro
+        clean.debloat = true
+        let commands = try firstLogonCommands(clean)
+        #expect(commands.count == base.count + WindowsAnswerFile.debloatSettings.count)
+        #expect(commands.contains { $0.contains("DisableWindowsConsumerFeatures") })
+        #expect(commands.contains { $0.contains("AllowTelemetry") })
+        #expect(commands.contains { $0.contains("TurnOffWindowsCopilot") })
+        #expect(commands.contains { $0.contains("Remove-AppxPackage") })
+        #expect(commands.allSatisfy { $0.count <= 1024 }, "\(commands.map(\.count).max() ?? 0)")
+        for command in commands {
+            #expect(
+                !command.replacing("!errorlevel!", with: "").replacing("!rc!", with: "").contains("!"), "\(command)")
+        }
+        #expect(commands.last == Self.shutdown)
+    }
 }

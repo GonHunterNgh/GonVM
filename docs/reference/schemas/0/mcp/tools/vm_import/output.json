@@ -1349,6 +1349,9 @@
         "build": {
           "type": "string"
         },
+        "debloat": {
+          "type": "boolean"
+        },
         "edition": {
           "type": "string"
         },

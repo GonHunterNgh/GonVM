@@ -337,6 +337,39 @@ public struct WindowsAnswerFile: Hashable, Sendable {
         return "powershell.exe -NoProfile -NonInteractive -Command \"\(script)\""
     }
 
+    // Best-effort PowerShell for optional bloatware cleanup that may already be absent on LTSC/Enterprise ISOs.
+    static func lenientPowerShell(_ statements: [String]) -> String {
+        let script = (["$ErrorActionPreference = 'SilentlyContinue'"] + statements + ["exit 0"]).joined(separator: "; ")
+        return "powershell.exe -NoProfile -NonInteractive -Command \"\(script)\""
+    }
+
+    // Clean-mode optimizations run during first logon when requested; keeps Defender, WebView2, .NET and Store intact.
+    static let debloatSettings: [String] = [
+        "reg.exe add HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent /v DisableWindowsConsumerFeatures /t REG_DWORD /d 1 /f",
+        "reg.exe add HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection /v AllowTelemetry /t REG_DWORD /d 0 /f",
+        "reg.exe add HKLM\\SOFTWARE\\Policies\\Microsoft\\Dsh /v AllowNewsAndInterests /t REG_DWORD /d 0 /f",
+        "reg.exe add HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsCopilot /v TurnOffWindowsCopilot /t REG_DWORD /d 1 /f",
+        "reg.exe add HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR /v AllowGameDVR /t REG_DWORD /d 0 /f",
+        "reg.exe add HKCU\\Software\\Policies\\Microsoft\\Windows\\Explorer /v DisableSearchBoxSuggestions /t REG_DWORD /d 1 /f",
+        "reg.exe add HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager /v SilentInstalledAppsEnabled /t REG_DWORD /d 0 /f",
+        lenientPowerShell([
+            "Remove-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'OneDrive'",
+            "foreach ($s in 'SysMain','DiagTrack') { if (Get-Service $s) { Stop-Service $s -Force; Set-Service $s -StartupType Disabled } }",
+        ]),
+        lenientPowerShell([
+            "$apps = 'Clipchamp*','*BingNews*','*BingWeather*','*BingSearch*','*GamingApp*','*GetHelp*','*Getstarted*','*OfficeHub*','*Solitaire*','*OutlookForWindows*','*People*','*PowerAutomate*'",
+            "foreach ($a in $apps) { Get-AppxPackage -AllUsers $a | Remove-AppxPackage -AllUsers; Get-AppxProvisionedPackage -Online | Where-Object DisplayName -like $a | Remove-AppxProvisionedPackage -Online | Out-Null }",
+        ]),
+        lenientPowerShell([
+            "$apps = '*Todos*','*FeedbackHub*','*WindowsMaps*','*YourPhone*','*Xbox.TCUI*','*XboxGameOverlay*','*XboxGamingOverlay*','*XboxIdentityProvider*','*XboxSpeechToText*','*ZuneMusic*','*ZuneVideo*','*QuickAssist*','MSTeams*'",
+            "foreach ($a in $apps) { Get-AppxPackage -AllUsers $a | Remove-AppxPackage -AllUsers; Get-AppxProvisionedPackage -Online | Where-Object DisplayName -like $a | Remove-AppxProvisionedPackage -Online | Out-Null }",
+        ]),
+    ]
+
+    var debloat: [String] {
+        setup.isDebloated ? Self.debloatSettings.map { WindowsFirstLogon.command($0, of: .debloat) } : []
+    }
+
     // Microsoft's documented edition upgrade with the edition's setup key, last before the shutdown that ends Setup: it
     // returns in seconds without a network, a restart or a window, and an upgrade that needs a restart completes at the
     // next start (ADR-0115).
@@ -374,7 +407,7 @@ public struct WindowsAnswerFile: Hashable, Sendable {
                 Self.installAgent, showDisplay, WindowsFirstLogon.command(setsTheLanguageList, of: .keyboards),
                 WindowsFirstLogon.command(setsTheRegion, of: .region),
                 WindowsFirstLogon.command(Self.secureBootServicing, of: .secureBoot),
-            ] + upgrade + [WindowsFirstLogon.shutdown]
+            ] + debloat + upgrade + [WindowsFirstLogon.shutdown]
     }
 
     var firstLogonCommands: String {

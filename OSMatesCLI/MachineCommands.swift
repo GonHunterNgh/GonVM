@@ -173,6 +173,13 @@ extension VirtualMachineCommand {
         )
         var productKeyStdin = false
 
+        @Flag(
+            inversion: .prefixedNo,
+            help:
+                "Windows: remove preinstalled bloatware, Copilot, Widgets and telemetry during setup while keeping Windows Defender, WebView2 and .NET."
+        )
+        var debloat: Bool?
+
         @Option(
             help: ArgumentHelp(
                 "The guest's language. Default: this Mac's, or for Windows the ISO's.",
@@ -283,8 +290,8 @@ extension VirtualMachineCommand {
             if userData != nil, [RestoreImage.catalogID, WindowsInstallation.catalogID].contains(image) {
                 throw ValidationError("--user-data is for Linux machines.")
             }
-            if edition != nil || productKeyStdin, image != WindowsInstallation.catalogID {
-                throw ValidationError("--edition and --product-key-stdin are for Windows machines.")
+            if edition != nil || productKeyStdin || debloat != nil, image != WindowsInstallation.catalogID {
+                throw ValidationError("--edition, --product-key-stdin and --debloat are for Windows machines.")
             }
             if graphics3D == true, [RestoreImage.catalogID, WindowsInstallation.catalogID].contains(image) {
                 throw ValidationError("--3d is for Linux machines.")
@@ -458,7 +465,8 @@ extension VirtualMachineCommand {
             request.enablesRemoteLogin = remoteLogin
             request.clipboard = clipboard?.sharing
             request.start = start ? CreationStart(opensWindow: !noWindow) : nil
-            request.windows = edition.map { WindowsChoices(edition: $0) }
+            let windowsChoices = WindowsChoices(edition: edition, debloat: debloat == true ? true : nil)
+            request.windows = windowsChoices.isEmpty ? nil : windowsChoices
             request.locale = LocaleChoices.parse(
                 language: language, region: region, keyboard: keyboard, timeZone: timeZone)
             if template.setsUpXcode {

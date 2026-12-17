@@ -184,6 +184,7 @@ public final class MachineCreatorModel {
     // changes them (ADR-0115).
     public var edition: String? { didSet { editionChanged() } }
     public var productKey = "" { didSet { refresh() } }
+    public var debloatWindows = true { didSet { refresh() } }
     public var language: String? { didSet { refresh() } }
     public var region = "" { didSet { refresh() } }
     public var keyboard = KeyboardChoice.mac { didSet { refresh() } }
@@ -786,7 +787,8 @@ public final class MachineCreatorModel {
             request.locale = locale.isEmpty ? nil : locale
         }
         if template.system == .windows, let defaults = windowsDefaults {
-            request.windows = WindowsChoices(edition: edition ?? defaults.edition)
+            request.windows = WindowsChoices(
+                edition: edition ?? defaults.edition, debloat: debloatWindows ? true : nil)
             request.locale = LocaleChoices(
                 languages: [language ?? defaults.language], region: region.isEmpty ? defaults.region : region,
                 keyboards: keyboardEntries(defaults), timeZone: timeZone.isEmpty ? defaults.timeZone : timeZone)
@@ -1118,6 +1120,7 @@ public final class MachineCreatorModel {
     private func resetWindows() {
         edition = nil
         productKey = ""
+        debloatWindows = true
         language = nil
         region = ""
         keyboard = .mac

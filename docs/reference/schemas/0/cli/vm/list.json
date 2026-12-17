@@ -2855,6 +2855,9 @@
     },
     "WindowsChoices": {
       "properties": {
+        "debloat": {
+          "type": "boolean"
+        },
         "edition": {
           "type": "string"
         }
@@ -2946,6 +2949,9 @@
       "properties": {
         "build": {
           "type": "string"
+        },
+        "debloat": {
+          "type": "boolean"
         },
         "edition": {
           "type": "string"

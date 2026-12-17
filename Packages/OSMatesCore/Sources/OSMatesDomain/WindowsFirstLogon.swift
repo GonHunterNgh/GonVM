@@ -18,6 +18,7 @@ public enum WindowsFirstLogonStep: String, CaseIterable, Hashable, Sendable {
     case keyboards
     case region
     case secureBoot = "secure-boot"
+    case debloat
     case edition
 
     // What the step does, after "could not".
@@ -38,6 +39,7 @@ public enum WindowsFirstLogonStep: String, CaseIterable, Hashable, Sendable {
         case .keyboards: "set the account's keyboards"
         case .region: "set the region's format"
         case .secureBoot: "ask Windows for Secure Boot's servicing"
+        case .debloat: "apply clean Windows optimizations"
         case .edition: "upgrade Windows to the chosen edition"
         }
     }

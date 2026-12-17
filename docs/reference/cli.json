@@ -488,6 +488,44 @@
                 "valueName": "product-key-stdin"
               },
               {
+                "abstract": "Windows: remove preinstalled bloatware, Copilot, Widgets and telemetry during setup while keeping Windows Defender, WebView2 and .NET.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "debloat"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "debloat"
+                },
+                "shouldDisplay": true,
+                "valueName": "debloat"
+              },
+              {
+                "abstract": "Windows: remove preinstalled bloatware, Copilot, Widgets and telemetry during setup while keeping Windows Defender, WebView2 and .NET.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "no-debloat"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "no-debloat"
+                },
+                "shouldDisplay": true,
+                "valueName": "no-debloat"
+              },
+              {
                 "abstract": "The guest's language. Default: this Mac's, or for Windows the ISO's.",
                 "discussion": "macOS: languages, comma-separated, such as en-GB,fr, the first for the menus. Linux: one language, such as de. Windows: a display language the ISO holds, such as de-DE.",
                 "isOptional": true,

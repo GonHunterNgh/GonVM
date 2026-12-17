@@ -4,9 +4,12 @@ import Foundation
 public struct WindowsChoices: Codable, Hashable, Sendable {
     // An EDITIONID or a short name, such as "education".
     public var edition: String?
+    // Remove preinstalled bloatware, Copilot, Widgets and telemetry during first logon (SEB/.NET/WebView2-safe).
+    public var debloat: Bool?
 
-    public init(edition: String? = nil) {
+    public init(edition: String? = nil, debloat: Bool? = nil) {
         self.edition = edition
+        self.debloat = debloat == true ? true : nil
     }
 
     public var isEmpty: Bool {
@@ -62,12 +65,16 @@ public struct WindowsSetup: Codable, Hashable, Sendable {
     // A Windows time zone ID.
     public var timeZone: String
     public var timeZoneSource: TimeZoneSource
+    // Whether first logon removes preinstalled bloatware and telemetry while preserving Defender, WebView2 and .NET.
+    public var debloat: Bool?
+
+    public var isDebloated: Bool { debloat ?? false }
 
     public init(
         imageIndex: Int, imageEditionID: String, edition: String, upgradeKey: String? = nil,
         usesProductKey: Bool = false, build: String? = nil, language: String, region: String,
         regionSource: RegionSource = .chosen, keyboards: [String], keyboardSource: KeyboardSource = .chosen,
-        timeZone: String, timeZoneSource: TimeZoneSource = .chosen
+        timeZone: String, timeZoneSource: TimeZoneSource = .chosen, debloat: Bool? = nil
     ) {
         self.imageIndex = imageIndex
         self.imageEditionID = imageEditionID
@@ -82,6 +89,7 @@ public struct WindowsSetup: Codable, Hashable, Sendable {
         self.keyboardSource = keyboardSource
         self.timeZone = timeZone
         self.timeZoneSource = timeZoneSource
+        self.debloat = debloat == true ? true : nil
     }
 
     public var editionName: String { WindowsEdition.name(of: edition) }
@@ -193,7 +201,8 @@ public struct WindowsSetup: Codable, Hashable, Sendable {
             upgradeKey: edition.upgradeKey, usesProductKey: key != nil || edition.needsProductKey, build: image.version,
             language: language,
             region: region.tag, regionSource: region.source, keyboards: keyboards.pairs,
-            keyboardSource: keyboards.source, timeZone: timeZone.id, timeZoneSource: timeZone.source)
+            keyboardSource: keyboards.source, timeZone: timeZone.id, timeZoneSource: timeZone.source,
+            debloat: choices.debloat == true ? true : nil)
     }
 
     // The same setup in a file handed again: its image found by EDITIONID, holding the language; nil when the file
