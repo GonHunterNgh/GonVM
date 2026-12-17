@@ -31,8 +31,7 @@ plist_set() {
     key="$2"
     type="$3"
     val="$4"
-    /usr/libexec/PlistBuddy -c "Delete :$key" "$plist" >/dev/null 2>&1 || true
-    /usr/libexec/PlistBuddy -c "Add :$key $type $val" "$plist"
+    plutil -replace "$key" "-$type" "$val" "$plist"
 }
 
 if [ "$MODE" = "--bundle-app" ]; then
@@ -361,11 +360,11 @@ SWIFT_EOF
     cp "$ICON_PNG"    "$ICONSET/icon_512x512@2x.png"
     iconutil -c icns -o "$ICNS" "$ICONSET"
 
-    echo "local-dev-build: assembling .build/GonVM.app..."
-    BUNDLE="$WS_ROOT/.build/GonVM.app"
+    echo "local-dev-build: assembling .build/GON VM.app..."
+    BUNDLE="$WS_ROOT/.build/GON VM.app"
     WORKER="$BUNDLE/Contents/Helpers/OSMatesWorker.app"
     LAUNCHER="$BUNDLE/Contents/Helpers/OSMates App.app"
-    rm -rf "$BUNDLE"
+    rm -rf "$BUNDLE" "$WS_ROOT/.build/GonVM.app"
     mkdir -p \
         "$BUNDLE/Contents/MacOS" \
         "$BUNDLE/Contents/Frameworks" \
@@ -422,6 +421,18 @@ SWIFT_EOF
     install_name_tool -add_rpath "@executable_path/../Frameworks" "$BUNDLE/Contents/Helpers/osmates-remoted" 2>/dev/null || true
     install_name_tool -add_rpath "@executable_path/../Frameworks" "$WORKER/Contents/MacOS/OSMatesWorker" 2>/dev/null || true
     install_name_tool -add_rpath "@executable_path/../../../../Frameworks" "$WORKER/Contents/MacOS/OSMatesWorker" 2>/dev/null || true
+
+    # Strip local/debug symbols from Release binaries to reduce footprint and load time
+    for bin in \
+        "$BUNDLE/Contents/MacOS/OSMates" \
+        "$WORKER/Contents/MacOS/OSMatesWorker" \
+        "$LAUNCHER/Contents/MacOS/OSMates App" \
+        "$BUNDLE/Contents/Helpers/osmatesd" \
+        "$BUNDLE/Contents/Helpers/osmates" \
+        "$BUNDLE/Contents/Helpers/osmates-remoted" \
+        "$BUNDLE/Contents/Frameworks/libOSMatesCore.dylib"; do
+        xcrun strip -x "$bin"
+    done
 
     # LaunchAgents
     cp OSMatesDaemon/com.osmates.OSMates.Daemon.plist "$BUNDLE/Contents/Library/LaunchAgents/"
@@ -491,12 +502,12 @@ EOF
     xcrun xcstringstool compile OSMatesWorker/Localizable.xcstrings --output-directory "$WORKER/Contents/Resources"
     xcrun xcstringstool compile OSMatesAppLauncher/Localizable.xcstrings --output-directory "$LAUNCHER/Contents/Resources"
 
-    # Main App Info.plist (GonVM branding, no CFBundleIconName so GonVM.icns wins, Sparkle disabled)
+    # Main App Info.plist (GON VM branding, no CFBundleIconName so GonVM.icns wins, Sparkle disabled)
     cp OSMates/Info.plist "$BUNDLE/Contents/Info.plist"
     MAIN_PLIST="$BUNDLE/Contents/Info.plist"
     plist_set "$MAIN_PLIST" CFBundleDevelopmentRegion string en
-    plist_set "$MAIN_PLIST" CFBundleDisplayName string GonVM
-    plist_set "$MAIN_PLIST" CFBundleName string GonVM
+    plist_set "$MAIN_PLIST" CFBundleDisplayName string "GON VM"
+    plist_set "$MAIN_PLIST" CFBundleName string "GON VM"
     plist_set "$MAIN_PLIST" CFBundleExecutable string OSMates
     plist_set "$MAIN_PLIST" CFBundleIdentifier string com.osmates.OSMates
     plist_set "$MAIN_PLIST" CFBundleInfoDictionaryVersion string 6.0
@@ -508,8 +519,8 @@ EOF
     plist_set "$MAIN_PLIST" LSApplicationCategoryType string public.app-category.developer-tools
     plist_set "$MAIN_PLIST" LSMinimumSystemVersion string 26.4
     plist_set "$MAIN_PLIST" NSHumanReadableCopyright string "$COPYRIGHT"
-    plist_set "$MAIN_PLIST" NSLocalNetworkUsageDescription string "GonVM connects ssh in your terminal and editor to your machines, and connects to the Macs you pair with this one."
-    plist_set "$MAIN_PLIST" NSRemovableVolumesUsageDescription string "GonVM reads and writes the machines and downloaded images you keep on this drive."
+    plist_set "$MAIN_PLIST" NSLocalNetworkUsageDescription string "GON VM connects ssh in your terminal and editor to your machines, and connects to the Macs you pair with this one."
+    plist_set "$MAIN_PLIST" NSRemovableVolumesUsageDescription string "GON VM reads and writes the machines and downloaded images you keep on this drive."
     plist_set "$MAIN_PLIST" SUEnableAutomaticChecks bool false
     plist_set "$MAIN_PLIST" SUFeedURL string ""
     plist_set "$MAIN_PLIST" SUPublicEDKey string ""
@@ -522,7 +533,7 @@ EOF
     cp OSMatesWorker/Info.plist "$WORKER/Contents/Info.plist"
     WORKER_PLIST="$WORKER/Contents/Info.plist"
     plist_set "$WORKER_PLIST" CFBundleDevelopmentRegion string en
-    plist_set "$WORKER_PLIST" CFBundleDisplayName string GonVM
+    plist_set "$WORKER_PLIST" CFBundleDisplayName string "GON VM"
     plist_set "$WORKER_PLIST" CFBundleName string OSMatesWorker
     plist_set "$WORKER_PLIST" CFBundleExecutable string OSMatesWorker
     plist_set "$WORKER_PLIST" CFBundleIdentifier string com.osmates.OSMates.Worker
@@ -538,15 +549,15 @@ EOF
     plist_set "$WORKER_PLIST" NSHumanReadableCopyright string "$COPYRIGHT"
     plist_set "$WORKER_PLIST" NSCameraUsageDescription string "A machine sees your Mac’s camera only when you turn its camera on."
     plist_set "$WORKER_PLIST" NSMicrophoneUsageDescription string "A machine records from your Mac’s microphone only when you turn its microphone on."
-    plist_set "$WORKER_PLIST" NSNetworkVolumesUsageDescription string "GonVM reads the disc images and shared folders you keep on this network volume."
-    plist_set "$WORKER_PLIST" NSRemovableVolumesUsageDescription string "GonVM runs the machines and reads the disc images and shared folders you keep on this drive."
+    plist_set "$WORKER_PLIST" NSNetworkVolumesUsageDescription string "GON VM reads the disc images and shared folders you keep on this network volume."
+    plist_set "$WORKER_PLIST" NSRemovableVolumesUsageDescription string "GON VM runs the machines and reads the disc images and shared folders you keep on this drive."
     plist_set "$WORKER_PLIST" OSMatesReleaseChannel string ""
 
     # App Launcher Info.plist (empty OSMatesTeam so ad-hoc seamless launchers work)
     cp OSMatesAppLauncher/Info.plist "$LAUNCHER/Contents/Info.plist"
     LAUNCHER_PLIST="$LAUNCHER/Contents/Info.plist"
     plist_set "$LAUNCHER_PLIST" CFBundleDevelopmentRegion string en
-    plist_set "$LAUNCHER_PLIST" CFBundleDisplayName string "GonVM App"
+    plist_set "$LAUNCHER_PLIST" CFBundleDisplayName string "GON VM App"
     plist_set "$LAUNCHER_PLIST" CFBundleName string "OSMates App"
     plist_set "$LAUNCHER_PLIST" CFBundleExecutable string "OSMates App"
     plist_set "$LAUNCHER_PLIST" CFBundleIdentifier string com.osmates.OSMates.App
@@ -564,7 +575,7 @@ EOF
     find "$BUNDLE" -name '._*' -delete
     xattr -cr "$BUNDLE" 2>/dev/null || true
 
-    echo "local-dev-build: ad-hoc signing GonVM.app inside-out..."
+    echo "local-dev-build: ad-hoc signing GON VM.app inside-out..."
     sign_bin "$BUNDLE/Contents/Frameworks/libOSMatesCore.dylib"
 
     SPARKLE_FW="$BUNDLE/Contents/Frameworks/Sparkle.framework"
@@ -596,6 +607,7 @@ EOF
         --entitlements OSMates/OSMates.entitlements "$BUNDLE"
 
     codesign --verify --deep --strict --verbose=2 "$BUNDLE"
+    ln -sfn "GON VM.app" "$WS_ROOT/.build/GonVM.app"
     echo "local-dev-build: built and ad-hoc signed $BUNDLE"
     exit 0
 fi

@@ -95,14 +95,19 @@ public final class ScanoutView: NSView {
     }
 
     private func applyFrameRateRange() {
-        link?.preferredFrameRateRange = CAFrameRateRange(
-            minimum: 15, maximum: Float(performanceProfile.maxFrameRate),
-            preferred: Float(performanceProfile.preferredFrameRate))
+        switch performanceProfile {
+        case .standard:
+            link?.preferredFrameRateRange = .default
+        case .debugLight:
+            let rate = Float(performanceProfile.preferredFrameRate)
+            link?.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
+        }
     }
 
     private func observeWindowState(_ window: NSWindow) {
         let center = NotificationCenter.default
         let names: [Notification.Name] = [
+            NSWindow.didBecomeKeyNotification,
             NSWindow.didChangeOcclusionStateNotification,
             NSWindow.didMiniaturizeNotification,
             NSWindow.didDeminiaturizeNotification,

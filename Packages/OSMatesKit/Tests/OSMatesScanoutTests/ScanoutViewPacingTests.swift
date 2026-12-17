@@ -29,12 +29,16 @@ import Testing
             backing: .buffered, defer: false)
         window.contentView?.addSubview(view)
         #expect(view.isDisplayLinkPaused, "an unshown window is occluded and must pause CADisplayLink")
+        #expect(view.displayLinkFrameRateRange == .default)
 
         view.performanceProfile = .debugLight
         #expect(view.performanceProfile == .debugLight)
-        #expect(view.displayLinkFrameRateRange?.minimum == 15)
+        #expect(view.displayLinkFrameRateRange?.minimum == 30)
         #expect(view.displayLinkFrameRateRange?.maximum == 30)
         #expect(view.displayLinkFrameRateRange?.preferred == 30)
+
+        view.performanceProfile = .standard
+        #expect(view.displayLinkFrameRateRange == .default)
 
         NotificationCenter.default.post(name: NSWindow.didMiniaturizeNotification, object: window)
         #expect(view.isDisplayLinkPaused)

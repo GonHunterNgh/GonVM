@@ -16,10 +16,10 @@ struct HelpCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .help) {
-            Button("OSMates Help") { openURL(HelpLinks.guide) }
+            Button("GON VM Help") { openURL(HelpLinks.guide) }
             // Every page of this build in its live state (ADR-0236 point 14).
-            Button("Welcome to OSMates") { welcome.open(.help, with: openWindow) }
-            Button("Why OSMates") { openURL(HelpLinks.whyOSMates) }
+            Button("Welcome to GON VM") { welcome.open(.help, with: openWindow) }
+            Button("Why GON VM") { openURL(HelpLinks.whyOSMates) }
             Divider()
             Button("Known Issues") { openURL(Self.knownIssues) }
             Button("Ask a Question…") { openURL(HelpLinks.questions) }

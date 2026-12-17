@@ -816,7 +816,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
 
     // The library's About panel without credits, under the display name: CFBundleName is OSMatesWorker.
     @objc func showAbout(_ sender: Any?) {
-        AboutPanel.show(name: Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "OSMates")
+        AboutPanel.show(name: Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "GON VM")
     }
 
     // Help > OSMates Help: the guide, as the app's Help menu opens it.

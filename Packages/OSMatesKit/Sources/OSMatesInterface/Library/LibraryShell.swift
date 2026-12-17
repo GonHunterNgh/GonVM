@@ -157,7 +157,7 @@ public struct LibraryShell<Destination: View, UpdatePending: View>: View {
         case .machine(let entry, _), .creation(let entry): entry.name
         case .destination(let item): LibraryWords.title(of: item) ?? ""
         case .remoteMac(let mac): mac.name
-        default: "OSMates"
+        default: "GON VM"
         }
     }
 

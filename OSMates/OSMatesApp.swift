@@ -448,7 +448,7 @@ struct OSMatesApp: App {
 
         // The first run, one decision a page, as tall as each page and never restored; Help > Welcome to OSMates and the
         // library's Get Started… open it again (ADR-0236).
-        Window("Welcome to OSMates", id: WelcomeWindowModel.windowID) {
+        Window("Welcome to GON VM", id: WelcomeWindowModel.windowID) {
             if !Self.isHeadless {
                 WelcomeWindow()
                     .environment(welcome)
@@ -508,7 +508,7 @@ struct OSMatesApp: App {
                 .environment(update)
                 .environment(viewers)
         } label: {
-            Image("osmates.menubar", label: Text("OSMates"))
+            Image("osmates.menubar", label: Text("GON VM"))
         }
         .menuBarExtraStyle(.menu)
 

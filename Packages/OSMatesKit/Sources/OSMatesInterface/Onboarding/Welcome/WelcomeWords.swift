@@ -5,7 +5,7 @@ import OSMatesPresentation
 // The Welcome window's words: the journey's actions and states, which the engine leaves to the interface
 // (ADR-0236). "Settings > General" and the like keep no-break spaces, so a path never breaks in the middle.
 public enum WelcomeWords {
-    public static var windowTitle: String { String(localized: "Welcome to OSMates", bundle: .module) }
+    public static var windowTitle: String { String(localized: "Welcome to GON VM", bundle: .module) }
 
     static func title(of action: WelcomeAction) -> String {
         switch action {

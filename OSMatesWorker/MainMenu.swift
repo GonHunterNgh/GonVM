@@ -64,16 +64,16 @@ enum MainMenu {
     }
 
     private static func applicationMenu() -> NSMenu {
-        let menu = NSMenu(title: "OSMates")
-        add(String(localized: "About OSMates"), #selector(WorkerAppDelegate.showAbout(_:)), to: menu)
+        let menu = NSMenu(title: "GON VM")
+        add(String(localized: "About GON VM"), #selector(WorkerAppDelegate.showAbout(_:)), to: menu)
         menu.addItem(.separator())
-        add(String(localized: "Hide OSMates"), #selector(NSApplication.hide(_:)), "h", to: menu)
+        add(String(localized: "Hide GON VM"), #selector(NSApplication.hide(_:)), "h", to: menu)
         add(
             String(localized: "Hide Others"), #selector(NSApplication.hideOtherApplications(_:)), "h",
             [.command, .option], to: menu)
         add(String(localized: "Show All"), #selector(NSApplication.unhideAllApplications(_:)), to: menu)
         menu.addItem(.separator())
-        add(String(localized: "Quit OSMates"), #selector(NSApplication.terminate(_:)), "q", to: menu)
+        add(String(localized: "Quit GON VM"), #selector(NSApplication.terminate(_:)), "q", to: menu)
         return menu
     }
 
