@@ -3,6 +3,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "show_window": {
+      "description": "Reveal the VM window to the user on release; default false.",
+      "type": "boolean"
+    },
     "vm": {
       "description": "Name, host name or ID.",
       "type": "string"

@@ -4,7 +4,7 @@
   "additionalProperties": false,
   "properties": {
     "action": {
-      "description": "What to do.",
+      "description": "Action to perform.",
       "enum": [
         "invoke",
         "toggle",
@@ -18,7 +18,7 @@
       "type": "string"
     },
     "coordinate_space": {
-      "description": "display: pixels of what the display shows now (default). screenshot: pixels of a scaled screenshot screenshot_width wide. normalized_1000: 0 to 999 across each side.",
+      "description": "display (default): display pixels; screenshot: scaled to screenshot_width; normalized_1000: 0..999.",
       "enum": [
         "display",
         "screenshot",
@@ -27,11 +27,11 @@
       "type": "string"
     },
     "ref": {
-      "description": "A ref from screen_elements, such as kqzxw41.",
+      "description": "Ref from screen_elements.",
       "type": "string"
     },
     "screenshot_width": {
-      "description": "The width of the screenshot the coordinates are in.",
+      "description": "Scaled screenshot width for screenshot coordinates.",
       "maximum": 8192,
       "minimum": 1,
       "type": "integer"
@@ -43,7 +43,7 @@
       "type": "integer"
     },
     "value": {
-      "description": "For set_value: the text, or the number.",
+      "description": "Text or number for set_value.",
       "type": "string"
     },
     "vm": {

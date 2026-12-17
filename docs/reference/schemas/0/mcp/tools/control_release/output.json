@@ -4,6 +4,9 @@
   "properties": {
     "vm": {
       "type": "string"
+    },
+    "windowShown": {
+      "type": "boolean"
     }
   },
   "required": [

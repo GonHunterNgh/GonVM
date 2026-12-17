@@ -4,7 +4,7 @@
   "additionalProperties": false,
   "properties": {
     "coordinate_space": {
-      "description": "display: pixels of what the display shows now (default). screenshot: pixels of a scaled screenshot screenshot_width wide. normalized_1000: 0 to 999 across each side.",
+      "description": "display (default): display pixels; screenshot: scaled to screenshot_width; normalized_1000: 0..999.",
       "enum": [
         "display",
         "screenshot",
@@ -13,7 +13,7 @@
       "type": "string"
     },
     "display": {
-      "description": "Which display, from 0 (default). A Linux machine can have up to 4, and on Apple Virtualization that needs 3D acceleration.",
+      "description": "Display index from 0 (default).",
       "maximum": 3,
       "minimum": 0,
       "type": "integer"
@@ -23,7 +23,7 @@
       "type": "number"
     },
     "region": {
-      "description": "[x0, y0, x1, y1], top-left and bottom-right corners in coordinate_space.",
+      "description": "[x0, y0, x1, y1] in coordinate_space.",
       "items": {
         "type": "number"
       },
@@ -32,7 +32,7 @@
       "type": "array"
     },
     "screenshot_width": {
-      "description": "The width of the screenshot the coordinates are in.",
+      "description": "Scaled screenshot width for screenshot coordinates.",
       "maximum": 8192,
       "minimum": 1,
       "type": "integer"

@@ -4,12 +4,12 @@
   "additionalProperties": false,
   "properties": {
     "actions": {
-      "description": "A call types at most 30 seconds of keys, counted at the keyboard's pace, and 27 when it also moves the pointer.",
+      "description": "Ordered actions (at most 30s of typing per call).",
       "items": {
         "additionalProperties": false,
         "properties": {
           "action": {
-            "description": "What to do, by the name Anthropic's computer toolset, OpenAI's computer tool or Gemini's computer use gives it, with that tool's arguments: key with repeat, clicks with modifier text, click with button, drag with path, scroll with scroll_x and scroll_y or with direction and magnitude_in_pixels, keypress with keys, type with press_enter.",
+            "description": "Action name (see osmates://guide).",
             "enum": [
               "key",
               "keypress",
@@ -51,7 +51,7 @@
             "type": "string"
           },
           "button": {
-            "description": "Default left. back and forward work on Windows machines only.",
+            "description": "Default left (back/forward Windows only).",
             "enum": [
               "left",
               "right",
@@ -82,7 +82,7 @@
             "type": "number"
           },
           "direction": {
-            "description": "Scroll direction.",
+            "description": "Direction.",
             "enum": [
               "up",
               "down",
@@ -92,13 +92,13 @@
             "type": "string"
           },
           "display": {
-            "description": "This action's display; default the call's.",
+            "description": "Action display; default call's.",
             "maximum": 3,
             "minimum": 0,
             "type": "integer"
           },
           "duration": {
-            "description": "Seconds, at most 300.",
+            "description": "Seconds (max 300).",
             "type": "number"
           },
           "end_x": {
@@ -112,7 +112,7 @@
             "type": "string"
           },
           "keys": {
-            "description": "Keys pressed together, or modifiers held during a pointer action.",
+            "description": "Keys or held modifiers.",
             "items": {
               "type": "string"
             },
@@ -148,7 +148,7 @@
             "type": "boolean"
           },
           "region": {
-            "description": "[x0, y0, x1, y1], top-left and bottom-right corners in coordinate_space.",
+            "description": "[x0, y0, x1, y1] in coordinate_space.",
             "items": {
               "type": "number"
             },
@@ -157,7 +157,7 @@
             "type": "array"
           },
           "repeat": {
-            "description": "Times to press the keys; default 1.",
+            "description": "Repeat count; default 1.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
@@ -169,7 +169,7 @@
             "type": "integer"
           },
           "scroll_direction": {
-            "description": "Scroll direction.",
+            "description": "Direction.",
             "enum": [
               "up",
               "down",
@@ -179,11 +179,11 @@
             "type": "string"
           },
           "scroll_x": {
-            "description": "Pixels to scroll right, 100 a wheel notch; a guest that scrolls by parts of a notch gets the part.",
+            "description": "Pixels right (100 = 1 notch).",
             "type": "number"
           },
           "scroll_y": {
-            "description": "Pixels to scroll down, 100 a wheel notch; a guest that scrolls by parts of a notch gets the part.",
+            "description": "Pixels down (100 = 1 notch).",
             "type": "number"
           },
           "seconds": {
@@ -205,11 +205,11 @@
             "type": "number"
           },
           "text": {
-            "description": "Text to type, keys to press (ctrl+c), or modifiers held during a click or scroll.",
+            "description": "Text, key combo (ctrl+c), or held modifiers.",
             "type": "string"
           },
           "to_display": {
-            "description": "A drag's end display, which its points after the first are on; default its display.",
+            "description": "Drag end display.",
             "maximum": 3,
             "minimum": 0,
             "type": "integer"
@@ -230,7 +230,7 @@
       "type": "array"
     },
     "coordinate_space": {
-      "description": "display: pixels of what the display shows now (default). screenshot: pixels of a scaled screenshot screenshot_width wide. normalized_1000: 0 to 999 across each side.",
+      "description": "display (default): display pixels; screenshot: scaled to screenshot_width; normalized_1000: 0..999.",
       "enum": [
         "display",
         "screenshot",
@@ -239,7 +239,7 @@
       "type": "string"
     },
     "display": {
-      "description": "The display the coordinates, frame_id and screenshot_after are of, from 0 (default). Displays after 0 take the pointer once the guest agent reports the desktop's layout.",
+      "description": "Display index for coordinates, frame_id and screenshot_after; default 0.",
       "maximum": 3,
       "minimum": 0,
       "type": "integer"
@@ -253,24 +253,28 @@
       "type": "string"
     },
     "frame_id": {
-      "description": "The frameId of the screenshot the coordinates come from, such as 5e0c9b21-1287. A pointer action is refused once the display has shown another size, or the machine started again, since that frame.",
+      "description": "Screenshot frameId for pointer coordinates; refused if display resized.",
       "type": "string"
     },
     "max_long_edge": {
-      "description": "Longest side of the image in pixels; default 1280.",
+      "description": "Max image long edge in pixels; default 1280.",
       "maximum": 2576,
       "minimum": 256,
       "type": "integer"
     },
     "screenshot_after": {
-      "description": "Return a screenshot taken after the actions.",
+      "description": "Capture a screenshot after the actions.",
       "type": "boolean"
     },
     "screenshot_width": {
-      "description": "The width of the screenshot the coordinates are in.",
+      "description": "Scaled screenshot width for screenshot coordinates.",
       "maximum": 8192,
       "minimum": 1,
       "type": "integer"
+    },
+    "verify": {
+      "description": "Wait up to 1s to verify screen change; default true.",
+      "type": "boolean"
     },
     "vm": {
       "description": "Name, host name or ID.",

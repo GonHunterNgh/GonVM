@@ -4,7 +4,7 @@
   "additionalProperties": false,
   "properties": {
     "architecture": {
-      "description": "Which code of a program built for several architectures runs.",
+      "description": "Binary architecture to run.",
       "enum": [
         "arm64",
         "x64"
@@ -12,7 +12,7 @@
       "type": "string"
     },
     "argv": {
-      "description": "The program and its arguments. No shell interprets them: pass [\"sh\", \"-c\", \"...\"].",
+      "description": "Program and args without shell; pass [\"sh\", \"-c\", \"...\"] for shell.",
       "items": {
         "type": "string"
       },
@@ -23,15 +23,15 @@
       "type": "boolean"
     },
     "cwd": {
-      "description": "Working directory; default the account's home, C:\\, or the user's profile with desktop.",
+      "description": "Working directory.",
       "type": "string"
     },
     "desktop": {
-      "description": "Run as the user signed in at the screen, on their desktop; user then names the account expected there. Default false.",
+      "description": "Run on the signed-in user's desktop; default false.",
       "type": "boolean"
     },
     "env": {
-      "description": "Variables to add to the environment, as NAME=value.",
+      "description": "Extra env vars as NAME=value.",
       "items": {
         "type": "string"
       },
@@ -42,13 +42,13 @@
       "type": "string"
     },
     "timeout_seconds": {
-      "description": "Killed after this long; default 600, none in the background.",
+      "description": "Kill timeout; default 600 (none if background).",
       "maximum": 3600,
       "minimum": 1,
       "type": "integer"
     },
     "user": {
-      "description": "The guest account to run as; default root; in Windows only with desktop.",
+      "description": "Guest account; default root (Windows: with desktop only).",
       "type": "string"
     },
     "vm": {
@@ -56,7 +56,7 @@
       "type": "string"
     },
     "wait_seconds": {
-      "description": "Seconds to wait before answering with a job; default 20.",
+      "description": "Seconds to wait before returning a job; default 20.",
       "maximum": 30,
       "minimum": 0,
       "type": "integer"

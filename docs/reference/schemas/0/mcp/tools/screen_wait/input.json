@@ -4,7 +4,7 @@
   "additionalProperties": false,
   "properties": {
     "display": {
-      "description": "Which display, from 0 (default). A Linux machine can have up to 4, and on Apple Virtualization that needs 3D acceleration.",
+      "description": "Display index from 0 (default).",
       "maximum": 3,
       "minimum": 0,
       "type": "integer"
@@ -18,7 +18,7 @@
       "type": "string"
     },
     "max_long_edge": {
-      "description": "Longest side of the image in pixels; default 1280.",
+      "description": "Max image long edge in pixels; default 1280.",
       "maximum": 2576,
       "minimum": 256,
       "type": "integer"

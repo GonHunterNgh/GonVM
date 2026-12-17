@@ -4,11 +4,11 @@
   "additionalProperties": false,
   "properties": {
     "discard_memory": {
-      "description": "Stops a suspended machine by throwing its saved memory away; what it had not written to its disks is lost. Default false.",
+      "description": "Stop a suspended VM by discarding saved memory; default false.",
       "type": "boolean"
     },
     "force": {
-      "description": "Powers the machine off at once without asking the guest; it loses what it has not written and, while Windows installs updates, can leave Windows unable to start.",
+      "description": "Power off immediately without guest shutdown; loses unsaved state.",
       "type": "boolean"
     },
     "vm": {

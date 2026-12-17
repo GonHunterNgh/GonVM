@@ -4,21 +4,21 @@
   "additionalProperties": false,
   "properties": {
     "format": {
-      "description": "Default png.",
+      "description": "Default jpeg.",
       "enum": [
-        "png",
-        "jpeg"
+        "jpeg",
+        "png"
       ],
       "type": "string"
     },
     "max_long_edge": {
-      "description": "Longest side of the image in pixels; default 1280.",
+      "description": "Max image long edge in pixels; default 1280.",
       "maximum": 2576,
       "minimum": 256,
       "type": "integer"
     },
     "part": {
-      "description": "Which part to read; default all it holds.",
+      "description": "Part to read; default all.",
       "enum": [
         "text",
         "image",

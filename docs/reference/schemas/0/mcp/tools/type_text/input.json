@@ -4,7 +4,7 @@
   "additionalProperties": false,
   "properties": {
     "method": {
-      "description": "keys: keystrokes on the guest's layout, refusing with nothing typed what it cannot type or anything under a macOS input method. paste: the guest's clipboard and paste shortcut, for any layout and characters; needs a signed-in user and, in macOS or Windows, the guest agent. auto (default): keys for what fits in 30 seconds, paste for what is longer or the layout cannot type.",
+      "description": "auto (default): keys if short/typeable else paste; keys: keystrokes only; paste: clipboard paste.",
       "enum": [
         "auto",
         "keys",
@@ -13,12 +13,16 @@
       "type": "string"
     },
     "submit": {
-      "description": "Press Return after the text; default false.",
+      "description": "Press Return after text; default false.",
       "type": "boolean"
     },
     "text": {
-      "description": "The text.",
+      "description": "Text to enter.",
       "type": "string"
+    },
+    "verify": {
+      "description": "Wait up to 1s to verify screen change; default true.",
+      "type": "boolean"
     },
     "vm": {
       "description": "Name, host name or ID.",

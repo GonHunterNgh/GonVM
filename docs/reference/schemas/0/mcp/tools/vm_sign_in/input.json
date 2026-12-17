@@ -4,7 +4,7 @@
   "additionalProperties": false,
   "properties": {
     "locked": {
-      "description": "The screen shows the lock screen, for a guest that cannot tell. Default false.",
+      "description": "Screen shows lock screen (for guests that cannot report lock state); default false.",
       "type": "boolean"
     },
     "vm": {

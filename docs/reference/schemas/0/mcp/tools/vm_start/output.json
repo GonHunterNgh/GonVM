@@ -800,7 +800,6 @@
       "required": [
         "canSuspend",
         "id",
-        "job",
         "name",
         "state",
         "updatedAt"

@@ -39,8 +39,7 @@
     }
   },
   "required": [
-    "method",
-    "verification"
+    "method"
   ],
   "type": "object"
 }

@@ -94,7 +94,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Takes the machine's lease, which one session holds at a time, or renews this session's, for minutes (default 30). Changes take it by themselves when it is free, and each call of its holder renews it; this waits up to wait_seconds for another session's to end, and names the holder when it does not. The first lease of a session starts with a snapshot of the machine's disks. The person can pause it from the machine's window.",
+      "description": "Takes or renews the machine's lease (default 30 min), waiting up to wait_seconds if held. First lease of a session snapshots disks. The person can pause control from the window.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -199,10 +199,14 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Ends this session's lease of the machine, so that another session or the person can drive it.",
+      "description": "Ends this session's lease of the machine. Pass show_window true to reveal a hidden VM window to the user.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "show_window": {
+            "description": "Reveal the VM window to the user on release; default false.",
+            "type": "boolean"
+          },
           "vm": {
             "description": "Name, host name or ID.",
             "type": "string"
@@ -218,6 +222,9 @@
         "properties": {
           "vm": {
             "type": "string"
+          },
+          "windowShown": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -238,12 +245,12 @@
         "openWorldHint": true,
         "readOnlyHint": false
       },
-      "description": "Acts on an element by a ref from screen_elements, through UI Automation in Windows, AX in macOS and AT-SPI on a Linux desktop, without keys or clicks: invoke presses a button or a menu item, or else toggles, selects or expands it; toggle, expand, collapse and select use their own pattern; set_value puts value in a field, or a number in a slider; focus gives it the keyboard focus; scroll_into_view scrolls it into view. It says whether the effect was verified, and shows the element after. A ref whose element changed or went fails as stale: read the elements again.",
+      "description": "Acts on a control ref from screen_elements through UI Automation in Windows, AX in macOS and AT-SPI on a Linux desktop (invoke, toggle, expand, collapse, select, set_value, focus, scroll_into_view).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "action": {
-            "description": "What to do.",
+            "description": "Action to perform.",
             "enum": [
               "invoke",
               "toggle",
@@ -257,7 +264,7 @@
             "type": "string"
           },
           "coordinate_space": {
-            "description": "display: pixels of what the display shows now (default). screenshot: pixels of a scaled screenshot screenshot_width wide. normalized_1000: 0 to 999 across each side.",
+            "description": "display (default): display pixels; screenshot: scaled to screenshot_width; normalized_1000: 0..999.",
             "enum": [
               "display",
               "screenshot",
@@ -266,11 +273,11 @@
             "type": "string"
           },
           "ref": {
-            "description": "A ref from screen_elements, such as kqzxw41.",
+            "description": "Ref from screen_elements.",
             "type": "string"
           },
           "screenshot_width": {
-            "description": "The width of the screenshot the coordinates are in.",
+            "description": "Scaled screenshot width for screenshot coordinates.",
             "maximum": 8192,
             "minimum": 1,
             "type": "integer"
@@ -282,7 +289,7 @@
             "type": "integer"
           },
           "value": {
-            "description": "For set_value: the text, or the number.",
+            "description": "Text or number for set_value.",
             "type": "string"
           },
           "vm": {
@@ -538,17 +545,17 @@
         "openWorldHint": true,
         "readOnlyHint": false
       },
-      "description": "Performs keyboard and pointer actions in order, stops at the first that fails, and says whether the screen changed. Pass the frameId of the coordinates' screenshot as frame_id; without it the call holds to the display it finds first. Actions take the names and arguments of Anthropic's, OpenAI's and Gemini's computer tools; action lists the names. Key names follow xdotool, browsers and those tools: Return, ENTER, ctrl, CMD, super, Page_Up, ARROWLEFT, and the W3C codes of keys a US keyboard lacks: IntlBackslash, IntlYen, IntlRo, Lang1, Lang2. Keys go as named, whatever the window's shortcuts; a letter or digit with ctrl, alt or win on Windows, or cmd or ctrl on macOS, follows the guest's layout. Text types on the guest's layout; type_text pastes what it cannot. Keys and buttons a session holds go up when it ends. A click, scroll or key of the person in the machine's window pauses this session.",
+      "description": "Performs keyboard and pointer actions in order, stopping at the first failure. Pass the frameId of the coordinates' screenshot as frame_id. Accepts Anthropic, OpenAI and Gemini action/key names, including IntlBackslash, IntlYen, IntlRo, Lang1, Lang2 (see osmates://guide). Keys go as named, whatever the window's shortcuts; a letter with a modifier follows the guest's layout. Use type_text to paste.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "actions": {
-            "description": "A call types at most 30 seconds of keys, counted at the keyboard's pace, and 27 when it also moves the pointer.",
+            "description": "Ordered actions (at most 30s of typing per call).",
             "items": {
               "additionalProperties": false,
               "properties": {
                 "action": {
-                  "description": "What to do, by the name Anthropic's computer toolset, OpenAI's computer tool or Gemini's computer use gives it, with that tool's arguments: key with repeat, clicks with modifier text, click with button, drag with path, scroll with scroll_x and scroll_y or with direction and magnitude_in_pixels, keypress with keys, type with press_enter.",
+                  "description": "Action name (see osmates://guide).",
                   "enum": [
                     "key",
                     "keypress",
@@ -590,7 +597,7 @@
                   "type": "string"
                 },
                 "button": {
-                  "description": "Default left. back and forward work on Windows machines only.",
+                  "description": "Default left (back/forward Windows only).",
                   "enum": [
                     "left",
                     "right",
@@ -621,7 +628,7 @@
                   "type": "number"
                 },
                 "direction": {
-                  "description": "Scroll direction.",
+                  "description": "Direction.",
                   "enum": [
                     "up",
                     "down",
@@ -631,13 +638,13 @@
                   "type": "string"
                 },
                 "display": {
-                  "description": "This action's display; default the call's.",
+                  "description": "Action display; default call's.",
                   "maximum": 3,
                   "minimum": 0,
                   "type": "integer"
                 },
                 "duration": {
-                  "description": "Seconds, at most 300.",
+                  "description": "Seconds (max 300).",
                   "type": "number"
                 },
                 "end_x": {
@@ -651,7 +658,7 @@
                   "type": "string"
                 },
                 "keys": {
-                  "description": "Keys pressed together, or modifiers held during a pointer action.",
+                  "description": "Keys or held modifiers.",
                   "items": {
                     "type": "string"
                   },
@@ -687,7 +694,7 @@
                   "type": "boolean"
                 },
                 "region": {
-                  "description": "[x0, y0, x1, y1], top-left and bottom-right corners in coordinate_space.",
+                  "description": "[x0, y0, x1, y1] in coordinate_space.",
                   "items": {
                     "type": "number"
                   },
@@ -696,7 +703,7 @@
                   "type": "array"
                 },
                 "repeat": {
-                  "description": "Times to press the keys; default 1.",
+                  "description": "Repeat count; default 1.",
                   "maximum": 100,
                   "minimum": 1,
                   "type": "integer"
@@ -708,7 +715,7 @@
                   "type": "integer"
                 },
                 "scroll_direction": {
-                  "description": "Scroll direction.",
+                  "description": "Direction.",
                   "enum": [
                     "up",
                     "down",
@@ -718,11 +725,11 @@
                   "type": "string"
                 },
                 "scroll_x": {
-                  "description": "Pixels to scroll right, 100 a wheel notch; a guest that scrolls by parts of a notch gets the part.",
+                  "description": "Pixels right (100 = 1 notch).",
                   "type": "number"
                 },
                 "scroll_y": {
-                  "description": "Pixels to scroll down, 100 a wheel notch; a guest that scrolls by parts of a notch gets the part.",
+                  "description": "Pixels down (100 = 1 notch).",
                   "type": "number"
                 },
                 "seconds": {
@@ -744,11 +751,11 @@
                   "type": "number"
                 },
                 "text": {
-                  "description": "Text to type, keys to press (ctrl+c), or modifiers held during a click or scroll.",
+                  "description": "Text, key combo (ctrl+c), or held modifiers.",
                   "type": "string"
                 },
                 "to_display": {
-                  "description": "A drag's end display, which its points after the first are on; default its display.",
+                  "description": "Drag end display.",
                   "maximum": 3,
                   "minimum": 0,
                   "type": "integer"
@@ -769,7 +776,7 @@
             "type": "array"
           },
           "coordinate_space": {
-            "description": "display: pixels of what the display shows now (default). screenshot: pixels of a scaled screenshot screenshot_width wide. normalized_1000: 0 to 999 across each side.",
+            "description": "display (default): display pixels; screenshot: scaled to screenshot_width; normalized_1000: 0..999.",
             "enum": [
               "display",
               "screenshot",
@@ -778,7 +785,7 @@
             "type": "string"
           },
           "display": {
-            "description": "The display the coordinates, frame_id and screenshot_after are of, from 0 (default). Displays after 0 take the pointer once the guest agent reports the desktop's layout.",
+            "description": "Display index for coordinates, frame_id and screenshot_after; default 0.",
             "maximum": 3,
             "minimum": 0,
             "type": "integer"
@@ -792,24 +799,28 @@
             "type": "string"
           },
           "frame_id": {
-            "description": "The frameId of the screenshot the coordinates come from, such as 5e0c9b21-1287. A pointer action is refused once the display has shown another size, or the machine started again, since that frame.",
+            "description": "Screenshot frameId for pointer coordinates; refused if display resized.",
             "type": "string"
           },
           "max_long_edge": {
-            "description": "Longest side of the image in pixels; default 1280.",
+            "description": "Max image long edge in pixels; default 1280.",
             "maximum": 2576,
             "minimum": 256,
             "type": "integer"
           },
           "screenshot_after": {
-            "description": "Return a screenshot taken after the actions.",
+            "description": "Capture a screenshot after the actions.",
             "type": "boolean"
           },
           "screenshot_width": {
-            "description": "The width of the screenshot the coordinates are in.",
+            "description": "Scaled screenshot width for screenshot coordinates.",
             "maximum": 8192,
             "minimum": 1,
             "type": "integer"
+          },
+          "verify": {
+            "description": "Wait up to 1s to verify screen change; default true.",
+            "type": "boolean"
           },
           "vm": {
             "description": "Name, host name or ID.",
@@ -6214,7 +6225,7 @@
         "additionalProperties": false,
         "properties": {
           "coordinate_space": {
-            "description": "display: pixels of what the display shows now (default). screenshot: pixels of a scaled screenshot screenshot_width wide. normalized_1000: 0 to 999 across each side.",
+            "description": "display (default): display pixels; screenshot: scaled to screenshot_width; normalized_1000: 0..999.",
             "enum": [
               "display",
               "screenshot",
@@ -6223,7 +6234,7 @@
             "type": "string"
           },
           "display": {
-            "description": "Which display, from 0 (default). A Linux machine can have up to 4, and on Apple Virtualization that needs 3D acceleration.",
+            "description": "Display index from 0 (default).",
             "maximum": 3,
             "minimum": 0,
             "type": "integer"
@@ -6237,13 +6248,13 @@
             "type": "string"
           },
           "max_long_edge": {
-            "description": "Longest side of the image in pixels; default 1280.",
+            "description": "Max image long edge in pixels; default 1280.",
             "maximum": 2576,
             "minimum": 256,
             "type": "integer"
           },
           "region": {
-            "description": "[x0, y0, x1, y1], top-left and bottom-right corners in coordinate_space.",
+            "description": "[x0, y0, x1, y1] in coordinate_space.",
             "items": {
               "type": "number"
             },
@@ -6252,7 +6263,7 @@
             "type": "array"
           },
           "screenshot_width": {
-            "description": "The width of the screenshot the coordinates are in.",
+            "description": "Scaled screenshot width for screenshot coordinates.",
             "maximum": 8192,
             "minimum": 1,
             "type": "integer"
@@ -6336,12 +6347,12 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Lists the controls of a guest's windows, through UI Automation in Windows, AX in macOS and AT-SPI on a Linux desktop, one line per element indented by depth: its role, name, value, ref, box [x0, y0, x1, y1] in coordinate_space, states and actions. Each read gives new refs, which act with element_action until their element changes or goes or they expire; boxes go to input_actions as they are. A User Account Control prompt or a locked screen fails the call. macOS asks a person once to allow OSMates Agent, and clones of the machine keep it; until then the call fails saying so while macOS shows its request on the machine's screen, which you leave to the person: do not click or type into it. GTK 4 and some Wayland desktops lack boxes.",
+      "description": "Lists window controls through UI Automation in Windows, AX in macOS and AT-SPI on a Linux desktop: role, name, value, ref (for element_action), box [x0, y0, x1, y1], states and actions. Fails on UAC or locked screens. macOS asks a person once to allow OSMates Agent; do not click or type into it. GTK 4 and some Wayland desktops lack boxes.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "coordinate_space": {
-            "description": "display: pixels of what the display shows now (default). screenshot: pixels of a scaled screenshot screenshot_width wide. normalized_1000: 0 to 999 across each side.",
+            "description": "display (default): display pixels; screenshot: scaled to screenshot_width; normalized_1000: 0..999.",
             "enum": [
               "display",
               "screenshot",
@@ -6350,23 +6361,23 @@
             "type": "string"
           },
           "include_offscreen": {
-            "description": "List elements scrolled or collapsed out of view; default false.",
+            "description": "Include offscreen elements; default false.",
             "type": "boolean"
           },
           "max_depth": {
-            "description": "Default 30. With mode skeleton default 3, at most 99.",
+            "description": "Default 30 (3 for skeleton, max 99).",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
           },
           "max_elements": {
-            "description": "Every element read counts, also unlisted ones; default 500.",
+            "description": "Max elements walked; default 500.",
             "maximum": 2000,
             "minimum": 1,
             "type": "integer"
           },
           "mode": {
-            "description": "full (default): every element listed. interactive: windows, the focused element and the elements that take an action other than focus and scroll_into_view, nested as they sit. skeleton: max_depth levels, 3 by default, each element with its count of children; read further with scope element and its ref.",
+            "description": "interactive (default): actionable/focused controls; full: all elements; skeleton: shallow outline.",
             "enum": [
               "full",
               "interactive",
@@ -6375,11 +6386,11 @@
             "type": "string"
           },
           "ref": {
-            "description": "With scope element: the ref whose subtree to read.",
+            "description": "Target ref for scope element.",
             "type": "string"
           },
           "scope": {
-            "description": "focused (default): the window with the focus and its menus and popups. screen: every window front to back. element: the subtree of ref.",
+            "description": "focused (default), screen (all windows), or element (subtree of ref).",
             "enum": [
               "focused",
               "screen",
@@ -6388,13 +6399,13 @@
             "type": "string"
           },
           "screenshot_width": {
-            "description": "The width of the screenshot the coordinates are in.",
+            "description": "Scaled screenshot width for screenshot coordinates.",
             "maximum": 8192,
             "minimum": 1,
             "type": "integer"
           },
           "since": {
-            "description": "A readId this session got: list only the elements added, removed or changed since then, read again with that read's scope, mode and limits, so leave those out. Unchanged elements keep their earlier refs. A machine keeps its last 8 reads, until 10 minutes pass without an element request.",
+            "description": "Prior readId for incremental diff (omit scope/mode/limits).",
             "type": "string"
           },
           "timeout_seconds": {
@@ -6850,7 +6861,7 @@
         "additionalProperties": false,
         "properties": {
           "coordinate_space": {
-            "description": "display: pixels of what the display shows now (default). screenshot: pixels of a scaled screenshot screenshot_width wide. normalized_1000: 0 to 999 across each side.",
+            "description": "display (default): display pixels; screenshot: scaled to screenshot_width; normalized_1000: 0..999.",
             "enum": [
               "display",
               "screenshot",
@@ -6859,7 +6870,7 @@
             "type": "string"
           },
           "display": {
-            "description": "Which display, from 0 (default). A Linux machine can have up to 4, and on Apple Virtualization that needs 3D acceleration.",
+            "description": "Display index from 0 (default).",
             "maximum": 3,
             "minimum": 0,
             "type": "integer"
@@ -6869,7 +6880,7 @@
             "type": "number"
           },
           "region": {
-            "description": "[x0, y0, x1, y1], top-left and bottom-right corners in coordinate_space.",
+            "description": "[x0, y0, x1, y1] in coordinate_space.",
             "items": {
               "type": "number"
             },
@@ -6878,7 +6889,7 @@
             "type": "array"
           },
           "screenshot_width": {
-            "description": "The width of the screenshot the coordinates are in.",
+            "description": "Scaled screenshot width for screenshot coordinates.",
             "maximum": 8192,
             "minimum": 1,
             "type": "integer"
@@ -6978,7 +6989,7 @@
         "additionalProperties": false,
         "properties": {
           "display": {
-            "description": "Which display, from 0 (default). A Linux machine can have up to 4, and on Apple Virtualization that needs 3D acceleration.",
+            "description": "Display index from 0 (default).",
             "maximum": 3,
             "minimum": 0,
             "type": "integer"
@@ -6992,7 +7003,7 @@
             "type": "string"
           },
           "max_long_edge": {
-            "description": "Longest side of the image in pixels; default 1280.",
+            "description": "Max image long edge in pixels; default 1280.",
             "maximum": 2576,
             "minimum": 256,
             "type": "integer"
@@ -7127,12 +7138,12 @@
         "openWorldHint": true,
         "readOnlyHint": false
       },
-      "description": "Types text into the focused field as keys, about 40 characters a second and at most 30 seconds of them a call, or by pasting it; method says which.",
+      "description": "Types or pastes text into the focused field.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "method": {
-            "description": "keys: keystrokes on the guest's layout, refusing with nothing typed what it cannot type or anything under a macOS input method. paste: the guest's clipboard and paste shortcut, for any layout and characters; needs a signed-in user and, in macOS or Windows, the guest agent. auto (default): keys for what fits in 30 seconds, paste for what is longer or the layout cannot type.",
+            "description": "auto (default): keys if short/typeable else paste; keys: keystrokes only; paste: clipboard paste.",
             "enum": [
               "auto",
               "keys",
@@ -7141,12 +7152,16 @@
             "type": "string"
           },
           "submit": {
-            "description": "Press Return after the text; default false.",
+            "description": "Press Return after text; default false.",
             "type": "boolean"
           },
           "text": {
-            "description": "The text.",
+            "description": "Text to enter.",
             "type": "string"
+          },
+          "verify": {
+            "description": "Wait up to 1s to verify screen change; default true.",
+            "type": "boolean"
           },
           "vm": {
             "description": "Name, host name or ID.",
@@ -7199,8 +7214,7 @@
           }
         },
         "required": [
-          "method",
-          "verification"
+          "method"
         ],
         "type": "object"
       },
@@ -7289,16 +7303,16 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Makes a new machine from another, as it is now or as one of its snapshots was, without copying its disk. A running source keeps running, held while its disk is copied. The clone has a new name and MAC address, a new identity unless keep_identifier, keeps its source's shared folders of the Mac, which it can change, does not share the clipboard, has none of its source's forwards of this Mac's ports, and is muted on the Mac. A template's clone is a machine like any other.",
+      "description": "Clones a machine or snapshot without copying disk blocks. Gets a new name, MAC address and identity (unless keep_identifier), clipboard off, muted audio, and no port forwards.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "bind_to_session": {
-            "description": "Stop the clone when this MCP session ends; default false.",
+            "description": "Stop clone when MCP session ends; default false.",
             "type": "boolean"
           },
           "egress_mode": {
-            "description": "The source's rules, or a sandbox's, under a narrower mode; default the source's network access, or a sandbox's.",
+            "description": "Narrower egress mode than source/sandbox.",
             "enum": [
               "allowlist",
               "blocked"
@@ -7306,34 +7320,34 @@
             "type": "string"
           },
           "ephemeral": {
-            "description": "Delete the clone once it stops; default false.",
+            "description": "Delete clone on stop; default false.",
             "type": "boolean"
           },
           "force": {
-            "description": "Go ahead even if it may stall Windows; default false.",
+            "description": "Proceed even if it may stall Windows; default false.",
             "type": "boolean"
           },
           "keep_identifier": {
-            "description": "Keep a macOS source's machine identifier, so Xcode's provisioning UDID stays; only one machine with it runs at a time. Default false.",
+            "description": "Keep macOS machine ID (for Xcode UDID; one runs at a time). Default false.",
             "type": "boolean"
           },
           "name": {
-            "description": "The clone's name.",
+            "description": "Clone name.",
             "type": "string"
           },
           "preset": {
-            "description": "Settings the clone takes together. agent-sandbox: ephemeral, no shares, the clipboard off, the screen kept on and unlocked, and a network never open: the source's allowlist without rules that reach this Mac or a local network, or package registries, GitHub and model APIs for an open source.",
+            "description": "agent-sandbox: ephemeral, no shares, clipboard off, screen unlocked, restricted egress.",
             "enum": [
               "agent-sandbox"
             ],
             "type": "string"
           },
           "snapshot": {
-            "description": "A snapshot of it to clone instead of its current state.",
+            "description": "Snapshot of source to clone.",
             "type": "string"
           },
           "source": {
-            "description": "The machine to clone; default the template for agents.",
+            "description": "Machine to clone; default agent template.",
             "type": "string"
           }
         },
@@ -8944,44 +8958,44 @@
         "openWorldHint": true,
         "readOnlyHint": false
       },
-      "description": "Creates a virtual machine from an image: a Linux image such as debian-13, an arm64 Linux disk image by https URL with checksum or by path, macos for the newest macOS this Mac runs or one from an IPSW file, or windows for Windows 11 from an ISO image. ubuntu-26.04-desktop (GNOME), debian-13-desktop (Xfce), omarchy (Hyprland) and fedora-44-workstation-iso (GNOME) are desktops that sign in by themselves and need a password. Other images ending in -iso install from the distribution's official ISO; linux-iso is the person's to install by hand. Resources left out take the image's defaults. The first machine from an image downloads it; macos downloads tens of GB, installs for minutes and boots once to set up its account, agent, locale and U.S. keyboard; windows installs for about 20 minutes. start starts it once made, waiting for a place. An interrupted creation, which vm_list shows, goes on with resume or goes with vm_delete.",
+      "description": "Creates a VM from a catalog image (debian-13, ubuntu-26.04-desktop, debian-13-desktop, omarchy, fedora-44-workstation-iso, -iso images), an arm64 Linux disk image URL+checksum or host path, macos (newest or IPSW), or windows (Windows 11 arm64 ISO). Desktop images auto sign in and need a password. The first macos creation downloads its image and sets up account, agent and locale; windows installs in ~20 min. Use start to boot once created, or resume for an interrupted creation.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "checksum": {
-            "description": "With an image URL: sha256:<hex>, sha512:<hex>, or the https URL of the vendor's checksum file. Required; a missing one's error names the file found beside the image.",
+            "description": "For URL images: sha256:<hex>, sha512:<hex>, or checksum file https URL.",
             "type": "string"
           },
           "cpus": {
-            "description": "The image's default: 4.",
+            "description": "vCPUs; default 4.",
             "maximum": 32,
             "minimum": 1,
             "type": "integer"
           },
           "disk_gib": {
-            "description": "The image's default: 32, or 64 for macos and windows.",
+            "description": "Disk GiB; default 32 (64 for macos/windows).",
             "maximum": 2048,
             "minimum": 4,
             "type": "integer"
           },
           "display": {
             "additionalProperties": false,
-            "description": "windows: 2880x1800 at scale 2 when left out.",
+            "description": "Default on windows: 2880x1800 scale 2.",
             "properties": {
               "height": {
-                "description": "Pixels; on windows at least 720 times the scale.",
+                "description": "Pixels (windows: >= 720*scale).",
                 "maximum": 8192,
                 "minimum": 320,
                 "type": "integer"
               },
               "scale": {
-                "description": "2 draws at 200% in a window of half as many points, 1 at 100%. Default 1.",
+                "description": "1 (100%, default) or 2 (200%).",
                 "maximum": 2,
                 "minimum": 1,
                 "type": "integer"
               },
               "width": {
-                "description": "Pixels; on windows a multiple of 8, at least 1024 times the scale.",
+                "description": "Pixels (windows: multiple of 8, >= 1024*scale).",
                 "maximum": 8192,
                 "minimum": 320,
                 "type": "integer"
@@ -8994,15 +9008,15 @@
             "type": "object"
           },
           "edition": {
-            "description": "windows: pro (default), home, home-single-language, pro-workstations, pro-education, education or enterprise; the last four install Pro and upgrade at its first sign-in.",
+            "description": "windows: pro (default), home, home-single-language, pro-workstations, pro-education, education, enterprise.",
             "type": "string"
           },
           "egress": {
             "additionalProperties": false,
-            "description": "Its network access from its first boot.",
+            "description": "Initial network egress policy.",
             "properties": {
               "allow": {
-                "description": "allowlist's rules, such as \"example.com\" or \"preset:packages\".",
+                "description": "Allowlist rules, e.g. \"example.com\" or \"preset:packages\".",
                 "items": {
                   "type": "string"
                 },
@@ -9024,7 +9038,7 @@
             "type": "object"
           },
           "engine": {
-            "description": "Linux: hypervisor for the OSMates engine or virtualization for Apple Virtualization. Default: hypervisor for a desktop or an ISO installed by hand, virtualization otherwise. The OSMates engine has 3D on every macOS, sound, a camera and a security key; Apple Virtualization has Rosetta.",
+            "description": "Linux engine: hypervisor (3D/sound/camera) or virtualization (Rosetta).",
             "enum": [
               "virtualization",
               "hypervisor"
@@ -9032,66 +9046,66 @@
             "type": "string"
           },
           "image": {
-            "description": "A catalog image (default debian-13), the https URL of an arm64 Linux disk image (qcow2, RAW, xz or ASIF), or its absolute path on this Mac, which asks the person.",
+            "description": "Catalog ID (default debian-13), arm64 Linux https URL, or host path.",
             "type": "string"
           },
           "installation_media": {
-            "description": "windows: the path of Microsoft's Windows 11 multi-edition ISO for Arm64, read before its copy. macos: an IPSW file instead of the newest macOS. With resume: the file again.",
+            "description": "windows: Win11 arm64 ISO path. macos: IPSW path. Pass again with resume.",
             "type": "string"
           },
           "keyboard": {
-            "description": "Comma-separated, the first in use; default US. macos: Apple's layouts, such as Dvorak or com.apple.keylayout.French. linux: at most 4 layouts such as fr or us(dvorak). windows: keyboard IDs (0000040C), LANGID:KLID pairs or languages (fr).",
+            "description": "Comma-separated keyboard layouts (default US).",
             "type": "string"
           },
           "language": {
-            "description": "macos: languages, comma-separated, such as en-GB,fr, the first the menus'; default the Mac's. linux: one, such as de; default the Mac's. windows: a display language the ISO holds, such as de-DE; default the ISO's.",
+            "description": "Display language (macos: comma-separated; linux: de; windows: ISO tag like de-DE).",
             "type": "string"
           },
           "memory_gib": {
-            "description": "The image's default: 4, or 8 for macos and windows.",
+            "description": "RAM GiB; default 4 (8 for macos/windows).",
             "maximum": 256,
             "minimum": 1,
             "type": "integer"
           },
           "name": {
-            "description": "Any name, such as \"Build Server\".",
+            "description": "VM name, e.g. \"Build Server\".",
             "type": "string"
           },
           "password": {
-            "description": "The account's password. macos and windows: kept in the Keychain for vm_sign_in; required for windows, and for macos unless an IPSW older than macOS 27 is handed or the Mac is older than macOS 27. linux: hashed, never kept; required for a desktop, optional for a server; SSH takes keys only.",
+            "description": "Account password. macos/windows: kept in Keychain for vm_sign_in. linux: hashed, required for desktops.",
             "type": "string"
           },
           "product_key": {
-            "description": "windows: the user's product key, only when they give one; required for home.",
+            "description": "windows: user's product key (required for home).",
             "type": "string"
           },
           "region": {
-            "description": "macos and linux: a region such as GB, or a locale such as en_GB. windows: region formats, such as en-DE. Default the Mac's.",
+            "description": "Region/locale (e.g. GB, en_GB, en-DE). Default: Mac's.",
             "type": "string"
           },
           "remote_login": {
-            "description": "macos: turn on Remote Login (SSH).",
+            "description": "macos: enable Remote Login (SSH).",
             "type": "boolean"
           },
           "resume": {
-            "description": "Go on with the interrupted creation of this name.",
+            "description": "Resume interrupted creation of this name.",
             "type": "boolean"
           },
           "start": {
-            "description": "Default false.",
+            "description": "Start after creating; default false.",
             "type": "boolean"
           },
           "time_zone": {
-            "description": "An IANA time zone, such as Europe/Berlin, or for windows a Windows one; default the Mac's.",
+            "description": "IANA time zone (or Windows zone for windows). Default: Mac's.",
             "type": "string"
           },
           "user_data": {
-            "description": "Linux, but not omarchy or an -iso image: cloud-init user-data, such as a #cloud-config document, applied at the first boot with the account and agent OSMates sets up.",
+            "description": "Linux cloud-init user-data (not omarchy or -iso images).",
             "maxLength": 1048576,
             "type": "string"
           },
           "wait_seconds": {
-            "description": "Seconds to wait before answering with a job; default 20.",
+            "description": "Seconds to wait before returning a job; default 20.",
             "maximum": 30,
             "minimum": 0,
             "type": "integer"
@@ -10742,7 +10756,7 @@
             "type": "string"
           },
           "wait_seconds": {
-            "description": "Seconds to wait before answering with a job; default 20.",
+            "description": "Seconds to wait before returning a job; default 20.",
             "maximum": 30,
             "minimum": 0,
             "type": "integer"
@@ -14141,7 +14155,7 @@
         "additionalProperties": false,
         "properties": {
           "architecture": {
-            "description": "Which code of a program built for several architectures runs.",
+            "description": "Binary architecture to run.",
             "enum": [
               "arm64",
               "x64"
@@ -14149,7 +14163,7 @@
             "type": "string"
           },
           "argv": {
-            "description": "The program and its arguments. No shell interprets them: pass [\"sh\", \"-c\", \"...\"].",
+            "description": "Program and args without shell; pass [\"sh\", \"-c\", \"...\"] for shell.",
             "items": {
               "type": "string"
             },
@@ -14160,15 +14174,15 @@
             "type": "boolean"
           },
           "cwd": {
-            "description": "Working directory; default the account's home, C:\\, or the user's profile with desktop.",
+            "description": "Working directory.",
             "type": "string"
           },
           "desktop": {
-            "description": "Run as the user signed in at the screen, on their desktop; user then names the account expected there. Default false.",
+            "description": "Run on the signed-in user's desktop; default false.",
             "type": "boolean"
           },
           "env": {
-            "description": "Variables to add to the environment, as NAME=value.",
+            "description": "Extra env vars as NAME=value.",
             "items": {
               "type": "string"
             },
@@ -14179,13 +14193,13 @@
             "type": "string"
           },
           "timeout_seconds": {
-            "description": "Killed after this long; default 600, none in the background.",
+            "description": "Kill timeout; default 600 (none if background).",
             "maximum": 3600,
             "minimum": 1,
             "type": "integer"
           },
           "user": {
-            "description": "The guest account to run as; default root; in Windows only with desktop.",
+            "description": "Guest account; default root (Windows: with desktop only).",
             "type": "string"
           },
           "vm": {
@@ -14193,7 +14207,7 @@
             "type": "string"
           },
           "wait_seconds": {
-            "description": "Seconds to wait before answering with a job; default 20.",
+            "description": "Seconds to wait before returning a job; default 20.",
             "maximum": 30,
             "minimum": 0,
             "type": "integer"
@@ -14587,7 +14601,7 @@
             "type": "string"
           },
           "wait_seconds": {
-            "description": "Seconds to wait before answering with a job; default 20.",
+            "description": "Seconds to wait before returning a job; default 20.",
             "maximum": 30,
             "minimum": 0,
             "type": "integer"
@@ -14676,60 +14690,60 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Imports a Windows 11 for Arm, Linux for Arm or macOS machine another Mac app made, from its folder or a disk file, without starting it. Its disks' current state is converted; the source is not changed, and the person approves the path each time. It keeps its identity unless new_identity. Windows' TPM stays behind, and BitLocker asks for its recovery key unless the old machine ran the preparation first. check reads it and says what was found, what stays behind and the preparation, creating nothing.",
+      "description": "Imports a Windows 11 Arm, Linux Arm or macOS VM from another Mac app (folder or disk file) without starting it. Converts disks without modifying the source; the person approves the path. Pass check true to survey without creating.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "check": {
-            "description": "Read it and create nothing; default false.",
+            "description": "Survey only without creating; default false.",
             "type": "boolean"
           },
           "cpus": {
-            "description": "Default: its settings', at least 4 for macOS, within this Mac's.",
+            "description": "Default: source settings (min 4 for macOS).",
             "maximum": 32,
             "minimum": 1,
             "type": "integer"
           },
           "memory_gib": {
-            "description": "Default: its settings', within this Mac's.",
+            "description": "Default: source settings.",
             "maximum": 256,
             "minimum": 1,
             "type": "integer"
           },
           "name": {
-            "description": "Default: from its settings or folder name.",
+            "description": "Default: from settings or folder name.",
             "type": "string"
           },
           "new_identity": {
-            "description": "Windows a new system UUID, Linux a new MAC address, macOS a new machine identifier. Default false.",
+            "description": "Generate new system UUID / MAC / machine ID; default false.",
             "type": "boolean"
           },
           "other_disks": {
-            "description": "Its other disks come along as disk 2 and on. Default true.",
+            "description": "Import additional disks; default true.",
             "type": "boolean"
           },
           "password": {
-            "description": "The Windows or macOS account's password, kept in the Keychain for vm_sign_in.",
+            "description": "Windows/macOS account password, kept in Keychain for vm_sign_in.",
             "type": "string"
           },
           "path": {
-            "description": "The machine's folder or disk file, an absolute path on this Mac: VMDK with a VMX file, a .hdd folder, a config.plist bundle, or a folder with HardwareModel, MachineIdentifier, AuxiliaryStorage and Disk.img.",
+            "description": "Absolute Mac path to VM folder or disk (VMDK+VMX, .hdd, config.plist, or Apple VM folder).",
             "type": "string"
           },
           "resume": {
-            "description": "Run the interrupted import of name again from path; default false.",
+            "description": "Resume interrupted import of name from path; default false.",
             "type": "boolean"
           },
           "system_uuid": {
-            "description": "Windows: the UUID Prepare for OSMates printed, when its settings do not give it.",
+            "description": "Windows UUID from Prepare for OSMates if absent in settings.",
             "type": "string"
           },
           "user": {
-            "description": "Linux and macOS: its account in the guest. Default: the first one signed in.",
+            "description": "Linux/macOS guest account; default first signed-in.",
             "type": "string"
           },
           "wait_seconds": {
-            "description": "Seconds to wait before answering with a job; default 20.",
+            "description": "Seconds to wait before returning a job; default 20.",
             "maximum": 30,
             "minimum": 0,
             "type": "integer"
@@ -23803,7 +23817,7 @@
             "type": "string"
           },
           "wait_seconds": {
-            "description": "Seconds to wait before answering with a job; default 20.",
+            "description": "Seconds to wait before returning a job; default 20.",
             "maximum": 30,
             "minimum": 0,
             "type": "integer"
@@ -23932,7 +23946,7 @@
             "type": "string"
           },
           "wait_seconds": {
-            "description": "Seconds to wait before answering with a job; default 20.",
+            "description": "Seconds to wait before returning a job; default 20.",
             "maximum": 30,
             "minimum": 0,
             "type": "integer"
@@ -24040,26 +24054,26 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Reads the clipboard of the user signed in at a running Windows, macOS or Linux machine's screen: text, the first 32 KiB of it with its full length; an image, scaled as screen_capture scales one; or the paths of files. A Linux machine's holds text only. It never reads the Mac's pasteboard, and withholds what was pasted from the Mac and what a program marked as concealed.",
+      "description": "Reads the signed-in guest user's clipboard (text up to 32 KiB, scaled image, or file paths; Linux text only). It never reads the Mac's pasteboard, and withholds Mac-pasted or concealed items.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "format": {
-            "description": "Default png.",
+            "description": "Default jpeg.",
             "enum": [
-              "png",
-              "jpeg"
+              "jpeg",
+              "png"
             ],
             "type": "string"
           },
           "max_long_edge": {
-            "description": "Longest side of the image in pixels; default 1280.",
+            "description": "Max image long edge in pixels; default 1280.",
             "maximum": 2576,
             "minimum": 256,
             "type": "integer"
           },
           "part": {
-            "description": "Which part to read; default all it holds.",
+            "description": "Part to read; default all.",
             "enum": [
               "text",
               "image",
@@ -25933,24 +25947,24 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Resizes a machine's display in pixels, and a Windows or Linux machine's scale (1 for 100%, 2 for 200%). Running Windows resizes at the desktop or lock screen (waiting at login or UAC) and applies a new scale at next sign-in. Linux X11 changes mode at one scale; GNOME, Plasma and Hyprland take both per display; Linux consoles add bars; macOS keeps its window's scale. Stopped machines apply display 0 on next start. Reports whether applied or waiting; take a new screenshot for updated coordinates.",
+      "description": "Resizes a machine's display in pixels and optional scale (1=100%, 2=200%). Take a new screenshot after resizing for updated coordinates.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "display": {
-            "description": "Which display, from 0 (default). A Linux machine can have up to 4, and on Apple Virtualization that needs 3D acceleration.",
+            "description": "Display index from 0 (default).",
             "maximum": 3,
             "minimum": 0,
             "type": "integer"
           },
           "height": {
-            "description": "Pixels; for Linux and on the OSMates engine at most 4095, even for Linux at scale 2; for Windows 8184; on the OSMates engine at least 480, and for Windows at least 720 times the scale.",
+            "description": "Pixels (Windows >= 720*scale).",
             "maximum": 8192,
             "minimum": 320,
             "type": "integer"
           },
           "scale": {
-            "description": "Windows and Linux: 1 for 100%, 2 for 200%; default the machine's.",
+            "description": "Windows/Linux: 1 (100%) or 2 (200%).",
             "maximum": 2,
             "minimum": 1,
             "type": "integer"
@@ -25960,7 +25974,7 @@
             "type": "string"
           },
           "width": {
-            "description": "Pixels, a multiple of 8 for Linux and on the OSMates engine, at most 4088 there; for Windows 8184, and 16777216 pixels in all; on the OSMates engine at least 640, and for Windows at least 1024 times the scale.",
+            "description": "Pixels (multiple of 8 on Linux/engine; Windows >= 1024*scale).",
             "maximum": 8192,
             "minimum": 320,
             "type": "integer"
@@ -26192,7 +26206,7 @@
             "type": "string"
           },
           "wait_seconds": {
-            "description": "Seconds to wait before answering with a job; default 20.",
+            "description": "Seconds to wait before returning a job; default 20.",
             "maximum": 30,
             "minimum": 0,
             "type": "integer"
@@ -27281,7 +27295,7 @@
         "additionalProperties": false,
         "properties": {
           "architecture": {
-            "description": "Which code of a program built for several architectures runs.",
+            "description": "Binary architecture to run.",
             "enum": [
               "arm64",
               "x64"
@@ -27289,7 +27303,7 @@
             "type": "string"
           },
           "argv": {
-            "description": "The program and its arguments. No shell interprets them: pass [\"sh\", \"-c\", \"...\"].",
+            "description": "Program and args without shell; pass [\"sh\", \"-c\", \"...\"] for shell.",
             "items": {
               "type": "string"
             },
@@ -27300,11 +27314,11 @@
               "additionalProperties": false,
               "properties": {
                 "guest_path": {
-                  "description": "An absolute path in the guest.",
+                  "description": "Absolute path in the guest.",
                   "type": "string"
                 },
                 "host_path": {
-                  "description": "An absolute path on this Mac.",
+                  "description": "Absolute path on this Mac.",
                   "type": "string"
                 }
               },
@@ -27317,16 +27331,16 @@
             "type": "array"
           },
           "copy_out": {
-            "description": "Copied to the Mac afterwards; what arrives is quarantined, as a download is.",
+            "description": "Copied back to this Mac afterwards (quarantined).",
             "items": {
               "additionalProperties": false,
               "properties": {
                 "guest_path": {
-                  "description": "An absolute path in the guest.",
+                  "description": "Absolute path in the guest.",
                   "type": "string"
                 },
                 "host_path": {
-                  "description": "An absolute path on this Mac.",
+                  "description": "Absolute path on this Mac.",
                   "type": "string"
                 }
               },
@@ -27339,22 +27353,22 @@
             "type": "array"
           },
           "cwd": {
-            "description": "Working directory; default the account's home, C:\\, or the user's profile with desktop.",
+            "description": "Working directory.",
             "type": "string"
           },
           "desktop": {
-            "description": "Run as the user signed in at the screen, on their desktop; user then names the account expected there. Default false.",
+            "description": "Run on the signed-in user's desktop; default false.",
             "type": "boolean"
           },
           "env": {
-            "description": "Variables to add to the environment, as NAME=value.",
+            "description": "Extra env vars as NAME=value.",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
           "queue": {
-            "description": "Waits while two macOS machines run, Apple's limit; false refuses. Default true.",
+            "description": "Wait when 2 macOS VMs run (Apple limit); false refuses. Default true.",
             "type": "boolean"
           },
           "snapshot": {
@@ -27366,17 +27380,17 @@
             "type": "string"
           },
           "timeout_seconds": {
-            "description": "Killed after this long; default 600, none in the background.",
+            "description": "Kill timeout; default 600 (none if background).",
             "maximum": 3600,
             "minimum": 1,
             "type": "integer"
           },
           "user": {
-            "description": "The guest account to run as; default root; in Windows only with desktop.",
+            "description": "Guest account; default root (Windows: with desktop only).",
             "type": "string"
           },
           "wait_seconds": {
-            "description": "Seconds to wait before answering with a job; default 20.",
+            "description": "Seconds to wait before returning a job; default 20.",
             "maximum": 30,
             "minimum": 0,
             "type": "integer"
@@ -28169,12 +28183,12 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Types the account's password, which OSMates keeps in the Keychain, at a macOS or Windows machine's login or lock screen, and reports whether the guest agent then sees the account signed in. The password never appears in a result. Nothing is typed when the account is already signed in. On Windows it types once the login screen's password box has the keyboard, which can take up to a minute after a slow start. macOS does not tell whether its screen is locked: look at the screen, and pass locked when it shows the lock screen.",
+      "description": "Types the account's Keychain password at a macOS or Windows login/lock screen (works while hidden) and verifies sign-in. Passwords never appear in results. Pass locked true on macOS lock screens.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "locked": {
-            "description": "The screen shows the lock screen, for a guest that cannot tell. Default false.",
+            "description": "Screen shows lock screen (for guests that cannot report lock state); default false.",
             "type": "boolean"
           },
           "vm": {
@@ -28258,7 +28272,7 @@
             "type": "string"
           },
           "wait_seconds": {
-            "description": "Seconds to wait before answering with a job; default 20.",
+            "description": "Seconds to wait before returning a job; default 20.",
             "maximum": 30,
             "minimum": 0,
             "type": "integer"
@@ -29683,28 +29697,28 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Starts a machine by name, or from a spec file, as a job; a suspended machine resumes where it was, with its clock set. wait_for agent also waits for the guest agent, which vm_exec uses, and returns the guest's addresses, network and clock. A machine whose network did not start fails with why. open_window false starts it with its window closed, its screen and input working. A macOS machine waits while two run, and the job's progress says for which.",
+      "description": "Starts a machine (or resumes a suspended one) as a job. Defaults to hidden stealth mode (open_window false) with screen and input active; pass open_window true on a running machine to reveal its window. wait_for agent waits for the guest agent.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "name": {
-            "description": "The name of a machine that vm_list shows.",
+            "description": "Machine name from vm_list.",
             "type": "string"
           },
           "network": {
-            "description": "false starts the machine once without its network device, as after a network failure; default true.",
+            "description": "false starts once without network device; default true.",
             "type": "boolean"
           },
           "open_window": {
-            "description": "Default true.",
+            "description": "Open or reveal the VM window; default false (hidden stealth mode).",
             "type": "boolean"
           },
           "queue": {
-            "description": "Waits while two macOS machines run, Apple's limit; false refuses. Default true.",
+            "description": "Wait when 2 macOS VMs run (Apple limit); false refuses. Default true.",
             "type": "boolean"
           },
           "recovery": {
-            "description": "Once in macOS Recovery, for a shut-down macOS machine.",
+            "description": "Start a stopped macOS machine once in Recovery.",
             "type": "boolean"
           },
           "wait_for": {
@@ -29716,7 +29730,7 @@
             "type": "string"
           },
           "wait_seconds": {
-            "description": "Seconds to wait before answering with a job; default 20.",
+            "description": "Seconds to wait before returning a job; default 20.",
             "maximum": 30,
             "minimum": 0,
             "type": "integer"
@@ -30528,7 +30542,6 @@
             "required": [
               "canSuspend",
               "id",
-              "job",
               "name",
               "state",
               "updatedAt"
@@ -30552,16 +30565,16 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Asks a machine's guest to shut down and returns at once; a guest still running 30 seconds later is turned off, which vm_info and the events say. During a snapshot the 30 seconds start once it ends, up to 2 minutes later. A Windows whose guest agent took the shutdown, or that shows it is installing updates, is waited for while it makes progress, up to 2 hours; vm_info's status says how far it is. A guest turned off loses its unsaved work. An ephemeral machine with a workspace takes its diff while it stops, and the answer names where the patch goes; one whose diff cannot be taken, that the host holds paused, or that is forced off, is kept until vm_workspace_diff takes it or vm_delete drops it. A suspended machine is refused unless discard_memory is true, which throws its saved memory away.",
+      "description": "Asks a guest to shut down and returns at once; forces off after 30s (up to 2h for Windows updates). Ephemeral workspace VMs take their diff on stop. Suspended VMs require discard_memory true.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "discard_memory": {
-            "description": "Stops a suspended machine by throwing its saved memory away; what it had not written to its disks is lost. Default false.",
+            "description": "Stop a suspended VM by discarding saved memory; default false.",
             "type": "boolean"
           },
           "force": {
-            "description": "Powers the machine off at once without asking the guest; it loses what it has not written and, while Windows installs updates, can leave Windows unable to start.",
+            "description": "Power off immediately without guest shutdown; loses unsaved state.",
             "type": "boolean"
           },
           "vm": {
@@ -30610,7 +30623,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Saves a running machine's memory and devices to its bundle and turns it off, as a job; vm_start resumes it where it was, also after the Mac restarts. The guest agent writes the guest's cached data to its disks first when it answers. The result says when the memory was saved and how much it takes. It needs the machine's memory and 1 GiB more free on the Mac. A temporary machine, one that is still starting or one paused because its volume is full cannot be suspended, nor a Linux machine whose guest has no driver for its USB controller; the refusal says why.",
+      "description": "Saves a running VM's memory and devices to disk and stops it, as a job; vm_start resumes it. Requires VM RAM + 1 GiB free disk space.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -30619,7 +30632,7 @@
             "type": "string"
           },
           "wait_seconds": {
-            "description": "Seconds to wait before answering with a job; default 20.",
+            "description": "Seconds to wait before returning a job; default 20.",
             "maximum": 30,
             "minimum": 0,
             "type": "integer"
@@ -32161,7 +32174,7 @@
             "type": "string"
           },
           "wait_seconds": {
-            "description": "Seconds to wait before answering with a job; default 20.",
+            "description": "Seconds to wait before returning a job; default 20.",
             "maximum": 30,
             "minimum": 0,
             "type": "integer"
@@ -32488,7 +32501,7 @@
             "type": "string"
           },
           "wait_seconds": {
-            "description": "Seconds to wait before answering with a job; default 20.",
+            "description": "Seconds to wait before returning a job; default 20.",
             "maximum": 30,
             "minimum": 0,
             "type": "integer"

@@ -4,7 +4,7 @@
   "additionalProperties": false,
   "properties": {
     "coordinate_space": {
-      "description": "display: pixels of what the display shows now (default). screenshot: pixels of a scaled screenshot screenshot_width wide. normalized_1000: 0 to 999 across each side.",
+      "description": "display (default): display pixels; screenshot: scaled to screenshot_width; normalized_1000: 0..999.",
       "enum": [
         "display",
         "screenshot",
@@ -13,23 +13,23 @@
       "type": "string"
     },
     "include_offscreen": {
-      "description": "List elements scrolled or collapsed out of view; default false.",
+      "description": "Include offscreen elements; default false.",
       "type": "boolean"
     },
     "max_depth": {
-      "description": "Default 30. With mode skeleton default 3, at most 99.",
+      "description": "Default 30 (3 for skeleton, max 99).",
       "maximum": 100,
       "minimum": 1,
       "type": "integer"
     },
     "max_elements": {
-      "description": "Every element read counts, also unlisted ones; default 500.",
+      "description": "Max elements walked; default 500.",
       "maximum": 2000,
       "minimum": 1,
       "type": "integer"
     },
     "mode": {
-      "description": "full (default): every element listed. interactive: windows, the focused element and the elements that take an action other than focus and scroll_into_view, nested as they sit. skeleton: max_depth levels, 3 by default, each element with its count of children; read further with scope element and its ref.",
+      "description": "interactive (default): actionable/focused controls; full: all elements; skeleton: shallow outline.",
       "enum": [
         "full",
         "interactive",
@@ -38,11 +38,11 @@
       "type": "string"
     },
     "ref": {
-      "description": "With scope element: the ref whose subtree to read.",
+      "description": "Target ref for scope element.",
       "type": "string"
     },
     "scope": {
-      "description": "focused (default): the window with the focus and its menus and popups. screen: every window front to back. element: the subtree of ref.",
+      "description": "focused (default), screen (all windows), or element (subtree of ref).",
       "enum": [
         "focused",
         "screen",
@@ -51,13 +51,13 @@
       "type": "string"
     },
     "screenshot_width": {
-      "description": "The width of the screenshot the coordinates are in.",
+      "description": "Scaled screenshot width for screenshot coordinates.",
       "maximum": 8192,
       "minimum": 1,
       "type": "integer"
     },
     "since": {
-      "description": "A readId this session got: list only the elements added, removed or changed since then, read again with that read's scope, mode and limits, so leave those out. Unchanged elements keep their earlier refs. A machine keeps its last 8 reads, until 10 minutes pass without an element request.",
+      "description": "Prior readId for incremental diff (omit scope/mode/limits).",
       "type": "string"
     },
     "timeout_seconds": {
