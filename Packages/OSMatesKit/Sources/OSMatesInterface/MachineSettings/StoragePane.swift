@@ -74,6 +74,11 @@ struct StoragePane: View {
                     if let available = model.info?.disk?.volumeAvailable {
                         Text("This Mac has \(Formats.fileSize(available)) available.", bundle: .module)
                     }
+                    if model.info?.snapshots.isEmpty == false {
+                        Text(
+                            "Snapshots share unchanged blocks with disk.img via APFS copy-on-write. Allocated snapshot file sizes overlap this disk; check Snapshots for the unique space deleting one frees.",
+                            bundle: .module)
+                    }
                 }
                 .foregroundStyle(.primary)
             }
@@ -97,6 +102,7 @@ struct StoragePane: View {
                 }
                 .settingsItem(member: .disk)
             }
+            AutoCompactSection()
         }
         .formStyle(.grouped)
         .alert(
@@ -133,5 +139,29 @@ struct StoragePane: View {
         Binding(
             get: { growth.range == nil ? growth.currentSize ?? 0 : growth.proposedSize },
             set: { growth.proposedSize = $0 })
+    }
+}
+
+// App-wide opt-in disk compaction after clean shut down, read by osmatesd from shared defaults.
+private struct AutoCompactSection: View {
+    @AppStorage(AutoCompactPreference.key, store: SharedAppDefaults.store) private var autoCompactOnStop = false
+
+    var body: some View {
+        Section {
+            Toggle(isOn: $autoCompactOnStop) {
+                Text(MachineSettingsItem.autoCompactOnStop.title)
+            }
+            .accessibilityIdentifier("settings.autoCompactOnStop")
+            .settingsItem(MachineSettingsItem.autoCompactOnStop)
+        } header: {
+            Text("Disk Hygiene", bundle: .module)
+        } footer: {
+            Text(
+                "Applies to all machines on this Mac. Compacts heavily fragmented disks in the background after clean shut down to reclaim unused APFS space.",
+                bundle: .module
+            )
+            .foregroundStyle(.primary)
+            .accessibilityIdentifier("settings.autoCompactOnStopFooter")
+        }
     }
 }

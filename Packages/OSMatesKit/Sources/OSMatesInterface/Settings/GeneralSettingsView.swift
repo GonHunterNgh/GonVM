@@ -21,6 +21,7 @@ public struct GeneralSettingsView: View {
         Form {
             MenuBarSection()
             QuitSection()
+            ResourceOptimizationSection()
             if notificationsAreOff {
                 Section {
                     Label {
@@ -169,6 +170,51 @@ private struct QuitSection: View {
                     "Light (30 Hz) caps display refresh at 30 Hz and lowers background GPU and disk overhead for all machines on this Mac.",
                     bundle: .module
                 )
+            }
+            .foregroundStyle(.primary)
+        }
+    }
+}
+
+// App-wide RAM reclaim and shutdown compaction toggles stored in shared defaults for workers and osmatesd.
+private struct ResourceOptimizationSection: View {
+    @AppStorage(MemoryReclaimPreference.windowsBalloonKey, store: SharedAppDefaults.store)
+    private var windowsBalloon = false
+    @AppStorage(MemoryReclaimPreference.aggressiveIdleReclaimKey, store: SharedAppDefaults.store)
+    private var aggressiveIdleReclaim = true
+    @AppStorage(AutoCompactPreference.key, store: SharedAppDefaults.store)
+    private var autoCompactOnStop = false
+
+    var body: some View {
+        Section {
+            Toggle(isOn: $windowsBalloon) {
+                Text(SettingsItem.windowsMemoryBalloon.title)
+            }
+            .accessibilityIdentifier("settings.windowsMemoryBalloon")
+            .settingsItem(SettingsItem.windowsMemoryBalloon)
+            Toggle(isOn: $aggressiveIdleReclaim) {
+                Text(SettingsItem.aggressiveIdleMemoryReclaim.title)
+            }
+            .accessibilityIdentifier("settings.aggressiveIdleMemoryReclaim")
+            .settingsItem(SettingsItem.aggressiveIdleMemoryReclaim)
+            Toggle(isOn: $autoCompactOnStop) {
+                Text(SettingsItem.autoCompactOnStop.title)
+            }
+            .accessibilityIdentifier("settings.autoCompactOnStop")
+            .settingsItem(SettingsItem.autoCompactOnStop)
+        } header: {
+            Text("Memory & Disk", bundle: .module)
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(
+                    "Dynamic Windows RAM Reclaim attaches the VirtIO Balloon device for Windows guests with the VirtIO Balloon driver installed (takes effect at next start; Linux always uses it).",
+                    bundle: .module)
+                Text(
+                    "Aggressive Idle RAM Reclaim deepens idle balloon targets after extended inactivity to return more host memory while restoring immediately on activity.",
+                    bundle: .module)
+                Text(
+                    "Auto-compact disk on shut down compacts heavily fragmented disks in the background after clean shut down to reclaim unused APFS space.",
+                    bundle: .module)
             }
             .foregroundStyle(.primary)
         }

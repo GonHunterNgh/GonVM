@@ -61,6 +61,7 @@ struct HardwarePane: View {
                 .foregroundStyle(.primary)
             }
             PerformanceProfileSection()
+            MemoryReclaimSection(isWindows: model.configuration?.operatingSystem == .windows)
             if let engine = model.engine {
                 EngineSection(engine: engine, facts: model.engineFacts)
             }
@@ -327,6 +328,47 @@ private struct PerformanceProfileSection: View {
             )
             .foregroundStyle(.primary)
             .accessibilityIdentifier("settings.performanceProfileFooter")
+        }
+    }
+}
+
+// App-wide memory reclaim toggles stored in shared defaults and read by HypervisorMachine and HostMemoryReclaimer.
+private struct MemoryReclaimSection: View {
+    let isWindows: Bool
+    @AppStorage(MemoryReclaimPreference.windowsBalloonKey, store: SharedAppDefaults.store)
+    private var windowsBalloon = false
+    @AppStorage(MemoryReclaimPreference.aggressiveIdleReclaimKey, store: SharedAppDefaults.store)
+    private var aggressiveIdleReclaim = true
+
+    var body: some View {
+        Section {
+            if isWindows {
+                Toggle(isOn: $windowsBalloon) {
+                    Text(MachineSettingsItem.windowsMemoryBalloon.title)
+                }
+                .accessibilityIdentifier("settings.windowsMemoryBalloon")
+                .settingsItem(MachineSettingsItem.windowsMemoryBalloon)
+            }
+            Toggle(isOn: $aggressiveIdleReclaim) {
+                Text(MachineSettingsItem.aggressiveIdleMemoryReclaim.title)
+            }
+            .accessibilityIdentifier("settings.aggressiveIdleMemoryReclaim")
+            .settingsItem(MachineSettingsItem.aggressiveIdleMemoryReclaim)
+        } header: {
+            Text("Memory Reclaim", bundle: .module)
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                if isWindows {
+                    Text(
+                        "VirtIO Balloon lets Windows return unused RAM to macOS when the VirtIO Balloon driver is installed. Takes effect at the machine’s next start.",
+                        bundle: .module)
+                }
+                Text(
+                    "Applies to all machines on this Mac. Aggressive Idle RAM Reclaim deepens idle balloon targets after extended inactivity to return more host memory, restoring immediately when active.",
+                    bundle: .module)
+            }
+            .foregroundStyle(.primary)
+            .accessibilityIdentifier("settings.memoryReclaimFooter")
         }
     }
 }

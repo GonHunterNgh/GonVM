@@ -43,6 +43,10 @@ struct MachineSettingsSearchTests {
         let windows = try await search(try await fixtures.windows())
         #expect(found("rosetta", in: linux) == [.rosetta])
         #expect(found("rosetta", in: windows).isEmpty)
+        #expect(found("VirtIO", in: windows) == [.windowsMemoryBalloon])
+        #expect(found("VirtIO", in: linux).isEmpty)
+        #expect(found("compact", in: windows) == [.autoCompactOnStop])
+        #expect(found("compact", in: linux) == [.autoCompactOnStop])
         #expect(found("mic", in: windows) == [.microphone])
         #expect(found("mic", in: linux).isEmpty)
     }
@@ -74,7 +78,7 @@ struct MachineSettingsSearchTests {
     @Test func aWordMatchesWordBeginningsOnly() async throws {
         let search = try await search(try await fixtures.debian())
         #expect(found("wake", in: search).isEmpty)
-        #expect(found("RAM", in: search) == [.memory])
+        #expect(found("RAM", in: search) == [.memory, .aggressiveIdleMemoryReclaim])
         #expect(found("30 Hz", in: search) == [.performanceProfile])
         #expect(found("auto-resume", in: search) == [.autoResumeAgent])
     }

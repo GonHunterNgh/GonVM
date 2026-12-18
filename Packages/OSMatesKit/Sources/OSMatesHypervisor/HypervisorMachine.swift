@@ -547,13 +547,17 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
             balloon = device
             functions[slot] = device
         }
+        let balloon = self.balloon
+        let reclaimStats: (@Sendable () -> VirtioBalloon.ReclaimStats?)? =
+            balloon == nil ? nil : { @Sendable [weak balloon] in balloon?.reclaimStats }
         memoryReclaimer = HostMemoryReclaimer(
             configuredMemorySize: spec.memorySize, guestSystem: spec.guestSystem,
-            applyTarget: { [weak balloon = self.balloon] target in balloon?.setTargetMemorySize(target) },
-            trimCaches: { [weak self] pressure in
-                self?.gpu?.trimMemory(aggressive: pressure != .normal)
+            applyTarget: { [weak balloon] target in balloon?.setTargetMemorySize(target) },
+            trimCaches: { [weak self] _, aggressive in
+                self?.gpu?.trimMemory(aggressive: aggressive)
                 self?.fileSystem?.trimMemory()
-            })
+            },
+            reclaimStats: reclaimStats)
         let pci = PCIHost(devices: functions)
 
         // Written where vCPU 0 enters the firmware, by `start` and each reset, never by a restore.

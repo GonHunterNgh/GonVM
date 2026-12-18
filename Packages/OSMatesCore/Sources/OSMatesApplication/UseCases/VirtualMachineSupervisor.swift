@@ -339,6 +339,7 @@ public actor VirtualMachineSupervisor {
     // (ADR-0053).
     private var layouts: [VirtualMachineID: DiskLayout] = [:]
     private var layoutCounts: [VirtualMachineID: UUID] = [:]
+    private var layoutTasks: [VirtualMachineID: (id: UUID, task: Task<Void, Never>)] = [:]
     // Machines whose disk a job compacts or grows, with the job, machines being reverted, and machines a delete holds
     // until it trashes them: each refuses the others' work.
     var compacting: [VirtualMachineID: JobID] = [:]
@@ -445,6 +446,14 @@ public actor VirtualMachineSupervisor {
     // The machines' egress logs and their folder, purged once a day (ADR-0086 decision 16).
     private var egressLogs: (log: any EgressLog, folder: URL)?
     private var egressPurge: Task<Void, Never>?
+    private let autoCompactPreference: @Sendable () -> Bool
+
+    public static let autoCompactOnStopDefaultsKey = "AutoCompactOnStop"
+    public static let sharedDefaultsSuiteName = "com.osmates.OSMates"
+
+    public static func sharedAutoCompactOnStop(suiteName: String = sharedDefaultsSuiteName) -> Bool {
+        UserDefaults(suiteName: suiteName)?.bool(forKey: autoCompactOnStopDefaultsKey) == true
+    }
 
     static let retainedEvents = 2000
     // Also how long an installation's worker waits for a daemon that takes it back (ADR-0063).
@@ -472,7 +481,8 @@ public actor VirtualMachineSupervisor {
         editions: Editions = .everything,
         policy: OrganizationPolicy = .unmanaged,
         networkRecords: (any NetworkRecordStore)? = nil,
-        releases: ReleaseCheck? = nil
+        releases: ReleaseCheck? = nil,
+        autoCompactPreference: @escaping @Sendable () -> Bool = { VirtualMachineSupervisor.sharedAutoCompactOnStop() }
     ) {
         self.networkRecords = networkRecords
         self.releases = releases
@@ -481,6 +491,7 @@ public actor VirtualMachineSupervisor {
         self.credentials = credentials
         self.systems = systems
         self.rosettaAvailability = rosettaAvailability
+        self.autoCompactPreference = autoCompactPreference
         self.build = build
         self.gate = gate
         self.audit = audit
@@ -3086,6 +3097,9 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             if isActive(machine.id) || waitingStatus(of: machine) != nil {
                 throw ServiceError.compactingRunningMachine(machine.name)
             }
+            if let refusal = await suspendedRefusal(of: machine) {
+                throw refusal
+            }
             try await refuseHeldElsewhere(machine)
             if templating.contains(machine.id) {
                 throw ServiceError.machineIsTemplate(machine.name)
@@ -3437,7 +3451,12 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         guard !machine.isEphemeral, layoutCounts[machine.id] == nil else { return }
         let count = UUID()
         layoutCounts[machine.id] = count
-        Task {
+        let task = Task {
+            defer {
+                if layoutTasks[machine.id]?.id == count {
+                    layoutTasks[machine.id] = nil
+                }
+            }
             if await runs(machine) {
                 if layoutCounts[machine.id] == count {
                     layoutCounts[machine.id] = nil
@@ -3456,9 +3475,20 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             if autoCompact, let layout,
                 DiskCompactionPolicy.shouldAutoCompact(extentCount: layout.extents),
                 !machine.isTemplate, !isActive(machine.id), !keptPlaces.contains(machine.id),
-                compacting[machine.id] == nil, (try? refuseWhileBusy(machine.id, name: machine.name)) != nil
+                compacting[machine.id] == nil, (try? refuseWhileBusy(machine.id, name: machine.name)) != nil,
+                await !isSuspended(machine)
             {
                 _ = try? await compactDisk(named: machine.id.description, job: JobID(), progress: { _ in })
+            }
+        }
+        layoutTasks[machine.id] = (count, task)
+    }
+
+    func waitForLayoutCount(of id: VirtualMachineID) async {
+        while let current = layoutTasks[id] {
+            await current.task.value
+            if layoutTasks[id]?.id == current.id {
+                break
             }
         }
     }
@@ -3481,7 +3511,8 @@ extension VirtualMachineSupervisor: VirtualMachineService {
 
     private func countLayoutAfterStop(of id: VirtualMachineID, cleanStop: Bool) async {
         guard let machine = try? await library.machines().first(where: { $0.id == id }) else { return }
-        countLayout(of: machine, autoCompact: cleanStop && machine.compactsDiskAfterStop)
+        let autoCompact = cleanStop && (machine.compactsDiskAfterStop || autoCompactPreference())
+        countLayout(of: machine, autoCompact: autoCompact)
     }
 
     // Throws once cancelled: a cancelled revert or delete neither waits out the stop nor goes on after it (ADR-0072).

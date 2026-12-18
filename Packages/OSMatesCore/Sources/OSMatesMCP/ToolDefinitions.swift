@@ -61,7 +61,7 @@ extension VirtualMachineToolbox {
     private static let screenshotWidth = integer("Scaled screenshot width for screenshot coordinates.", 1...8192)
     private static let display = integer("Display index from 0 (default).", 0...(DisplaySpec.counts.upperBound - 1))
     private static let inputDisplay = integer(
-        "Display index for coordinates, frame_id and screenshot_after; default 0.",
+        "Display index for coordinates, frame_id and screenshot; default 0.",
         0...(DisplaySpec.counts.upperBound - 1))
     private static let maxLongEdge = integer("Max image long edge in pixels; default 1280.", 256...2576)
     private static let format = string("Default jpeg.", ["jpeg", "png"])
@@ -698,7 +698,8 @@ extension VirtualMachineToolbox {
                 Performs keyboard and pointer actions in order, stopping at the first failure. Pass the frameId of the \
                 coordinates' screenshot as frame_id. Accepts Anthropic, OpenAI and Gemini action/key names, including \
                 IntlBackslash, IntlYen, IntlRo, Lang1, Lang2 (see osmates://guide). Keys go as named, whatever the \
-                window's shortcuts; a letter with a modifier follows the guest's layout. Use type_text to paste.
+                window's shortcuts; a letter with a modifier follows the guest's layout. Chain clicks, type/paste, keys, \
+                wait_ms/wait_screen, and screenshot true in one call.
                 """,
             inputSchema: object(
                 [
@@ -709,7 +710,8 @@ extension VirtualMachineToolbox {
                     ],
                     "frame_id": string("Screenshot frameId for pointer coordinates; refused if display resized."),
                     "coordinate_space": coordinateSpace, "screenshot_width": screenshotWidth,
-                    "screenshot_after": boolean("Capture a screenshot after the actions."),
+                    "screenshot": boolean("Capture a screenshot after the actions."),
+                    "screenshot_after": boolean("Alias of screenshot."),
                     "verify": boolean("Wait up to 1s to verify screen change; default true."),
                     "max_long_edge": maxLongEdge, "format": format, "display": inputDisplay,
                 ], required: ["vm", "actions"]),
@@ -840,6 +842,10 @@ extension VirtualMachineToolbox {
             "magnitude_in_pixels": ["type": "number"], "magnitude": ["type": "number"],
             "duration": ["type": "number", "description": "Seconds (max 300)."],
             "seconds": ["type": "number"],
+            "ms": integer("Milliseconds for wait_ms.", 0...300_000),
+            "until": string("For wait_screen; default changed.", ["changed", "stable"]),
+            "quiet_ms": integer("For wait_screen stable; default 500.", 50...10_000),
+            "timeout_seconds": integer("For wait_screen; default 5.", 0...30),
             "press_enter": boolean("Press Return after typing."),
             "clear_before_typing": boolean("Select and delete first."),
             "region": region,

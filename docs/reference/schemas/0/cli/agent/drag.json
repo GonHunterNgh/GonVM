@@ -27,6 +27,14 @@
   "$id": "https://osmates.com/schemas/0/cli/agent/drag.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "properties": {
+    "changedRegion": {
+      "items": {
+        "type": "integer"
+      },
+      "maxItems": 4,
+      "minItems": 4,
+      "type": "array"
+    },
     "cursor": {
       "properties": {
         "x": {
@@ -105,6 +113,12 @@
     },
     "verification": {
       "$ref": "#/$defs/Verification"
+    },
+    "waitTimeouts": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
     }
   },
   "required": [

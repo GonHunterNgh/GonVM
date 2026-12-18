@@ -340,7 +340,7 @@ struct OverviewStorage: View {
                         .help(
                             String(
                                 localized:
-                                    "The machine’s disk, snapshots, saved memory and firmware. Blocks a snapshot shares with the disk count in both; the Snapshots view says what deleting one frees.",
+                                    "Combined allocated size of the machine’s disk, snapshots, saved memory and firmware. Because APFS copy-on-write shares unchanged blocks between snapshots and disk.img, shared blocks count in each file; open Snapshots to see the unique space deleting one frees.",
                                 bundle: .module))
                 }
                 if let snapshots = facts.info?.snapshots, !snapshots.isEmpty {
@@ -354,6 +354,13 @@ struct OverviewStorage: View {
                         Text(verbatim: OverviewWords.snapshots(snapshots.count))
                             .foregroundStyle(.primary)
                     }
+                    Text(
+                        "Snapshot files share unchanged blocks with disk.img via APFS copy-on-write. Allocated totals count shared blocks in each file; open Snapshots to see the unique space deleting one frees.",
+                        bundle: .module
+                    )
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("overview.snapshots.cowNote")
                 }
                 if let move = entry.move {
                     JobProgressRow(

@@ -388,6 +388,33 @@ import Testing
         #expect(names(.kept, ascending: false) == ["b", "C", "a"])
     }
 
+    // When unique reclaimable bytes are known, Size sorts by what the column displays rather than allocated CoW size.
+    @Test func sizeSortPrefersReclaimableBytesOverAllocatedSpace() async throws {
+        let machine = try await machine()
+        let at = Date(timeIntervalSince1970: 1_800_000_000)
+        let smallUnique = SnapshotRecord(
+            name: "small-unique", createdAt: at, includesMemory: false, hardware: machine.hardware)
+        let largeUnique = SnapshotRecord(
+            name: "large-unique", createdAt: at.addingTimeInterval(60), includesMemory: false,
+            hardware: machine.hardware)
+        try await store.commitSnapshot(smallUnique, screen: nil, of: machine.id)
+        try await store.commitSnapshot(largeUnique, screen: nil, of: machine.id)
+        await store.setSpace(
+            MachineSpace(
+                bundle: SpaceUsage(logical: 60, allocated: 60),
+                snapshots: [
+                    SnapshotSpace(id: smallUnique.id, usage: SpaceUsage(logical: 50, allocated: 50)),
+                    SnapshotSpace(id: largeUnique.id, usage: SpaceUsage(logical: 10, allocated: 10)),
+                ]),
+            of: machine.id)
+        await store.setReclaimable(100, of: smallUnique.id)
+        await store.setReclaimable(5_000, of: largeUnique.id)
+
+        let model = try await model(machine)
+        model.sort = SnapshotSort(.size, ascending: false)
+        #expect(model.rows.map(\.record.name) == ["large-unique", "small-unique"])
+    }
+
     // The table reloads when the rows, their order or the snapshot being taken change, and not otherwise.
     @Test func theGenerationMovesWithWhatTheTableShows() async throws {
         let machine = try await machine()

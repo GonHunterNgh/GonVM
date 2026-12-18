@@ -3,7 +3,8 @@ import SwiftUI
 
 // What the Settings window's search finds: a setting, or a section of them, in its pane's order (ADR-0217).
 public enum SettingsItem: String, SettingsIndexEntry {
-    case menuBarExtra, quitChoice, performanceProfile, backgroundService
+    case menuBarExtra, quitChoice, performanceProfile, windowsMemoryBalloon, aggressiveIdleMemoryReclaim,
+        autoCompactOnStop, backgroundService
     case edition, signIn, coverage, editionFeatures
     case explicitTakeControl, autoResumeAgent, agentApps
     case commandLineLink, commandLinePath, sshByName, sshQualifiedNames
@@ -14,7 +15,9 @@ public enum SettingsItem: String, SettingsIndexEntry {
 
     public var pane: SettingsPane {
         switch self {
-        case .menuBarExtra, .quitChoice, .performanceProfile, .backgroundService: .general
+        case .menuBarExtra, .quitChoice, .performanceProfile, .windowsMemoryBalloon, .aggressiveIdleMemoryReclaim,
+            .autoCompactOnStop, .backgroundService:
+            .general
         case .edition, .signIn, .coverage, .editionFeatures: .account
         case .explicitTakeControl, .autoResumeAgent, .agentApps: .agents
         case .commandLineLink, .commandLinePath, .sshByName, .sshQualifiedNames: .commandLine
@@ -27,7 +30,8 @@ public enum SettingsItem: String, SettingsIndexEntry {
 
     public var kind: SettingsEntryKind {
         switch self {
-        case .menuBarExtra, .quitChoice, .performanceProfile, .explicitTakeControl, .autoResumeAgent, .commandLineLink,
+        case .menuBarExtra, .quitChoice, .performanceProfile, .windowsMemoryBalloon, .aggressiveIdleMemoryReclaim,
+            .autoCompactOnStop, .explicitTakeControl, .autoResumeAgent, .commandLineLink,
             .commandLinePath, .sshByName, .backUpMachines, .version,
             .automaticChecks, .automaticDownloads, .betaVersions, .crashReports, .usageStatistics:
             .row
@@ -45,6 +49,12 @@ public enum SettingsItem: String, SettingsIndexEntry {
         case .menuBarExtra: LocalizedStringResource("Show GON VM in the menu bar", bundle: Self.bundle)
         case .quitChoice: LocalizedStringResource("When you quit a machine", bundle: Self.bundle)
         case .performanceProfile: LocalizedStringResource("Performance Profile", bundle: Self.bundle)
+        case .windowsMemoryBalloon:
+            LocalizedStringResource("Dynamic Windows RAM Reclaim (VirtIO Balloon)", bundle: Self.bundle)
+        case .aggressiveIdleMemoryReclaim:
+            LocalizedStringResource("Aggressive Idle RAM Reclaim", bundle: Self.bundle)
+        case .autoCompactOnStop:
+            LocalizedStringResource("Auto-compact disk on shut down", bundle: Self.bundle)
         case .backgroundService: LocalizedStringResource("Background Service", bundle: Self.bundle)
         case .edition: LocalizedStringResource("Edition", bundle: Self.bundle)
         case .signIn: LocalizedStringResource("Account", bundle: Self.bundle)
@@ -105,6 +115,32 @@ public enum SettingsItem: String, SettingsIndexEntry {
                 LocalizedStringResource("30 Hz", bundle: Self.bundle),
                 LocalizedStringResource("frame rate", bundle: Self.bundle),
                 LocalizedStringResource("battery", bundle: Self.bundle),
+            ]
+        case .windowsMemoryBalloon:
+            [
+                LocalizedStringResource("balloon", bundle: Self.bundle),
+                LocalizedStringResource("VirtIO", bundle: Self.bundle),
+                LocalizedStringResource("Windows", bundle: Self.bundle),
+                LocalizedStringResource("RAM", bundle: Self.bundle),
+                LocalizedStringResource("memory", bundle: Self.bundle),
+                LocalizedStringResource("reclaim", bundle: Self.bundle),
+            ]
+        case .aggressiveIdleMemoryReclaim:
+            [
+                LocalizedStringResource("idle", bundle: Self.bundle),
+                LocalizedStringResource("RAM", bundle: Self.bundle),
+                LocalizedStringResource("memory", bundle: Self.bundle),
+                LocalizedStringResource("reclaim", bundle: Self.bundle),
+                LocalizedStringResource("balloon", bundle: Self.bundle),
+            ]
+        case .autoCompactOnStop:
+            [
+                LocalizedStringResource("compact", bundle: Self.bundle),
+                LocalizedStringResource("disk", bundle: Self.bundle),
+                LocalizedStringResource("shrink", bundle: Self.bundle),
+                LocalizedStringResource("APFS", bundle: Self.bundle),
+                LocalizedStringResource("reclaim", bundle: Self.bundle),
+                LocalizedStringResource("shut down", bundle: Self.bundle),
             ]
         case .backgroundService:
             [

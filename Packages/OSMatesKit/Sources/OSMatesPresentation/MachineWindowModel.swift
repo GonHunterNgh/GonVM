@@ -32,8 +32,19 @@ public final class MachineWindowModel {
     // while it has one (ADR-0104, ADR-0164).
     public private(set) var isStarting = false
     public private(set) var startWait: StartWait?
+    // Whether the guest agent has checked in during the current run, for Keychain sign-in and guest appearance actions.
+    public private(set) var hasGuestAgent = false
+    public private(set) var isSigningIn = false
+    public private(set) var isUpdatingWindowsTheme = false
+    public private(set) var windowsTheme: WindowsTheme?
     // The workers whose failed start this window reported.
     @ObservationIgnored private var failedStarts: Set<Int32> = []
+    @ObservationIgnored private var guestAgentMonitor: Task<Void, Never>?
+
+    public enum WindowsTheme: String, Hashable, Sendable, CaseIterable {
+        case light
+        case dark
+    }
 
     public let spec: VirtualMachineSpec
     private let runner: VirtualMachineRunner
@@ -179,10 +190,123 @@ public final class MachineWindowModel {
     // Returns once the machine has stopped and its last report is in. A report supersedes what a change from here
     // said, as after the guest's own eject.
     public func follow() async {
+        defer {
+            guestAgentMonitor?.cancel()
+            guestAgentMonitor = nil
+        }
         for await report in await runner.reports() {
             self.report = report
             if recorded != nil { recorded = nil }
+            if report.state == .running {
+                await refreshGuestAgent()
+                startGuestAgentMonitorIfNeeded()
+            } else {
+                guestAgentMonitor?.cancel()
+                guestAgentMonitor = nil
+                hasGuestAgent = false
+            }
         }
+    }
+
+    // Checks whether the guest agent has connected during the active run.
+    public func refreshGuestAgent() async {
+        guard report.state == .running else {
+            hasGuestAgent = false
+            return
+        }
+        let status = await runner.agentStatus()
+        hasGuestAgent = status.guest != nil || status.identity != nil
+    }
+
+    private func startGuestAgentMonitorIfNeeded() {
+        guard !hasGuestAgent, guestAgentMonitor == nil else { return }
+        guestAgentMonitor = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+                guard let self, !Task.isCancelled, self.report.state == .running else { return }
+                await self.refreshGuestAgent()
+                if self.hasGuestAgent {
+                    self.guestAgentMonitor = nil
+                    return
+                }
+            }
+        }
+    }
+
+    // Enabled for running Windows and macOS guests once their guest agent connects; Linux has no Keychain sign-in.
+    public var canSignInFromKeychain: Bool {
+        guard report.state == .running, !isSigningIn, hasGuestAgent else { return false }
+        switch traits.system ?? spec.guestSystem {
+        case .windows, .macOS: return true
+        case .linux, .freeBSD, nil: return false
+        }
+    }
+
+    // Triggers osmatesd's Keychain sign-in (with gonvm.vm.password fallback); the password never enters the UI process.
+    @discardableResult
+    public func signInFromKeychain(assumingLocked: Bool = false) async throws -> Verification {
+        guard report.state == .running else { throw ServiceError.machineNotRunning(name) }
+        guard !isSigningIn else {
+            return Verification(.unverified, "Sign-in is already in progress.")
+        }
+        isSigningIn = true
+        defer { isSigningIn = false }
+        return try await service.signIn(spec.id.description, assumingLocked: assumingLocked)
+    }
+
+    public var canChangeWindowsTheme: Bool {
+        report.state == .running && !isUpdatingWindowsTheme && hasGuestAgent
+            && (traits.system ?? spec.guestSystem) == .windows
+    }
+
+    // Pure ASCII, BOM-free PowerShell targeting loaded Windows user hives (S-1-5-21-*) since guest exec runs as LocalSystem.
+    public static func windowsThemeScript(for theme: WindowsTheme) -> String {
+        let value = theme == .light ? 1 : 0
+        return """
+            $ErrorActionPreference = 'Stop'
+            $v = \(value)
+            $updated = 0
+            $hives = Get-ChildItem 'Registry::HKEY_USERS' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^S-1-5-21-' -and $_.PSChildName -notlike '*_Classes' }
+            foreach ($h in $hives) {
+                $p = "Registry::HKEY_USERS\\$($h.PSChildName)\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"
+                if (-not (Test-Path $p)) { New-Item -Path $p -Force | Out-Null }
+                New-ItemProperty -Path $p -Name 'AppsUseLightTheme' -Value $v -PropertyType DWord -Force | Out-Null
+                New-ItemProperty -Path $p -Name 'SystemUsesLightTheme' -Value $v -PropertyType DWord -Force | Out-Null
+                $updated++
+            }
+            if ($updated -eq 0) {
+                Write-Error 'No signed-in Windows user hive found.'
+                exit 1
+            }
+            if (Get-Process -Name explorer -ErrorAction SilentlyContinue) {
+                Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+            }
+            """
+    }
+
+    // Switches Windows AppsUseLightTheme and SystemUsesLightTheme for signed-in user hives and refreshes Explorer.
+    public func setWindowsTheme(_ theme: WindowsTheme) async throws {
+        guard (traits.system ?? spec.guestSystem) == .windows else {
+            throw ServiceError.invalidInput("Windows Light and Dark Mode is only available for Windows machines.")
+        }
+        guard report.state == .running else { throw ServiceError.machineNotRunning(name) }
+        guard !isUpdatingWindowsTheme else { return }
+        isUpdatingWindowsTheme = true
+        defer { isUpdatingWindowsTheme = false }
+        let command = GuestCommand(
+            GuestCommand.powerShell(Self.windowsThemeScript(for: theme)),
+            timeout: .seconds(20))
+        let result = try await service.run(command, in: spec.id, machine: name)
+        if result.timedOut {
+            throw ServiceError.controlFailed("Timed out while updating the Windows theme.")
+        }
+        if result.exitCode != 0 {
+            let stderr = String(decoding: result.standardError, as: UTF8.self)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            throw ServiceError.controlFailed(
+                stderr.isEmpty ? "Windows did not apply the requested theme." : stderr)
+        }
+        windowsTheme = theme
     }
 
     // Whether the machine is the library's, and a throwaway clone, from osmatesd until it has said once.

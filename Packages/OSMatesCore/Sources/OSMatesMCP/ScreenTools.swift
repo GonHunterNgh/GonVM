@@ -282,16 +282,31 @@ extension VirtualMachineToolbox {
         }
         var output = StepOutput()
         var inputs = 0
+        var inputsAfterLastWait = false
+        var lastCallDisplayWait: DisplayWait?
+        var lastFrames = states.mapValues(\.frame)
         for (index, actionSteps) in steps.enumerated() {
             do {
                 let start = displays[index].display
                 for step in actionSteps {
                     try Task.checkCancellation()
-                    if step.isInput { inputs += 1 }
-                    output.add(
-                        try await run(
-                            step, on: machine, space: spaces[start] ?? space, display: start, options: options,
-                            frame: start == display ? pinned : nil))
+                    if step.isInput {
+                        inputs += 1
+                        inputsAfterLastWait = true
+                    }
+                    var stepResult = try await run(
+                        step, on: machine, space: spaces[start] ?? space, display: start, options: options,
+                        frame: start == display ? pinned : nil, lastFrames: &lastFrames,
+                        actionIndex: index + 1, callDisplay: display)
+                    if let wait = stepResult.displayWait, start == display {
+                        lastCallDisplayWait = wait
+                        inputsAfterLastWait = false
+                    }
+                    // Keep top-level changedRegion scoped to the call's display so it matches screenshot/frame_id.
+                    if start != display {
+                        stepResult.changedRegion = nil
+                    }
+                    output.add(stepResult)
                 }
             } catch {
                 let lead = "Action \(index + 1) of \(actions.count) failed:"
@@ -307,13 +322,42 @@ extension VirtualMachineToolbox {
         }
         var text = "Performed \(actions.count) action(s) on \(machine.name)."
         var fields: [String: JSONValue] = ["performed": .number(Double(actions.count))]
+        var changedRegion = output.changedRegion
         let verify = arguments["verify"]?.boolValue ?? true
         if inputs > 0, verify {
-            let verification = await verifyChange(of: machine, since: shown.frame, display: display)
+            let verification: Verification
+            if !inputsAfterLastWait, let wait = lastCallDisplayWait,
+                wait.state.frame.changed(since: shown.frame) || wait.state.undrawn != nil
+            {
+                if wait.state.frame.changed(since: shown.frame) {
+                    verification = Verification(
+                        .verified, "The screen changed: frame_id \(shown.frame) to \(wait.state.frame).")
+                    changedRegion = wait.changedRegion ?? changedRegion
+                } else {
+                    verification = Verification(
+                        .unverified,
+                        "The input was sent; OSMates cannot see the screen to check it: \(wait.state.undrawn ?? "")")
+                }
+            } else {
+                let verified = await verifyChangeWithRegion(of: machine, since: shown.frame, display: display)
+                verification = verified.verification
+                changedRegion = verified.changedRegion ?? changedRegion
+            }
             text += " \(verification)"
             fields["verification"] = try JSONValue(encoding: verification)
         }
-        if arguments["screenshot_after"]?.boolValue == true {
+        if !output.waitTimeouts.isEmpty {
+            text += " " + output.waitTimeouts.joined(separator: " ")
+            fields["waitTimeouts"] = .array(output.waitTimeouts.map(JSONValue.string))
+        }
+        if let region = changedRegion {
+            let box = [region.x, region.y, region.x + region.width, region.y + region.height]
+            fields["changedRegion"] = .array(box.map { .number(Double($0)) })
+            text += " Changed region: [\(box.map(String.init).joined(separator: ", "))]."
+        }
+        let wantsScreenshot =
+            arguments["screenshot"]?.boolValue ?? arguments["screenshot_after"]?.boolValue ?? false
+        if wantsScreenshot {
             output.add(
                 StepOutput(
                     try screenshotResult(
@@ -352,7 +396,8 @@ extension VirtualMachineToolbox {
     // `frame` is the call's display's, nil for an action on another display, which its own state checks (ADR-0226).
     private func run(
         _ step: InputStep, on machine: VirtualMachineStatus, space: CoordinateSpace, display: Int,
-        options: ScreenshotOptions, frame: FrameID?
+        options: ScreenshotOptions, frame: FrameID?, lastFrames: inout [Int: FrameID],
+        actionIndex: Int, callDisplay: Int
     ) async throws -> StepOutput {
         var interval: OSSignpostIntervalState?
         if step.isInput {
@@ -385,7 +430,42 @@ extension VirtualMachineToolbox {
             }
             try await release.value
         case .wait(let duration):
-            try await Task.sleep(for: duration)
+            if duration > .zero {
+                try await clock.sleep(for: duration)
+            }
+        case .waitScreen(let kind, let timeout):
+            let condition: DisplayCondition
+            switch kind {
+            case .changed:
+                let since: FrameID
+                if let known = lastFrames[display] {
+                    since = known
+                } else {
+                    since = try await service.displayState(of: machine.id, display: display).frame
+                }
+                condition = .changed(since: since)
+            case .stable(let quiet):
+                condition = .stable(quiet: quiet)
+            }
+            let wait = try await service.waitForDisplay(
+                of: machine.id, display: display, until: condition, timeout: timeout)
+            lastFrames[display] = wait.state.frame
+            if !wait.isSatisfied {
+                let seconds = Int(timeout.components.seconds)
+                let screenLabel = display == callDisplay ? "the screen" : "display \(display)"
+                let detail =
+                    switch (kind, wait.state.undrawn) {
+                    case (_, let undrawn?):
+                        "OSMates cannot see \(screenLabel): \(undrawn)"
+                    case (.changed, nil):
+                        "\(screenLabel) did not change within \(seconds) seconds (frame_id \(wait.state.frame))."
+                    case (.stable, nil):
+                        "\(screenLabel) kept changing for \(seconds) seconds (frame_id \(wait.state.frame))."
+                    }
+                return StepOutput(
+                    displayWait: wait, waitTimeouts: ["Action \(actionIndex) wait_screen timed out: \(detail)"])
+            }
+            return StepOutput(changedRegion: wait.changedRegion, displayWait: wait)
         case .atPointer(let action):
             guard let pointer = try await service.displayState(of: machine.id, display: display).pointer else {
                 throw ToolError("The pointer has not been placed yet; give the action a coordinate.")
@@ -412,18 +492,33 @@ extension VirtualMachineToolbox {
 
     // A display macOS draws nothing of cannot show a change, which says so (ADR-0071).
     func verifyChange(of machine: VirtualMachineStatus, since frame: FrameID, display: Int = 0) async -> Verification {
+        await verifyChangeWithRegion(of: machine, since: frame, display: display).verification
+    }
+
+    func verifyChangeWithRegion(
+        of machine: VirtualMachineStatus, since frame: FrameID, display: Int = 0
+    ) async -> (verification: Verification, changedRegion: DisplayRegion?) {
         let wait = await signposted("verify") {
             try? await service.waitForDisplay(
                 of: machine.id, display: display, until: .changed(since: frame), timeout: Self.inputSettle)
         }
         if let wait, wait.isSatisfied {
-            return Verification(.verified, "The screen changed: frame_id \(frame) to \(wait.state.frame).")
+            return (
+                Verification(.verified, "The screen changed: frame_id \(frame) to \(wait.state.frame)."),
+                wait.changedRegion
+            )
         }
         if let undrawn = wait?.state.undrawn {
-            return Verification(
-                .unverified, "The input was sent; OSMates cannot see the screen to check it: \(undrawn)")
+            return (
+                Verification(
+                    .unverified, "The input was sent; OSMates cannot see the screen to check it: \(undrawn)"),
+                nil
+            )
         }
-        return Verification(.unverified, "The input was delivered; the screen did not change within a second.")
+        return (
+            Verification(.unverified, "The input was delivered; the screen did not change within a second."),
+            nil
+        )
     }
 
     func typeText(_ arguments: [String: JSONValue]) async throws -> MCPToolResult {
@@ -477,10 +572,19 @@ struct StepOutput {
     // In the call's coordinate space.
     var cursor: (x: Int, y: Int)?
     var screenshots: [JSONValue] = []
+    var changedRegion: DisplayRegion?
+    var displayWait: DisplayWait?
+    var waitTimeouts: [String] = []
 
-    init(content: [MCPToolResult.Content] = [], cursor: (x: Int, y: Int)? = nil) {
+    init(
+        content: [MCPToolResult.Content] = [], cursor: (x: Int, y: Int)? = nil,
+        changedRegion: DisplayRegion? = nil, displayWait: DisplayWait? = nil, waitTimeouts: [String] = []
+    ) {
         self.content = content
         self.cursor = cursor
+        self.changedRegion = changedRegion
+        self.displayWait = displayWait
+        self.waitTimeouts = waitTimeouts
     }
 
     init(_ screenshot: MCPToolResult) {
@@ -492,6 +596,9 @@ struct StepOutput {
         content += other.content
         cursor = other.cursor ?? cursor
         screenshots += other.screenshots
+        changedRegion = other.changedRegion ?? changedRegion
+        displayWait = other.displayWait ?? displayWait
+        waitTimeouts += other.waitTimeouts
     }
 }
 

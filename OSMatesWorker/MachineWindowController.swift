@@ -239,6 +239,10 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
             _ = model.camera
             _ = model.startWait
             _ = model.report
+            _ = model.hasGuestAgent
+            _ = model.isSigningIn
+            _ = model.isUpdatingWindowsTheme
+            _ = model.windowsTheme
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.observeModel()
@@ -1443,6 +1447,54 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         capture?.takeoverPolicy = preference.policy
     }
 
+    @objc func signInFromKeychain(_ sender: Any?) {
+        notePersonActivityForAutoResume()
+        let model = model
+        Task {
+            if model.commands.agentDrives {
+                await model.takeControl()
+            }
+            await model.personUsedWindow()
+            do {
+                let verification = try await model.signInFromKeychain()
+                switch verification.status {
+                case .verified:
+                    container?.showHUDToast(String(localized: "Signed in from Keychain"), symbolName: "key.fill")
+                case .unverified, .failed:
+                    alert(String(localized: "“\(model.name)” was not signed in"), verification.evidence)
+                }
+            } catch {
+                present(model.recoverable(title: String(localized: "“\(model.name)” was not signed in"), error))
+            }
+        }
+    }
+
+    @objc func setWindowsLightMode(_ sender: Any?) {
+        applyWindowsTheme(.light)
+    }
+
+    @objc func setWindowsDarkMode(_ sender: Any?) {
+        applyWindowsTheme(.dark)
+    }
+
+    private func applyWindowsTheme(_ theme: MachineWindowModel.WindowsTheme) {
+        let model = model
+        let toast =
+            theme == .light
+            ? String(localized: "Switched Windows to Light Mode")
+            : String(localized: "Switched Windows to Dark Mode")
+        let symbol = theme == .light ? "sun.max" : "moon.fill"
+        let failure = String(localized: "\(model.name) could not change Windows appearance")
+        Task {
+            do {
+                try await model.setWindowsTheme(theme)
+                container?.showHUDToast(toast, symbolName: symbol)
+            } catch {
+                present(model.recoverable(title: failure, error))
+            }
+        }
+    }
+
     // Inside the person's paste, the one read of the pasteboard macOS allows without asking (ADR-0045).
     @objc func paste(_ sender: Any?) {
         let read = pasteboard.readForPaste()
@@ -1583,6 +1635,14 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(toggleTakeoverPolicy(_:)):
             menuItem?.state = TakeoverPreference(suite: WorkerAppDelegate.appSuite).policy == .explicit ? .on : .off
             return true
+        case #selector(signInFromKeychain(_:)):
+            return model.canSignInFromKeychain
+        case #selector(setWindowsLightMode(_:)):
+            menuItem?.state = model.windowsTheme == .light ? .on : .off
+            return model.canChangeWindowsTheme
+        case #selector(setWindowsDarkMode(_:)):
+            menuItem?.state = model.windowsTheme == .dark ? .on : .off
+            return model.canChangeWindowsTheme
         case #selector(paste(_:)):
             return model.report.clipboard.map { $0.sharing.carriesToGuest && $0.channel.isReady } ?? false
         case #selector(takeControl(_:)):
@@ -1604,6 +1664,8 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     func menuNeedsUpdate(_ menu: NSMenu) {
         switch menu.identifier {
         case MainMenu.machineMenu:
+            let model = model
+            Task { await model.refreshGuestAgent() }
             MainMenu.fillMachineMenu(menu, from: model.commands, target: self)
         case MainMenu.clipboardMenu:
             MachineMenus.fillClipboard(

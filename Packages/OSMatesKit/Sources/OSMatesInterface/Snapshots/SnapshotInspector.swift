@@ -31,17 +31,26 @@ struct SnapshotInspector: View {
                     .help(String(localized: "Keep it when OSMates deletes older automatic snapshots", bundle: .module))
                     .accessibilityIdentifier("snapshots.keep")
                 }
-                Section(String(localized: "Size", bundle: .module)) {
-                    if let size = SnapshotWords.size(details) {
-                        row(Text("Files", bundle: .module), size)
-                            .help(SnapshotWords.sizeHelp)
-                    }
+                Section {
                     if let bytes = details.reclaimableBytes {
                         row(Text("Deleting It Frees", bundle: .module), Formats.fileSize(bytes))
+                            .help(SnapshotWords.sizeHelp(details))
+                    }
+                    if let size = SnapshotWords.size(details) {
+                        row(Text("Allocated Size", bundle: .module), size)
+                            .help(SnapshotWords.sizeHelp(details))
                     }
                     if let bytes = details.savedStateBytes {
                         row(Text("Memory", bundle: .module), Formats.fileSize(bytes))
                     }
+                } header: {
+                    Text("Size", bundle: .module)
+                } footer: {
+                    Text(
+                        "Snapshots share unchanged blocks with disk.img via APFS copy-on-write. Allocated Size counts shared blocks in each file; Deleting It Frees shows the unique space actually reclaimed.",
+                        bundle: .module
+                    )
+                    .foregroundStyle(.secondary)
                 }
                 Section(String(localized: "Reverting", bundle: .module)) {
                     Text(verbatim: SnapshotWords.revertNote(model.afterwards(reverting: details.record)))

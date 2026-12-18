@@ -121,16 +121,47 @@ public enum SnapshotWords {
         return formatter.string(from: date)
     }
 
-    // What its files take, blocks shared with the machine's disk included (ADR-0124); nil when unread.
+    // Allocated size on disk, blocks shared with the machine's disk via APFS copy-on-write included (ADR-0124); nil when unread.
     public static func size(_ details: SnapshotDetails) -> String? {
         details.space.map { Formats.fileSize($0.allocated) }
+    }
+
+    // Table cell size highlighting the real unique delta freed on deletion when APFS CoW sharing overlaps disk.img.
+    public static func tableSize(_ details: SnapshotDetails) -> String? {
+        if let frees = details.reclaimableBytes {
+            if let allocated = details.space?.allocated, allocated > frees {
+                return String(localized: "Frees \(Formats.fileSize(frees))", bundle: .module)
+            }
+            return Formats.fileSize(frees)
+        }
+        return size(details)
     }
 
     public static var sizeHelp: String {
         String(
             localized:
-                "What the snapshot’s files take on this Mac, blocks they share with the machine’s disk included.",
+                "Allocated size of the snapshot’s files on this Mac, including blocks shared with disk.img via APFS copy-on-write. Deleting a snapshot only frees its unique delta.",
             bundle: .module)
+    }
+
+    public static func sizeHelp(_ details: SnapshotDetails) -> String {
+        if let frees = details.reclaimableBytes, let allocated = details.space?.allocated {
+            if allocated > frees {
+                return String(
+                    localized:
+                        "Deleting this snapshot frees about \(Formats.fileSize(frees)) of unique space. Its files report \(Formats.fileSize(allocated)) allocated on disk because unchanged blocks are shared with disk.img via APFS copy-on-write.",
+                    bundle: .module)
+            }
+            return String(
+                localized: "Deleting this snapshot frees about \(Formats.fileSize(frees)) on this Mac.",
+                bundle: .module)
+        }
+        if let frees = details.reclaimableBytes {
+            return String(
+                localized: "Deleting this snapshot frees about \(Formats.fileSize(frees)) of unique space on this Mac.",
+                bundle: .module)
+        }
+        return sizeHelp
     }
 
     public static var saving: String { String(localized: "Saving", bundle: .module) }

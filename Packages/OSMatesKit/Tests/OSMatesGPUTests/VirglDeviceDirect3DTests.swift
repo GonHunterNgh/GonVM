@@ -217,4 +217,58 @@ import Testing
         #expect(renderer.current.kept == 0 && renderer.current.violations.isEmpty)
         #expect(region.current.mapped.isEmpty)
     }
+
+    // Deep idle and host memory pressure (`trimMemory(aggressive: true)`) unmap kept Direct3D blob mappings so
+    // shared memory is reclaimed without disturbing live contexts; subsequent maps still work normally.
+    @Test func aggressiveTrimMemoryReleasesKeptMappingsAndPreservesLiveContexts() {
+        let device = makeDevice()
+        renderer.update { $0.memoryOf = [3: 70, 4: 70] }
+        #expect(type(device, R.contextCreate(1, contextInit: 7)) == 0x1100)
+        #expect(type(device, R.createBlob(3, context: 1)) == 0x1100)
+        #expect(type(device, R.mapBlob(3, at: 8192)) == nil)
+        region.answer()
+        #expect(type(device, R.unmapBlob(3)) == 0x1100)
+        #expect(type(device, R.unref(3)) == 0x1100)
+        #expect(device.keptMappingCount == 1 && region.current.mapped[8192]?.length == 16384)
+
+        // Light idle trim keeps the hot Direct3D mapping cache warm.
+        device.trimMemory(aggressive: false)
+        #expect(device.keptMappingCount == 1 && region.current.mapped[8192]?.length == 16384)
+
+        // Deep idle / pressure trim unmaps and releases kept mappings while keeping context 1 alive.
+        device.trimMemory(aggressive: true)
+        #expect(device.keptMappingCount == 0)
+        region.answer()
+        #expect(region.current.mapped.isEmpty && renderer.current.kept == 0)
+        #expect(device.counters.serverContexts == 1)
+
+        // Next blob maps cleanly on the surviving context.
+        #expect(type(device, R.createBlob(4, context: 1)) == 0x1100)
+        #expect(type(device, R.mapBlob(4, at: 8192)) == nil)
+        region.answer()
+        #expect(replies.withLock { $0.last.map(R.type) } == 0x1106)
+        #expect(renderer.current.violations.isEmpty && region.current.violations.isEmpty)
+    }
+
+    // Refusal counters track per-(command, response) breakdowns while bounding distinct keys against guest spam.
+    @Test func recordsRefusalBreakdownByCommandAndResponse() {
+        let device = makeDevice()
+        #expect(type(device, R.contextCreate(1, contextInit: 7)) == 0x1100)
+        #expect(type(device, R.createBlob(3, context: 1)) == 0x1100)
+        #expect(type(device, R.unmapBlob(3)) == 0x1200)
+        #expect(type(device, R.unmapBlob(3)) == 0x1200)
+        #expect(type(device, R.request(R.header(0x0201, context: 99))) == 0x1204)
+        #expect(device.counters.refused == 3)
+        #expect(device.counters.refusalSummary == "0x0209->0x1200:2, 0x0201->0x1204:1")
+
+        var counters = GPUCounters()
+        let total = GPUCounters.maxRefusalBuckets + 25
+        for offset in 0..<total {
+            counters.recordRefusal(command: 0xF000 + UInt32(offset), response: GPUResponse.unspecified)
+        }
+        #expect(counters.refused == total)
+        #expect(counters.refusalCounts.count == GPUCounters.maxRefusalBuckets)
+        #expect(counters.overflowRefusals == 25)
+        #expect(counters.refusalSummary?.hasSuffix("other:25") == true)
+    }
 }
