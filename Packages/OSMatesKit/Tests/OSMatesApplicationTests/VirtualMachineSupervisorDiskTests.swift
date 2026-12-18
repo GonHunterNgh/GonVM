@@ -1,9 +1,10 @@
 import Foundation
-import OSMatesApplication
 import OSMatesDomain
 import OSMatesExpectations
 import OSMatesTesting
 import Testing
+
+@testable import OSMatesApplication
 
 // A disk image in many pieces: counted off the request path, shown, and compacted while nothing else touches the
 // machine (ADR-0053).
