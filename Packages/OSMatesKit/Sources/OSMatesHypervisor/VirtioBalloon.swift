@@ -490,6 +490,8 @@ final class HostMemoryReclaimer: @unchecked Sendable {
         var idleEnteredAt: DispatchTime?
         var isStopped = false
         var lastTarget: UInt64
+        var targetGeneration: UInt64 = 0
+        var appliedGeneration: UInt64 = 0
         var idleWork: DispatchWorkItem?
         var statsWork: DispatchWorkItem?
         var source: (any DispatchSourceMemoryPressure)?
@@ -502,6 +504,9 @@ final class HostMemoryReclaimer: @unchecked Sendable {
     private let statsDelay: DispatchTimeInterval
     private let queue: DispatchQueue
     private let state: Mutex<State>
+    // Serializes `applyTarget` calls against `targetGeneration` so concurrent idle/active/pressure transitions can
+    // never overwrite a newer target with a stale one. Lock order is always `applyLock` -> `state`.
+    private let applyLock = Mutex(())
     private let aggressiveIdleReclaim: @Sendable () -> Bool
     private let applyTarget: @Sendable (UInt64) -> Void
     private let trimCaches: @Sendable (_ pressure: HypervisorMemoryPressure, _ aggressive: Bool) -> Void
@@ -570,21 +575,31 @@ final class HostMemoryReclaimer: @unchecked Sendable {
 
     func handlePressure(_ pressure: HypervisorMemoryPressure) {
         let aggressiveEnabled = aggressiveIdleReclaim()
-        let action = state.withLock { state -> (target: UInt64?, trims: Bool) in
-            guard !state.isStopped else { return (nil, false) }
+        let action = state.withLock {
+            state -> (target: UInt64?, trims: Bool, cancelledStats: DispatchWorkItem?) in
+            guard !state.isStopped else { return (nil, false, nil) }
             state.pressure = pressure
             let target = HypervisorMemoryPolicy.targetMemorySize(
                 configured: configuredMemorySize, pressure: pressure, idle: state.idleStage,
                 system: guestSystem, aggressiveIdleReclaim: aggressiveEnabled)
             let changed = target != state.lastTarget
-            if changed { state.lastTarget = target }
-            return (changed ? target : nil, pressure != .normal)
+            let cancelledStats: DispatchWorkItem?
+            if changed {
+                state.lastTarget = target
+                state.targetGeneration &+= 1
+                cancelledStats = state.statsWork
+                state.statsWork = nil
+            } else {
+                cancelledStats = nil
+            }
+            return (changed ? target : nil, pressure != .normal, cancelledStats)
         }
+        action.cancelledStats?.cancel()
         if let target = action.target {
             Self.logger.notice(
                 "Memory target updated for host pressure \(String(describing: pressure), privacy: .public): \(target >> 20) MiB"
             )
-            applyTarget(target)
+            applyLatestTarget()
         }
         if action.trims {
             trimCaches(pressure, true)
@@ -593,9 +608,9 @@ final class HostMemoryReclaimer: @unchecked Sendable {
 
     func setIdle(_ idle: Bool) {
         if !idle {
-            let (cancelledIdle, cancelledStats, target) = state.withLock {
-                state -> (DispatchWorkItem?, DispatchWorkItem?, UInt64?) in
-                guard !state.isStopped else { return (nil, nil, nil) }
+            let (cancelledIdle, cancelledStats, changed) = state.withLock {
+                state -> (DispatchWorkItem?, DispatchWorkItem?, Bool) in
+                guard !state.isStopped else { return (nil, nil, false) }
                 let idleWork = state.idleWork
                 let statsWork = state.statsWork
                 state.idleWork = nil
@@ -606,13 +621,16 @@ final class HostMemoryReclaimer: @unchecked Sendable {
                 let target = HypervisorMemoryPolicy.targetMemorySize(
                     configured: configuredMemorySize, pressure: state.pressure, idle: .active, system: guestSystem)
                 let changed = target != state.lastTarget
-                if changed { state.lastTarget = target }
-                return (idleWork, statsWork, changed ? target : nil)
+                if changed {
+                    state.lastTarget = target
+                    state.targetGeneration &+= 1
+                }
+                return (idleWork, statsWork, changed)
             }
             cancelledIdle?.cancel()
             cancelledStats?.cancel()
-            if let target {
-                applyTarget(target)
+            if changed {
+                applyLatestTarget()
             }
             return
         }
@@ -635,7 +653,7 @@ final class HostMemoryReclaimer: @unchecked Sendable {
         let aggressiveEnabled = aggressiveIdleReclaim()
         let action = state.withLock {
             state -> (
-                target: UInt64?, pressure: HypervisorMemoryPressure, aggressiveTrim: Bool,
+                changed: Bool, pressure: HypervisorMemoryPressure, aggressiveTrim: Bool,
                 nextStage: (work: DispatchWorkItem, deadline: DispatchTime)?,
                 cancelledStats: DispatchWorkItem?, statsWork: DispatchWorkItem?
             )? in
@@ -646,7 +664,11 @@ final class HostMemoryReclaimer: @unchecked Sendable {
                 configured: configuredMemorySize, pressure: state.pressure, idle: stage, system: guestSystem,
                 aggressiveIdleReclaim: aggressiveEnabled)
             let changed = target != state.lastTarget
-            if changed { state.lastTarget = target }
+            if changed {
+                state.lastTarget = target
+                state.targetGeneration &+= 1
+            }
+            let generation = state.targetGeneration
             let aggressiveTrim = state.pressure != .normal || (stage == .deepIdle && aggressiveEnabled)
 
             var nextStage: (DispatchWorkItem, DispatchTime)?
@@ -660,17 +682,18 @@ final class HostMemoryReclaimer: @unchecked Sendable {
             var statsWork: DispatchWorkItem?
             if changed, reclaimStats != nil {
                 let work = DispatchWorkItem { [weak self] in
-                    self?.logSettledStats(stage: stage, target: target, previousInflated: nil, attempt: 1)
+                    self?.logSettledStats(
+                        stage: stage, target: target, targetGeneration: generation, previousInflated: nil, attempt: 1)
                 }
                 state.statsWork = work
                 statsWork = work
             }
-            return (changed ? target : nil, state.pressure, aggressiveTrim, nextStage, cancelledStats, statsWork)
+            return (changed, state.pressure, aggressiveTrim, nextStage, cancelledStats, statsWork)
         }
         guard let action else { return }
         action.cancelledStats?.cancel()
-        if let target = action.target {
-            applyTarget(target)
+        if action.changed {
+            applyLatestTarget()
         }
         trimCaches(action.pressure, action.aggressiveTrim)
         if let next = action.nextStage {
@@ -681,11 +704,29 @@ final class HostMemoryReclaimer: @unchecked Sendable {
         }
     }
 
+    private func applyLatestTarget() {
+        applyLock.withLock { _ in
+            while true {
+                let pending = state.withLock { state -> (target: UInt64, generation: UInt64)? in
+                    guard !state.isStopped, state.appliedGeneration != state.targetGeneration else { return nil }
+                    return (state.lastTarget, state.targetGeneration)
+                }
+                guard let pending else { return }
+                applyTarget(pending.target)
+                state.withLock { state in
+                    state.appliedGeneration = pending.generation
+                }
+            }
+        }
+    }
+
     private func logSettledStats(
-        stage: HypervisorIdleStage, target: UInt64, previousInflated: Int?, attempt: Int
+        stage: HypervisorIdleStage, target: UInt64, targetGeneration: UInt64, previousInflated: Int?, attempt: Int
     ) {
         let active = state.withLock { state -> Bool in
-            guard !state.isStopped, state.isIdle, state.idleStage == stage else { return false }
+            guard !state.isStopped, state.isIdle, state.idleStage == stage,
+                state.targetGeneration == targetGeneration
+            else { return false }
             state.statsWork = nil
             return true
         }
@@ -698,10 +739,13 @@ final class HostMemoryReclaimer: @unchecked Sendable {
             && previousInflated != stats.inflatedPages
         if stillInflating {
             let next = state.withLock { state -> DispatchWorkItem? in
-                guard !state.isStopped, state.isIdle, state.idleStage == stage else { return nil }
+                guard !state.isStopped, state.isIdle, state.idleStage == stage,
+                    state.targetGeneration == targetGeneration
+                else { return nil }
                 let work = DispatchWorkItem { [weak self] in
                     self?.logSettledStats(
-                        stage: stage, target: target, previousInflated: stats.inflatedPages, attempt: attempt + 1)
+                        stage: stage, target: target, targetGeneration: targetGeneration,
+                        previousInflated: stats.inflatedPages, attempt: attempt + 1)
                 }
                 state.statsWork = work
                 return work

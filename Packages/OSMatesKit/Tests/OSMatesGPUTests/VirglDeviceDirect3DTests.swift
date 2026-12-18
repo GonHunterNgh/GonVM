@@ -250,7 +250,7 @@ import Testing
         #expect(renderer.current.violations.isEmpty && region.current.violations.isEmpty)
     }
 
-    // Refusal counters track per-(command, response) breakdowns for stop-time diagnostics.
+    // Refusal counters track per-(command, response) breakdowns while bounding distinct keys against guest spam.
     @Test func recordsRefusalBreakdownByCommandAndResponse() {
         let device = makeDevice()
         #expect(type(device, R.contextCreate(1, contextInit: 7)) == 0x1100)
@@ -260,5 +260,15 @@ import Testing
         #expect(type(device, R.request(R.header(0x0201, context: 99))) == 0x1204)
         #expect(device.counters.refused == 3)
         #expect(device.counters.refusalSummary == "0x0209->0x1200:2, 0x0201->0x1204:1")
+
+        var counters = GPUCounters()
+        let total = GPUCounters.maxRefusalBuckets + 25
+        for offset in 0..<total {
+            counters.recordRefusal(command: 0xF000 + UInt32(offset), response: GPUResponse.unspecified)
+        }
+        #expect(counters.refused == total)
+        #expect(counters.refusalCounts.count == GPUCounters.maxRefusalBuckets)
+        #expect(counters.overflowRefusals == 25)
+        #expect(counters.refusalSummary?.hasSuffix("other:25") == true)
     }
 }

@@ -74,7 +74,8 @@ import Testing
         let basePFN = UInt32((VirtioDriver.base + 100 * 16_384) >> 12)
 
         // Inflating only 3 of the 4 sub-pages must NOT reclaim the 16 KiB host page yet.
-        driver.post(on: VirtioBalloon.Queue.inflate, readable: [driver.buffer(Self.pfnBytes([basePFN, basePFN + 1, basePFN + 2]))])
+        let threeSubPages = Self.pfnBytes([basePFN, basePFN + 1, basePFN + 2])
+        driver.post(on: VirtioBalloon.Queue.inflate, readable: [driver.buffer(threeSubPages)])
         driver.notify(VirtioBalloon.Queue.inflate)
         #expect(driver.used(on: VirtioBalloon.Queue.inflate).count == 1)
         #expect(reclaimed.withLock { $0 }.isEmpty)
@@ -186,10 +187,16 @@ import Testing
             name: "linux", cpuCount: 2, memorySize: 4 << 30, boot: .firmware(boot), disks: [], guestSystem: .linux)
         let windowsSpec = VirtualMachineSpec(
             name: "win", cpuCount: 4, memorySize: 8 << 30, boot: .firmware(boot), disks: [], guestSystem: .windows)
-        #expect(HypervisorMachine.balloonEnabled(for: linuxSpec, linuxDevices: true, diskCount: 1, suiteName: suite, fallback: defaults))
-        #expect(!HypervisorMachine.balloonEnabled(for: windowsSpec, linuxDevices: false, diskCount: 1, suiteName: suite, fallback: defaults))
+        #expect(
+            HypervisorMachine.balloonEnabled(
+                for: linuxSpec, linuxDevices: true, diskCount: 1, suiteName: suite, fallback: defaults))
+        #expect(
+            !HypervisorMachine.balloonEnabled(
+                for: windowsSpec, linuxDevices: false, diskCount: 1, suiteName: suite, fallback: defaults))
         defaults.set(true, forKey: HypervisorMachine.windowsBalloonDefaultsKey)
-        #expect(HypervisorMachine.balloonEnabled(for: windowsSpec, linuxDevices: false, diskCount: 1, suiteName: suite, fallback: defaults))
+        #expect(
+            HypervisorMachine.balloonEnabled(
+                for: windowsSpec, linuxDevices: false, diskCount: 1, suiteName: suite, fallback: defaults))
     }
 
     @Test func memoryPolicyAndHostReclaimerRespondToIdleAndPressure() throws {
@@ -255,12 +262,12 @@ import Testing
         struct TrimCall: Equatable, Sendable {
             var pressure: HypervisorMemoryPressure
             var aggressive: Bool
+            var target: UInt64?
         }
 
         let targets = Mutex<[UInt64]>([])
         let trims = Mutex<[TrimCall]>([])
         let statsRead = DispatchSemaphore(value: 0)
-        let lightIdleSettled = DispatchSemaphore(value: 0)
         let deepIdleSettled = DispatchSemaphore(value: 0)
         let reclaimer = HostMemoryReclaimer(
             configuredMemorySize: eightGiB, guestSystem: .windows,
@@ -270,10 +277,11 @@ import Testing
                 targets.withLock { $0.append(target) }
             },
             trimCaches: { pressure, aggressive in
-                trims.withLock { $0.append(TrimCall(pressure: pressure, aggressive: aggressive)) }
-                if pressure == .normal {
-                    if aggressive { deepIdleSettled.signal() } else { lightIdleSettled.signal() }
+                let latestTarget = targets.withLock { $0.last }
+                trims.withLock {
+                    $0.append(TrimCall(pressure: pressure, aggressive: aggressive, target: latestTarget))
                 }
+                if pressure == .normal, aggressive { deepIdleSettled.signal() }
             },
             reclaimStats: {
                 statsRead.signal()
@@ -286,16 +294,14 @@ import Testing
 
         // Entering idle settles in two stages: 75% + non-aggressive trim, then 50% + aggressive trim on deep idle.
         reclaimer.setIdle(true)
-        #expect(lightIdleSettled.wait(timeout: .now() + 2) == .success)
-        #expect(targets.withLock { $0.last } == 6 << 30)
         #expect(deepIdleSettled.wait(timeout: .now() + 2) == .success)
-        #expect(targets.withLock { $0.last } == 4 << 30)
         #expect(statsRead.wait(timeout: .now() + 2) == .success)
+        #expect(targets.withLock { $0 } == [6 << 30, 4 << 30])
         #expect(
             trims.withLock { $0 }
                 == [
-                    TrimCall(pressure: .normal, aggressive: false),
-                    TrimCall(pressure: .normal, aggressive: true),
+                    TrimCall(pressure: .normal, aggressive: false, target: 6 << 30),
+                    TrimCall(pressure: .normal, aggressive: true, target: 4 << 30),
                 ])
 
         // Returning active immediately restores 100% target.
@@ -305,11 +311,13 @@ import Testing
         // Warning and critical host pressure immediately lower target and trim caches aggressively.
         reclaimer.handlePressure(.warning)
         #expect(targets.withLock { $0.last } == eightGiB * 70 / 100)
-        #expect(trims.withLock { $0.last } == TrimCall(pressure: .warning, aggressive: true))
+        #expect(
+            trims.withLock { $0.last }
+                == TrimCall(pressure: .warning, aggressive: true, target: eightGiB * 70 / 100))
 
         reclaimer.handlePressure(.critical)
         #expect(targets.withLock { $0.last } == 4 << 30)
-        #expect(trims.withLock { $0.last } == TrimCall(pressure: .critical, aggressive: true))
+        #expect(trims.withLock { $0.last } == TrimCall(pressure: .critical, aggressive: true, target: 4 << 30))
 
         reclaimer.handlePressure(.normal)
         #expect(targets.withLock { $0.last } == eightGiB)
@@ -324,8 +332,9 @@ import Testing
             aggressiveIdleReclaim: { false },
             applyTarget: { target in gentleTargets.withLock { $0.append(target) } },
             trimCaches: { pressure, aggressive in
+                let latestTarget = gentleTargets.withLock { $0.last }
                 let count = gentleTrims.withLock { list -> Int in
-                    list.append(TrimCall(pressure: pressure, aggressive: aggressive))
+                    list.append(TrimCall(pressure: pressure, aggressive: aggressive, target: latestTarget))
                     return list.count
                 }
                 if count == 2 { secondTrim.signal() }
@@ -334,6 +343,67 @@ import Testing
         gentleReclaimer.setIdle(true)
         #expect(secondTrim.wait(timeout: .now() + 2) == .success)
         #expect(gentleTargets.withLock { $0 } == [6 << 30])
-        #expect(gentleTrims.withLock { $0 }.allSatisfy { !$0.aggressive })
+        #expect(gentleTrims.withLock { $0 }.allSatisfy { !$0.aggressive && $0.target == 6 << 30 })
+    }
+
+    // Concurrent activity restore during idle target application must never leave a stale lower target applied,
+    // and host pressure changes must invalidate pending idle statistics work for the superseded target.
+    @Test func serializesTargetApplicationAndCancelsSupersededStats() {
+        let eightGiB: UInt64 = 8 << 30
+        let applied = Mutex<[UInt64]>([])
+        let enteredIdleApply = DispatchSemaphore(value: 0)
+        let releaseIdleApply = DispatchSemaphore(value: 0)
+        let blockedOnce = Mutex(false)
+        let raceReclaimer = HostMemoryReclaimer(
+            configuredMemorySize: eightGiB, guestSystem: .windows,
+            idleDelay: .milliseconds(20), deepIdleDelay: .seconds(10),
+            applyTarget: { target in
+                let shouldBlock = blockedOnce.withLock { blocked -> Bool in
+                    guard !blocked, target == 6 << 30 else { return false }
+                    blocked = true
+                    return true
+                }
+                if shouldBlock {
+                    enteredIdleApply.signal()
+                    _ = releaseIdleApply.wait(timeout: .now() + 2)
+                }
+                applied.withLock { $0.append(target) }
+            },
+            trimCaches: { _, _ in })
+        defer { raceReclaimer.stop() }
+
+        raceReclaimer.setIdle(true)
+        #expect(enteredIdleApply.wait(timeout: .now() + 2) == .success)
+        let activeDone = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            raceReclaimer.setIdle(false)
+            activeDone.signal()
+        }
+        Thread.sleep(forTimeInterval: 0.02)
+        releaseIdleApply.signal()
+        #expect(activeDone.wait(timeout: .now() + 2) == .success)
+        #expect(applied.withLock { $0.last } == eightGiB)
+
+        // Pressure update before statsDelay cancels pending idle stats work for the superseded target.
+        let lightIdleDone = DispatchSemaphore(value: 0)
+        let statsCalls = Mutex(0)
+        let statsReclaimer = HostMemoryReclaimer(
+            configuredMemorySize: eightGiB, guestSystem: .windows,
+            idleDelay: .milliseconds(20), deepIdleDelay: .seconds(10), statsDelay: .milliseconds(80),
+            applyTarget: { _ in },
+            trimCaches: { pressure, _ in
+                if pressure == .normal { lightIdleDone.signal() }
+            },
+            reclaimStats: {
+                statsCalls.withLock { $0 += 1 }
+                return VirtioBalloon.ReclaimStats(
+                    targetPages: 0, actualPages: 0, inflatedPages: 0, reclaimedHostPages: 0, reclaimedBytes: 0)
+            })
+        defer { statsReclaimer.stop() }
+        statsReclaimer.setIdle(true)
+        #expect(lightIdleDone.wait(timeout: .now() + 2) == .success)
+        statsReclaimer.handlePressure(.warning)
+        Thread.sleep(forTimeInterval: 0.14)
+        #expect(statsCalls.withLock { $0 } == 0)
     }
 }
