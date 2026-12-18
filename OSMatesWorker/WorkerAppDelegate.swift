@@ -323,6 +323,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             build: build, listening: LoopbackListeners(), socketPairs: SocketPairs.make,
             viewChannels: SocketPairs.views,
             showWindow: { [weak self] in await self?.personAskedForTheWindow() },
+            pausesOnRecentInput: { TakeoverPreference().policy == .instant },
             seamless: SeamlessWindows(
                 set: { [weak self] on, opening in
                     await self?.appsOnlyRequested(on, opening: opening)

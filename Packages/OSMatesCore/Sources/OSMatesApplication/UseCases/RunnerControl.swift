@@ -13,7 +13,9 @@ extension VirtualMachineRunner {
 
     // True when the lease starts paused because the person used the window within `MachineLease.recentInput`.
     public func beginControl(_ state: ControlState) async throws -> Bool {
-        let recent = lastPersonInput.map { ContinuousClock.now - $0 < .seconds(MachineLease.recentInput) } ?? false
+        let recent =
+            pausesOnRecentInput()
+            && (lastPersonInput.map { ContinuousClock.now - $0 < .seconds(MachineLease.recentInput) } ?? false)
         var state = state
         if recent {
             state.lease.pausedSince = .now

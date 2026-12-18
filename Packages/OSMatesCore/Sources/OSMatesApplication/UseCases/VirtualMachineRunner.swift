@@ -242,6 +242,8 @@ public actor VirtualMachineRunner {
     let log: @Sendable (String) -> Void
     // The window's side of osmatesd's showWindow, which returns once the window has the person's attention.
     let showWindowForThePerson: @Sendable () async -> Void
+    // Whether a new agent lease starts paused after recent person input (disabled under explicit takeover).
+    let pausesOnRecentInput: @Sendable () -> Bool
     // The window's apps-only view; nil in a worker without windows (ADR-0249 point 2).
     let seamless: SeamlessWindows?
     // The agents of the app's build, read when the worker starts, or why there are none.
@@ -545,6 +547,7 @@ public actor VirtualMachineRunner {
         forwardTiming: PortForwarding.Timing = PortForwarding.Timing(),
         viewChannels: (@Sendable () throws -> (local: any ViewChannel, remote: FileHandle))? = nil,
         showWindow: @escaping @Sendable () async -> Void = {},
+        pausesOnRecentInput: @escaping @Sendable () -> Bool = { true },
         seamless: SeamlessWindows? = nil,
         shareEvents: ShareEventReplay.Host? = nil,
         idleSleep: (any IdleSleepPrevention)? = nil,
@@ -595,6 +598,7 @@ public actor VirtualMachineRunner {
         self.hostBuild = hostBuild
         self.build = build
         showWindowForThePerson = showWindow
+        self.pausesOnRecentInput = pausesOnRecentInput
         self.seamless = seamless
         restarts = GuestRestarts(quickBoot: timing.restartQuickBoot)
         self.listening = listening
