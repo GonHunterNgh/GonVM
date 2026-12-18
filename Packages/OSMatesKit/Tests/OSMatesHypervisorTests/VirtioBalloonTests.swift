@@ -88,6 +88,14 @@ import Testing
         #expect(driver.used(on: VirtioBalloon.Queue.inflate).count == 1)
         #expect(reclaimed.withLock { $0 } == [RangeCall(offset: 100 * 16_384, length: 32_768)])
         #expect(balloon.reclaimedBytes == 32_768)
+        #expect(balloon.reclaimStats.inflatedPages == 8)
+        #expect(balloon.reclaimStats.reclaimedHostPages == 2)
+
+        // Re-inflating an already inflated PFN must not double-count inflatedPages.
+        driver.post(on: VirtioBalloon.Queue.inflate, readable: [driver.buffer(Self.pfnBytes([basePFN]))])
+        driver.notify(VirtioBalloon.Queue.inflate)
+        #expect(driver.used(on: VirtioBalloon.Queue.inflate).count == 1)
+        #expect(balloon.reclaimStats.inflatedPages == 8)
 
         // Guest writes `actual` config field (offset 4) and reads it back.
         driver.setCommon(0x2004, 8, width: 4)
@@ -100,6 +108,18 @@ import Testing
         #expect(driver.used(on: VirtioBalloon.Queue.deflate).count == 1)
         #expect(reused.withLock { $0 } == [RangeCall(offset: 100 * 16_384, length: 16_384)])
         #expect(balloon.reclaimedBytes == 16_384)
+        #expect(balloon.reclaimStats.inflatedPages == 7)
+        #expect(balloon.reclaimStats.reclaimedHostPages == 1)
+
+        // Resetting the device releases remaining reclaimed host pages via reuse() before clearing bitmaps so XNU
+        // MADV_FREE_REUSABLE pages are safely paired with MADV_FREE_REUSE across warm reboots.
+        balloon.resetDevice()
+        #expect(
+            reused.withLock { $0 }
+                == [RangeCall(offset: 100 * 16_384, length: 16_384), RangeCall(offset: 101 * 16_384, length: 16_384)])
+        #expect(balloon.reclaimedBytes == 0)
+        #expect(balloon.reclaimStats.inflatedPages == 0)
+        #expect(balloon.reclaimStats.reclaimedHostPages == 0)
     }
 
     @Test func capturesAndRestoresSavedStateAndRejectsOutOfRangeTargets() throws {
@@ -172,37 +192,111 @@ import Testing
         #expect(HypervisorMachine.balloonEnabled(for: windowsSpec, linuxDevices: false, diskCount: 1, suiteName: suite, fallback: defaults))
     }
 
-    @Test func memoryPolicyAndHostReclaimerRespondToIdleAndPressure() {
+    @Test func memoryPolicyAndHostReclaimerRespondToIdleAndPressure() throws {
         let eightGiB: UInt64 = 8 << 30
         let twoGiB: UInt64 = 2 << 30
-        #expect(HypervisorMemoryPolicy.targetMemorySize(configured: eightGiB, pressure: .normal, isIdle: false, system: .windows) == eightGiB)
-        #expect(HypervisorMemoryPolicy.targetMemorySize(configured: eightGiB, pressure: .normal, isIdle: true, system: .windows) == 6 << 30)
-        #expect(HypervisorMemoryPolicy.targetMemorySize(configured: eightGiB, pressure: .warning, isIdle: false, system: .windows) == eightGiB * 70 / 100)
-        #expect(HypervisorMemoryPolicy.targetMemorySize(configured: eightGiB, pressure: .warning, isIdle: true, system: .windows) == eightGiB * 60 / 100)
-        #expect(HypervisorMemoryPolicy.targetMemorySize(configured: eightGiB, pressure: .critical, isIdle: false, system: .windows) == 4 << 30)
+        #expect(
+            HypervisorMemoryPolicy.targetMemorySize(
+                configured: eightGiB, pressure: .normal, isIdle: false, system: .windows) == eightGiB)
+        #expect(
+            HypervisorMemoryPolicy.targetMemorySize(
+                configured: eightGiB, pressure: .normal, isIdle: true, system: .windows) == 6 << 30)
+        #expect(
+            HypervisorMemoryPolicy.targetMemorySize(
+                configured: eightGiB, pressure: .normal, idle: .deepIdle, system: .windows,
+                aggressiveIdleReclaim: true) == 4 << 30)
+        #expect(
+            HypervisorMemoryPolicy.targetMemorySize(
+                configured: eightGiB, pressure: .normal, idle: .deepIdle, system: .windows,
+                aggressiveIdleReclaim: false) == 6 << 30)
+        #expect(
+            HypervisorMemoryPolicy.targetMemorySize(
+                configured: eightGiB, pressure: .warning, isIdle: false, system: .windows) == eightGiB * 70 / 100)
+        #expect(
+            HypervisorMemoryPolicy.targetMemorySize(
+                configured: eightGiB, pressure: .warning, isIdle: true, system: .windows) == eightGiB * 60 / 100)
+        #expect(
+            HypervisorMemoryPolicy.targetMemorySize(
+                configured: eightGiB, pressure: .warning, idle: .deepIdle, system: .windows,
+                aggressiveIdleReclaim: true) == 4 << 30)
+        #expect(
+            HypervisorMemoryPolicy.targetMemorySize(
+                configured: eightGiB, pressure: .warning, idle: .deepIdle, system: .windows,
+                aggressiveIdleReclaim: false) == eightGiB * 60 / 100)
+        #expect(
+            HypervisorMemoryPolicy.targetMemorySize(
+                configured: eightGiB, pressure: .critical, isIdle: false, system: .windows) == 4 << 30)
         // Floors keep Windows >= 2 GiB and Linux >= 1 GiB.
-        #expect(HypervisorMemoryPolicy.targetMemorySize(configured: twoGiB, pressure: .critical, isIdle: true, system: .windows) == twoGiB)
-        #expect(HypervisorMemoryPolicy.targetMemorySize(configured: twoGiB, pressure: .critical, isIdle: true, system: .linux) == 1 << 30)
+        #expect(
+            HypervisorMemoryPolicy.targetMemorySize(
+                configured: twoGiB, pressure: .normal, idle: .deepIdle, system: .windows,
+                aggressiveIdleReclaim: true) == twoGiB)
+        #expect(
+            HypervisorMemoryPolicy.targetMemorySize(
+                configured: twoGiB, pressure: .normal, idle: .deepIdle, system: .linux,
+                aggressiveIdleReclaim: true) == 1 << 30)
+        #expect(
+            HypervisorMemoryPolicy.targetMemorySize(
+                configured: twoGiB, pressure: .critical, isIdle: true, system: .windows) == twoGiB)
+        #expect(
+            HypervisorMemoryPolicy.targetMemorySize(
+                configured: twoGiB, pressure: .critical, isIdle: true, system: .linux) == 1 << 30)
+
+        // Shared AggressiveIdleMemoryReclaim preference defaults to true and respects explicit false/true.
+        let suite = "com.osmates.tests.reclaim.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        #expect(HypervisorMemoryPolicy.aggressiveIdleReclaimEnabled(suiteName: suite, fallback: defaults))
+        defaults.set(false, forKey: HypervisorMemoryPolicy.aggressiveIdleReclaimKey)
+        #expect(!HypervisorMemoryPolicy.aggressiveIdleReclaimEnabled(suiteName: suite, fallback: defaults))
+        defaults.set(true, forKey: HypervisorMemoryPolicy.aggressiveIdleReclaimKey)
+        #expect(HypervisorMemoryPolicy.aggressiveIdleReclaimEnabled(suiteName: suite, fallback: defaults))
+
+        struct TrimCall: Equatable, Sendable {
+            var pressure: HypervisorMemoryPressure
+            var aggressive: Bool
+        }
 
         let targets = Mutex<[UInt64]>([])
-        let trims = Mutex<[HypervisorMemoryPressure]>([])
-        let idleSettled = DispatchSemaphore(value: 0)
+        let trims = Mutex<[TrimCall]>([])
+        let statsRead = DispatchSemaphore(value: 0)
+        let lightIdleSettled = DispatchSemaphore(value: 0)
+        let deepIdleSettled = DispatchSemaphore(value: 0)
         let reclaimer = HostMemoryReclaimer(
-            configuredMemorySize: eightGiB, guestSystem: .linux, idleDelay: .milliseconds(30),
+            configuredMemorySize: eightGiB, guestSystem: .windows,
+            idleDelay: .milliseconds(30), deepIdleDelay: .milliseconds(80), statsDelay: .milliseconds(20),
+            aggressiveIdleReclaim: { true },
             applyTarget: { target in
                 targets.withLock { $0.append(target) }
             },
-            trimCaches: { pressure in
-                trims.withLock { $0.append(pressure) }
-                if pressure == .normal { idleSettled.signal() }
+            trimCaches: { pressure, aggressive in
+                trims.withLock { $0.append(TrimCall(pressure: pressure, aggressive: aggressive)) }
+                if pressure == .normal {
+                    if aggressive { deepIdleSettled.signal() } else { lightIdleSettled.signal() }
+                }
+            },
+            reclaimStats: {
+                statsRead.signal()
+                return VirtioBalloon.ReclaimStats(
+                    targetPages: UInt32((4 << 30) >> 12), actualPages: UInt32((4 << 30) >> 12),
+                    inflatedPages: Int((4 << 30) >> 12), reclaimedHostPages: 200_000,
+                    reclaimedBytes: 200_000 * 16_384)
             })
         defer { reclaimer.stop() }
 
-        // Entering idle settles after idleDelay, lowering target to 75% and trimming caches.
+        // Entering idle settles in two stages: 75% + non-aggressive trim, then 50% + aggressive trim on deep idle.
         reclaimer.setIdle(true)
-        #expect(idleSettled.wait(timeout: .now() + 2) == .success)
+        #expect(lightIdleSettled.wait(timeout: .now() + 2) == .success)
         #expect(targets.withLock { $0.last } == 6 << 30)
-        #expect(trims.withLock { $0 } == [.normal])
+        #expect(deepIdleSettled.wait(timeout: .now() + 2) == .success)
+        #expect(targets.withLock { $0.last } == 4 << 30)
+        #expect(statsRead.wait(timeout: .now() + 2) == .success)
+        #expect(
+            trims.withLock { $0 }
+                == [
+                    TrimCall(pressure: .normal, aggressive: false),
+                    TrimCall(pressure: .normal, aggressive: true),
+                ])
 
         // Returning active immediately restores 100% target.
         reclaimer.setIdle(false)
@@ -211,13 +305,35 @@ import Testing
         // Warning and critical host pressure immediately lower target and trim caches aggressively.
         reclaimer.handlePressure(.warning)
         #expect(targets.withLock { $0.last } == eightGiB * 70 / 100)
-        #expect(trims.withLock { $0.last } == .warning)
+        #expect(trims.withLock { $0.last } == TrimCall(pressure: .warning, aggressive: true))
 
         reclaimer.handlePressure(.critical)
         #expect(targets.withLock { $0.last } == 4 << 30)
-        #expect(trims.withLock { $0.last } == .critical)
+        #expect(trims.withLock { $0.last } == TrimCall(pressure: .critical, aggressive: true))
 
         reclaimer.handlePressure(.normal)
         #expect(targets.withLock { $0.last } == eightGiB)
+
+        // When aggressive idle reclaim is off, deep idle keeps the gentle 75% target and avoids aggressive GPU trim.
+        let gentleTargets = Mutex<[UInt64]>([])
+        let gentleTrims = Mutex<[TrimCall]>([])
+        let secondTrim = DispatchSemaphore(value: 0)
+        let gentleReclaimer = HostMemoryReclaimer(
+            configuredMemorySize: eightGiB, guestSystem: .windows,
+            idleDelay: .milliseconds(25), deepIdleDelay: .milliseconds(60),
+            aggressiveIdleReclaim: { false },
+            applyTarget: { target in gentleTargets.withLock { $0.append(target) } },
+            trimCaches: { pressure, aggressive in
+                let count = gentleTrims.withLock { list -> Int in
+                    list.append(TrimCall(pressure: pressure, aggressive: aggressive))
+                    return list.count
+                }
+                if count == 2 { secondTrim.signal() }
+            })
+        defer { gentleReclaimer.stop() }
+        gentleReclaimer.setIdle(true)
+        #expect(secondTrim.wait(timeout: .now() + 2) == .success)
+        #expect(gentleTargets.withLock { $0 } == [6 << 30])
+        #expect(gentleTrims.withLock { $0 }.allSatisfy { !$0.aggressive })
     }
 }

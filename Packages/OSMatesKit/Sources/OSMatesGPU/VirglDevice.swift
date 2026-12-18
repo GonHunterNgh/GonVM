@@ -299,6 +299,8 @@ final class VirglDevice {
         blobStaging.values.reduce(0) { $0 + $1.buffer.count } + (stream?.count ?? 0)
     }
 
+    var keptMappingCount: Int { kept.count }
+
     convenience init(
         renderer: any GPURenderer, width: Int, height: Int, edid: [UInt8]?, limits: GPULimits = .standard,
         hostVisible: Bool = false, direct3D: Bool = false
@@ -1384,8 +1386,9 @@ final class VirglDevice {
         renderer.dropCopy(ofScanout: index)
     }
 
-    // Releases staging and command-stream scratch buffers on idle or host memory pressure; under warning/critical
-    // pressure also unmaps cached Direct3D blob mappings so macOS can reclaim their shared memory immediately.
+    // Releases staging and command-stream scratch buffers on idle or host memory pressure; on deep idle or
+    // warning/critical pressure (`aggressive: true`) also unmaps cached Direct3D blob mappings so macOS and
+    // virgl_render_server can reclaim their shared memory immediately without disturbing live guest contexts.
     func trimMemory(aggressive: Bool = false) {
         releaseScratchBuffers()
         if aggressive, !isResetting, !kept.isEmpty {
@@ -1629,7 +1632,7 @@ final class VirglDevice {
     // MARK: - Failures
 
     private func refused(_ command: UInt32, _ type: UInt32) {
-        counters.refused += 1
+        counters.recordRefusal(command: command, response: type)
         Self.logger.debug(
             "GPU request \(String(format: "0x%04x", command), privacy: .public) refused with \(String(format: "0x%04x", type), privacy: .public)"
         )

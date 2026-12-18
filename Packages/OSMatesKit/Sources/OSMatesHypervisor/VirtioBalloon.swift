@@ -2,6 +2,7 @@ import Darwin
 import Dispatch
 import Foundation
 import OSMatesDomain
+import OSMatesScanout
 import Synchronization
 import os
 
@@ -36,12 +37,23 @@ final class VirtioBalloon: VirtioPCIFunction, StatefulDevice, @unchecked Sendabl
     private let reclaim: Reclaim
     private let reuse: Reuse
 
+    struct ReclaimStats: Equatable, Sendable {
+        var targetPages: UInt32
+        var actualPages: UInt32
+        var inflatedPages: Int
+        var reclaimedHostPages: Int
+        var reclaimedBytes: UInt64
+
+        var reclaimedMiB: UInt64 { reclaimedBytes >> 20 }
+    }
+
     // Device-specific config (5.5.4), always little-endian, guarded by `deviceLock`.
     private var numPages: UInt32 = 0
     private var actualPages: UInt32 = 0
     // Allocated lazily on first inflate so an unbound device consumes zero extra RAM.
     private var inflatedBits: [UInt64] = []
     private var reclaimedHostBits: [UInt64] = []
+    private var inflatedPageCount = 0
     private var reclaimedHostCount = 0
 
     init(
@@ -72,6 +84,15 @@ final class VirtioBalloon: VirtioPCIFunction, StatefulDevice, @unchecked Sendabl
 
     var reclaimedBytes: UInt64 {
         deviceLock.withLock { UInt64(reclaimedHostCount) * UInt64(hostPageSize) }
+    }
+
+    var reclaimStats: ReclaimStats {
+        deviceLock.withLock {
+            ReclaimStats(
+                targetPages: numPages, actualPages: actualPages, inflatedPages: inflatedPageCount,
+                reclaimedHostPages: reclaimedHostCount,
+                reclaimedBytes: UInt64(reclaimedHostCount) * UInt64(hostPageSize))
+        }
     }
 
     // Updates the balloon target from the desired guest memory size in bytes. Inert when the guest has no driver.
@@ -118,10 +139,12 @@ final class VirtioBalloon: VirtioPCIFunction, StatefulDevice, @unchecked Sendabl
     }
 
     override func resetDeviceSpecific() {
+        reuseAllReclaimedHostPages()
         numPages = 0
         actualPages = 0
         inflatedBits = []
         reclaimedHostBits = []
+        inflatedPageCount = 0
         reclaimedHostCount = 0
     }
 
@@ -164,7 +187,10 @@ final class VirtioBalloon: VirtioPCIFunction, StatefulDevice, @unchecked Sendabl
         var candidateHostPages: [Int] = []
         forEachPFN(in: chain) { pfn in
             guard let guestPage = guestPageIndex(for: pfn) else { return }
-            setBit(guestPage, in: &inflatedBits)
+            if !testBit(guestPage, in: inflatedBits) {
+                setBit(guestPage, in: &inflatedBits)
+                inflatedPageCount += 1
+            }
             let hostPage = guestPage / subPagesPerHostPage
             guard hostPage < totalHostPages, !testBit(hostPage, in: reclaimedHostBits),
                 isHostPageFullyInflated(hostPage)
@@ -190,7 +216,10 @@ final class VirtioBalloon: VirtioPCIFunction, StatefulDevice, @unchecked Sendabl
         var reusedHostPages: [Int] = []
         forEachPFN(in: chain) { pfn in
             guard let guestPage = guestPageIndex(for: pfn) else { return }
-            clearBit(guestPage, in: &inflatedBits)
+            if testBit(guestPage, in: inflatedBits) {
+                clearBit(guestPage, in: &inflatedBits)
+                inflatedPageCount = max(0, inflatedPageCount - 1)
+            }
             let hostPage = guestPage / subPagesPerHostPage
             guard hostPage < totalHostPages, testBit(hostPage, in: reclaimedHostBits) else { return }
             clearBit(hostPage, in: &reclaimedHostBits)
@@ -266,6 +295,40 @@ final class VirtioBalloon: VirtioPCIFunction, StatefulDevice, @unchecked Sendabl
         words[bit >> 6] &= ~(1 << (bit & 63))
     }
 
+    // Pairs MADV_FREE_REUSABLE with MADV_FREE_REUSE before a warm reset or driver reload lets the guest write
+    // previously inflated host pages again.
+    private func reuseAllReclaimedHostPages() {
+        guard reclaimedHostCount > 0, !reclaimedHostBits.isEmpty else { return }
+        var runStart: Int?
+        for wordIndex in reclaimedHostBits.indices {
+            let word = reclaimedHostBits[wordIndex]
+            let base = wordIndex << 6
+            if word == 0 {
+                if let start = runStart {
+                    reuse(start * hostPageSize, (base - start) * hostPageSize)
+                    runStart = nil
+                }
+                continue
+            }
+            if word == UInt64.max, base + 64 <= totalHostPages {
+                if runStart == nil { runStart = base }
+                continue
+            }
+            let limit = min(64, totalHostPages - base)
+            for bit in 0..<limit {
+                if (word & (1 << bit)) != 0 {
+                    if runStart == nil { runStart = base + bit }
+                } else if let start = runStart {
+                    reuse(start * hostPageSize, (base + bit - start) * hostPageSize)
+                    runStart = nil
+                }
+            }
+        }
+        if let start = runStart {
+            reuse(start * hostPageSize, (totalHostPages - start) * hostPageSize)
+        }
+    }
+
     static func coalescedRuns(of pages: [Int]) -> [Range<Int>] {
         guard !pages.isEmpty else { return [] }
         let sorted = pages.count > 1 ? pages.sorted() : pages
@@ -324,6 +387,7 @@ final class VirtioBalloon: VirtioPCIFunction, StatefulDevice, @unchecked Sendabl
             actualPages = saved.actualPages
             inflatedBits = []
             reclaimedHostBits = []
+            inflatedPageCount = 0
             reclaimedHostCount = 0
         }
     }
@@ -347,71 +411,125 @@ enum HypervisorMemoryPressure: Hashable, Sendable {
     }
 }
 
+enum HypervisorIdleStage: String, Hashable, Sendable {
+    case active
+    case idle
+    case deepIdle
+}
+
 enum HypervisorMemoryPolicy {
     static let defaultMinimumGuestMemoryBytes: UInt64 = 1 << 30
     static let windowsMinimumGuestMemoryBytes: UInt64 = 2 << 30
+    static let aggressiveIdleReclaimKey = "AggressiveIdleMemoryReclaim"
 
     static func minimumGuestMemoryBytes(for system: GuestOperatingSystem?) -> UInt64 {
         system == .windows ? windowsMinimumGuestMemoryBytes : defaultMinimumGuestMemoryBytes
     }
 
-    // Keeps 100% RAM available when active under normal pressure; gently reclaims when hidden/idle or under host
-    // memory pressure so the VM only holds what it needs while never starving the guest OS.
+    // Shared app/worker preference controlling deep idle reclamation (50% after 30s idle); defaults to true.
+    static func aggressiveIdleReclaimEnabled(
+        suiteName: String = PerformanceProfileDefaults.suiteName, fallback: UserDefaults = .standard
+    ) -> Bool {
+        if Bundle.main.bundleIdentifier != suiteName,
+            let defaults = UserDefaults(suiteName: suiteName),
+            defaults.object(forKey: aggressiveIdleReclaimKey) != nil
+        {
+            return defaults.bool(forKey: aggressiveIdleReclaimKey)
+        }
+        if fallback.object(forKey: aggressiveIdleReclaimKey) != nil {
+            return fallback.bool(forKey: aggressiveIdleReclaimKey)
+        }
+        return true
+    }
+
+    // Keeps 100% RAM available when active under normal pressure; gently reclaims to 75% after 15s idle and deepens
+    // to 50% after 30s deep idle (when aggressive idle reclaim is enabled) so scattered 4 KiB guest pages coalesce
+    // into full 16 KiB Apple Silicon host pages while never starving the guest OS.
     static func targetMemorySize(
-        configured: UInt64, pressure: HypervisorMemoryPressure, isIdle: Bool, system: GuestOperatingSystem?
+        configured: UInt64, pressure: HypervisorMemoryPressure, idle: HypervisorIdleStage,
+        system: GuestOperatingSystem?, aggressiveIdleReclaim: Bool = true
     ) -> UInt64 {
         let floor = min(configured, minimumGuestMemoryBytes(for: system))
-        switch (pressure, isIdle) {
-        case (.normal, false):
+        switch (pressure, idle) {
+        case (.normal, .active):
             return configured
-        case (.normal, true):
+        case (.normal, .idle):
             return max(floor, configured * 3 / 4)
-        case (.warning, false):
+        case (.normal, .deepIdle):
+            return aggressiveIdleReclaim ? max(floor, configured / 2) : max(floor, configured * 3 / 4)
+        case (.warning, .active):
             return max(floor, configured * 70 / 100)
-        case (.warning, true):
+        case (.warning, .idle):
             return max(floor, configured * 60 / 100)
+        case (.warning, .deepIdle):
+            return aggressiveIdleReclaim ? max(floor, configured / 2) : max(floor, configured * 60 / 100)
         case (.critical, _):
             return max(floor, configured / 2)
         }
     }
+
+    static func targetMemorySize(
+        configured: UInt64, pressure: HypervisorMemoryPressure, isIdle: Bool, system: GuestOperatingSystem?
+    ) -> UInt64 {
+        targetMemorySize(
+            configured: configured, pressure: pressure, idle: isIdle ? .idle : .active, system: system)
+    }
 }
 
-// Watches macOS memory pressure and worker idle transitions, updating the balloon target (when present) and trimming
-// host-side caches (GPU staging/stream buffers, virtio-fs scratch buffers) even when the guest has no balloon driver.
+// Watches macOS memory pressure and worker idle transitions, updating the balloon target (two-stage idle: 15s -> 75%,
+// 30s deep idle -> 50% when aggressive reclaim is enabled) and trimming host-side caches (GPU staging/kept buffers,
+// virtio-fs scratch buffers) even when the guest has no balloon driver.
 final class HostMemoryReclaimer: @unchecked Sendable {
     private static let logger = Logger(subsystem: "com.osmates.OSMates", category: "hypervisor")
+    private static let maxStatsChecks = 3
 
     private struct State {
         var pressure: HypervisorMemoryPressure = .normal
         var isIdle = false
-        var isIdleSettled = false
+        var idleStage: HypervisorIdleStage = .active
+        var idleEnteredAt: DispatchTime?
         var isStopped = false
         var lastTarget: UInt64
         var idleWork: DispatchWorkItem?
+        var statsWork: DispatchWorkItem?
         var source: (any DispatchSourceMemoryPressure)?
     }
 
     let configuredMemorySize: UInt64
     let guestSystem: GuestOperatingSystem?
     private let idleDelay: DispatchTimeInterval
+    private let deepIdleDelay: DispatchTimeInterval
+    private let statsDelay: DispatchTimeInterval
     private let queue: DispatchQueue
     private let state: Mutex<State>
+    private let aggressiveIdleReclaim: @Sendable () -> Bool
     private let applyTarget: @Sendable (UInt64) -> Void
-    private let trimCaches: @Sendable (HypervisorMemoryPressure) -> Void
+    private let trimCaches: @Sendable (_ pressure: HypervisorMemoryPressure, _ aggressive: Bool) -> Void
+    private let reclaimStats: (@Sendable () -> VirtioBalloon.ReclaimStats?)?
 
     init(
         configuredMemorySize: UInt64, guestSystem: GuestOperatingSystem?,
         idleDelay: DispatchTimeInterval = .seconds(15),
+        deepIdleDelay: DispatchTimeInterval = .seconds(30),
+        statsDelay: DispatchTimeInterval = .seconds(5),
         queue: DispatchQueue = DispatchQueue(label: "com.osmates.hypervisor.memory-reclaim", qos: .utility),
+        aggressiveIdleReclaim: @escaping @Sendable () -> Bool = {
+            HypervisorMemoryPolicy.aggressiveIdleReclaimEnabled()
+        },
         applyTarget: @escaping @Sendable (UInt64) -> Void,
-        trimCaches: @escaping @Sendable (HypervisorMemoryPressure) -> Void
+        trimCaches: @escaping @Sendable (_ pressure: HypervisorMemoryPressure, _ aggressive: Bool) -> Void,
+        reclaimStats: (@Sendable () -> VirtioBalloon.ReclaimStats?)? = nil
     ) {
         self.configuredMemorySize = configuredMemorySize
         self.guestSystem = guestSystem
         self.idleDelay = idleDelay
+        self.deepIdleDelay = deepIdleDelay
+        self.statsDelay = statsDelay
         self.queue = queue
+        self.aggressiveIdleReclaim = aggressiveIdleReclaim
         self.applyTarget = applyTarget
         self.trimCaches = trimCaches
+        self.reclaimStats = reclaimStats
         state = Mutex(State(lastTarget: configuredMemorySize))
     }
 
@@ -435,25 +553,29 @@ final class HostMemoryReclaimer: @unchecked Sendable {
     }
 
     func stop() {
-        let (source, idleWork) = state.withLock { state -> ((any DispatchSourceMemoryPressure)?, DispatchWorkItem?) in
+        let (source, idleWork, statsWork) = state.withLock {
+            state -> ((any DispatchSourceMemoryPressure)?, DispatchWorkItem?, DispatchWorkItem?) in
             state.isStopped = true
             defer {
                 state.source = nil
                 state.idleWork = nil
+                state.statsWork = nil
             }
-            return (state.source, state.idleWork)
+            return (state.source, state.idleWork, state.statsWork)
         }
         idleWork?.cancel()
+        statsWork?.cancel()
         source?.cancel()
     }
 
     func handlePressure(_ pressure: HypervisorMemoryPressure) {
+        let aggressiveEnabled = aggressiveIdleReclaim()
         let action = state.withLock { state -> (target: UInt64?, trims: Bool) in
             guard !state.isStopped else { return (nil, false) }
             state.pressure = pressure
             let target = HypervisorMemoryPolicy.targetMemorySize(
-                configured: configuredMemorySize, pressure: pressure, isIdle: state.isIdleSettled,
-                system: guestSystem)
+                configured: configuredMemorySize, pressure: pressure, idle: state.idleStage,
+                system: guestSystem, aggressiveIdleReclaim: aggressiveEnabled)
             let changed = target != state.lastTarget
             if changed { state.lastTarget = target }
             return (changed ? target : nil, pressure != .normal)
@@ -465,58 +587,132 @@ final class HostMemoryReclaimer: @unchecked Sendable {
             applyTarget(target)
         }
         if action.trims {
-            trimCaches(pressure)
+            trimCaches(pressure, true)
         }
     }
 
     func setIdle(_ idle: Bool) {
         if !idle {
-            let (cancelled, target) = state.withLock { state -> (DispatchWorkItem?, UInt64?) in
-                guard !state.isStopped else { return (nil, nil) }
-                let work = state.idleWork
+            let (cancelledIdle, cancelledStats, target) = state.withLock {
+                state -> (DispatchWorkItem?, DispatchWorkItem?, UInt64?) in
+                guard !state.isStopped else { return (nil, nil, nil) }
+                let idleWork = state.idleWork
+                let statsWork = state.statsWork
                 state.idleWork = nil
+                state.statsWork = nil
                 state.isIdle = false
-                state.isIdleSettled = false
+                state.idleStage = .active
+                state.idleEnteredAt = nil
                 let target = HypervisorMemoryPolicy.targetMemorySize(
-                    configured: configuredMemorySize, pressure: state.pressure, isIdle: false, system: guestSystem)
+                    configured: configuredMemorySize, pressure: state.pressure, idle: .active, system: guestSystem)
                 let changed = target != state.lastTarget
                 if changed { state.lastTarget = target }
-                return (work, changed ? target : nil)
+                return (idleWork, statsWork, changed ? target : nil)
             }
-            cancelled?.cancel()
+            cancelledIdle?.cancel()
+            cancelledStats?.cancel()
             if let target {
                 applyTarget(target)
             }
             return
         }
-        let scheduled = state.withLock { state -> DispatchWorkItem? in
+        let scheduled = state.withLock { state -> (work: DispatchWorkItem, deadline: DispatchTime)? in
             guard !state.isStopped, !state.isIdle else { return nil }
+            let now = DispatchTime.now()
             state.isIdle = true
-            let work = DispatchWorkItem { [weak self] in self?.applyIdleSettled() }
+            state.idleEnteredAt = now
+            let work = DispatchWorkItem { [weak self] in self?.applyIdleStage(.idle) }
             state.idleWork?.cancel()
             state.idleWork = work
-            return work
+            return (work, now + idleDelay)
         }
         if let scheduled {
-            queue.asyncAfter(deadline: .now() + idleDelay, execute: scheduled)
+            queue.asyncAfter(deadline: scheduled.deadline, execute: scheduled.work)
         }
     }
 
-    private func applyIdleSettled() {
-        let action = state.withLock { state -> (target: UInt64?, pressure: HypervisorMemoryPressure)? in
+    private func applyIdleStage(_ stage: HypervisorIdleStage) {
+        let aggressiveEnabled = aggressiveIdleReclaim()
+        let action = state.withLock {
+            state -> (
+                target: UInt64?, pressure: HypervisorMemoryPressure, aggressiveTrim: Bool,
+                nextStage: (work: DispatchWorkItem, deadline: DispatchTime)?,
+                cancelledStats: DispatchWorkItem?, statsWork: DispatchWorkItem?
+            )? in
             guard !state.isStopped, state.isIdle else { return nil }
             state.idleWork = nil
-            state.isIdleSettled = true
+            state.idleStage = stage
             let target = HypervisorMemoryPolicy.targetMemorySize(
-                configured: configuredMemorySize, pressure: state.pressure, isIdle: true, system: guestSystem)
+                configured: configuredMemorySize, pressure: state.pressure, idle: stage, system: guestSystem,
+                aggressiveIdleReclaim: aggressiveEnabled)
             let changed = target != state.lastTarget
             if changed { state.lastTarget = target }
-            return (changed ? target : nil, state.pressure)
+            let aggressiveTrim = state.pressure != .normal || (stage == .deepIdle && aggressiveEnabled)
+
+            var nextStage: (DispatchWorkItem, DispatchTime)?
+            if stage == .idle {
+                let work = DispatchWorkItem { [weak self] in self?.applyIdleStage(.deepIdle) }
+                state.idleWork = work
+                nextStage = (work, (state.idleEnteredAt ?? .now()) + deepIdleDelay)
+            }
+
+            let cancelledStats = changed ? state.statsWork : nil
+            var statsWork: DispatchWorkItem?
+            if changed, reclaimStats != nil {
+                let work = DispatchWorkItem { [weak self] in
+                    self?.logSettledStats(stage: stage, target: target, previousInflated: nil, attempt: 1)
+                }
+                state.statsWork = work
+                statsWork = work
+            }
+            return (changed ? target : nil, state.pressure, aggressiveTrim, nextStage, cancelledStats, statsWork)
         }
         guard let action else { return }
+        action.cancelledStats?.cancel()
         if let target = action.target {
             applyTarget(target)
         }
-        trimCaches(action.pressure)
+        trimCaches(action.pressure, action.aggressiveTrim)
+        if let next = action.nextStage {
+            queue.asyncAfter(deadline: next.deadline, execute: next.work)
+        }
+        if let statsWork = action.statsWork {
+            queue.asyncAfter(deadline: .now() + statsDelay, execute: statsWork)
+        }
+    }
+
+    private func logSettledStats(
+        stage: HypervisorIdleStage, target: UInt64, previousInflated: Int?, attempt: Int
+    ) {
+        let active = state.withLock { state -> Bool in
+            guard !state.isStopped, state.isIdle, state.idleStage == stage else { return false }
+            state.statsWork = nil
+            return true
+        }
+        guard active, let stats = reclaimStats?() else { return }
+        let stillInflating =
+            attempt < Self.maxStatsChecks
+            && stats.targetPages > 0
+            && stats.inflatedPages > 0
+            && stats.inflatedPages < Int(stats.targetPages)
+            && previousInflated != stats.inflatedPages
+        if stillInflating {
+            let next = state.withLock { state -> DispatchWorkItem? in
+                guard !state.isStopped, state.isIdle, state.idleStage == stage else { return nil }
+                let work = DispatchWorkItem { [weak self] in
+                    self?.logSettledStats(
+                        stage: stage, target: target, previousInflated: stats.inflatedPages, attempt: attempt + 1)
+                }
+                state.statsWork = work
+                return work
+            }
+            if let next {
+                queue.asyncAfter(deadline: .now() + statsDelay, execute: next)
+                return
+            }
+        }
+        Self.logger.notice(
+            "Idle memory reclaim settled (\(stage.rawValue, privacy: .public), target \(target >> 20) MiB): inflatedPages=\(stats.inflatedPages), reclaimedHostPages=\(stats.reclaimedHostPages), reclaimedMiB=\(stats.reclaimedMiB)"
+        )
     }
 }

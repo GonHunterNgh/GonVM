@@ -122,7 +122,7 @@ struct LinkGuard: Sendable {
                 let message = DHCPMessage.parse(frame, ip), message.operation == 2,
                 message.client == guestMAC, message.transactionID == pendingDHCP,
                 macMAC == nil || parsed.source == macMAC,
-                message.serverIdentifier.map { ip.source == .v4($0) } ?? true,
+                message.serverIdentifier.map({ ip.source == .v4($0) }) ?? true,
                 case .v4(let destination) = ip.destination,
                 destination == 0xFFFF_FFFF || destination == message.yourAddress || destination == lease,
                 parsed.destination == guestMAC || parsed.destination == .broadcast
@@ -238,7 +238,7 @@ struct LinkGuard: Sendable {
     private func isClientDHCP(_ frame: UnsafeRawBufferPointer, _ ip: IPHeader) -> Bool {
         guard !ip.isFragment, !ip.hasOptions, case .v4(let source) = ip.source,
             case .udp(let udp) = ip.transport, udp.sourcePort == 68, udp.destinationPort == 67,
-            ip.destination == .v4(0xFFFF_FFFF) || gateway.map { ip.destination == .v4($0) } == true,
+            ip.destination == .v4(0xFFFF_FFFF) || gateway.map({ ip.destination == .v4($0) }) == true,
             let message = DHCPMessage.parse(frame, ip), message.operation == 1,
             message.client == guestMAC, message.yourAddress == 0,
             message.relayAddress == 0, message.hops == 0, !message.hasRelayAgentInformation,
@@ -254,7 +254,7 @@ struct LinkGuard: Sendable {
         case .v4(let value):
             if isClientDHCP(frame, ip) { return nil }
             if case .udp(let udp) = ip.transport, udp.sourcePort == 68, udp.destinationPort == 67,
-                ip.destination == .v4(0xFFFF_FFFF) || gateway.map { ip.destination == .v4($0) } == true
+                ip.destination == .v4(0xFFFF_FFFF) || gateway.map({ ip.destination == .v4($0) }) == true
             {
                 return .drop(.spoofed)
             }

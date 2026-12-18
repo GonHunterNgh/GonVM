@@ -134,7 +134,7 @@ final class CredentialRelay: DivertedConnection, @unchecked Sendable {
         }
         guard case .hostPort(_, let local)? = connection.currentPath?.localEndpoint else { return end(reset: true) }
         let admitted: @Sendable (Bool) -> Void = { [weak self] admitted in
-            queue.async { self?.admitted(admitted, connection, host: host, filter: filter) }
+            queue.async { [weak self] in self?.admitted(admitted, connection, host: host, filter: filter) }
         }
         Task {
             admitted(await filter.admitCredential(sourcePort: local.rawValue, host: host))
@@ -154,7 +154,7 @@ final class CredentialRelay: DivertedConnection, @unchecked Sendable {
         guard let filter else { return end(reset: true) }
         let queue = queue
         filter.checkHello(serverName, entry: entry, guest: guest, port: guestPort) { [weak self] passes in
-            queue?.async { self?.connectOn(passes) }
+            queue?.async { [weak self] in self?.connectOn(passes) }
         }
     }
 

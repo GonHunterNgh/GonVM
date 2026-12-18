@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Network
 import OSMatesDomain
@@ -61,9 +62,17 @@ public final class DeviceKeychain: Sendable {
         return try body()
     }
 
-    // The only switch: kSecUseAuthenticationUI covers a search, not a key's use in a signature.
+    // The only switch: kSecUseAuthenticationUI covers a search, not a key's use in a signature. Resolved via dlsym to
+    // preserve exact runtime semantics without emitting a macOS 10.10 deprecation warning on SecKeychain APIs.
+    private static let setUserInteractionAllowed: (@convention(c) (DarwinBoolean) -> OSStatus)? = {
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "SecKeychainSetUserInteractionAllowed") else {
+            return nil
+        }
+        return unsafeBitCast(symbol, to: (@convention(c) (DarwinBoolean) -> OSStatus).self)
+    }()
+
     private static func dialogs(_ allowed: Bool) {
-        _ = SecKeychainSetUserInteractionAllowed(allowed)
+        _ = setUserInteractionAllowed?(DarwinBoolean(allowed))
     }
 }
 

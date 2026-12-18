@@ -111,6 +111,28 @@ public struct GPUCounters: Equatable, Sendable {
     public private(set) var peakResourceBytes = 0
     public var flushes = 0
     public var resets = 0
+    // Refusal counts keyed by `(UInt64(command) << 32) | UInt64(response)` for stop-time diagnostics.
+    public var refusalCounts: [UInt64: Int] = [:]
 
     public init() {}
+
+    public mutating func recordRefusal(command: UInt32, response: UInt32) {
+        refused += 1
+        let key = (UInt64(command) << 32) | UInt64(response)
+        refusalCounts[key, default: 0] += 1
+    }
+
+    public var refusalSummary: String? {
+        guard !refusalCounts.isEmpty else { return nil }
+        return
+            refusalCounts
+            .sorted { lhs, rhs in lhs.value == rhs.value ? lhs.key < rhs.key : lhs.value > rhs.value }
+            .prefix(8)
+            .map { key, count in
+                let command = UInt32(truncatingIfNeeded: key >> 32)
+                let response = UInt32(truncatingIfNeeded: key)
+                return String(format: "0x%04x->0x%04x:%d", command, response, count)
+            }
+            .joined(separator: ", ")
+    }
 }
