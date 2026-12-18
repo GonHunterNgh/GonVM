@@ -341,7 +341,7 @@ extension VirtualMachineSupervisorTests {
         _ = try await runMachine(machine, in: supervisor)
         try await supervisor.report(.stopped, detail: nil, for: machine.id)
         try await eventually { await store.countings[machine.id] == 1 }
-        try await Task.sleep(for: .milliseconds(50))
+        await supervisor.waitForLayoutCount(of: machine.id)
         #expect(await store.compactions.isEmpty, "default machines count layout without auto-compacting")
 
         machine.autoCompactOnStop = true
@@ -349,7 +349,7 @@ extension VirtualMachineSupervisorTests {
         _ = try await runMachine(machine, in: supervisor)
         try await supervisor.report(.suspended, detail: nil, for: machine.id)
         try await eventually { await store.countings[machine.id] == 2 }
-        try await Task.sleep(for: .milliseconds(50))
+        await supervisor.waitForLayoutCount(of: machine.id)
         #expect(await store.compactions.isEmpty, "suspended machines keep their disk for saved memory")
 
         _ = try await runMachine(machine, in: supervisor)
@@ -374,20 +374,46 @@ extension VirtualMachineSupervisorTests {
         _ = try await runMachine(machine, in: supervisor)
         try await supervisor.report(.stopped, detail: nil, for: machine.id)
         try await eventually { await store.countings[machine.id] == 1 }
-        try await Task.sleep(for: .milliseconds(50))
+        await supervisor.waitForLayoutCount(of: machine.id)
         #expect(await store.compactions.isEmpty)
 
         defaults.set(true, forKey: VirtualMachineSupervisor.autoCompactOnStopDefaultsKey)
         #expect(VirtualMachineSupervisor.sharedAutoCompactOnStop(suiteName: suite))
 
         _ = try await runMachine(machine, in: supervisor)
+        await store.suspend(machine.id, Self.suspension)
         try await supervisor.report(.suspended, detail: nil, for: machine.id)
         try await eventually { await store.countings[machine.id] == 2 }
-        try await Task.sleep(for: .milliseconds(50))
+        await supervisor.waitForLayoutCount(of: machine.id)
         #expect(await store.compactions.isEmpty, "suspended machines keep their disk for saved memory")
+        await #expect(throws: ServiceError.machineSuspended("dev")) {
+            try await supervisor.compactDisk(named: "dev", job: JobID()) { _ in }
+        }
 
+        try await store.discardSuspension(of: machine.id)
         _ = try await runMachine(machine, in: supervisor)
         try await supervisor.report(.stopped, detail: nil, for: machine.id)
+        await supervisor.waitForLayoutCount(of: machine.id)
         try await eventually { await store.compactions == [machine.id] }
+    }
+
+    @Test func downscaledScreenshotFallsBackToAtomicCaptureOnMidCaptureResize() async throws {
+        let supervisor = makeSupervisor()
+        var spec = Fixtures.spec()
+        spec.display = DisplaySpec(width: 1024, height: 768)
+        _ = try await supervisor.start(spec)
+        _ = try await supervisor.checkIn(spec.id, worker: 7, control: control)
+        try await supervisor.report(.running, detail: nil, for: spec.id)
+
+        control.holdScreenshots()
+        let capture = Task { try await supervisor.screenshot(of: spec.id, display: 0, maxPixelSize: 512) }
+        try await eventually { control.screenshotsHeld == 1 }
+        control.showSize(width: 1920, height: 1080)
+        control.releaseScreenshots()
+
+        let shot = try await capture.value
+        #expect(shot.width == 1920 && shot.height == 1080)
+        #expect(shot.frame == control.frame)
+        #expect(control.screenshotSizes == [512, nil])
     }
 }

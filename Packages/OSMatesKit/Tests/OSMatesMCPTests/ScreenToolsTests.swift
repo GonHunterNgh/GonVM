@@ -308,20 +308,81 @@ import Testing
         let badWaitMs = try await call(
             "input_actions",
             ["vm": "alpine", "actions": [["action": "key", "text": "a"], ["action": "wait_ms", "ms": -5]]])
+        let badWaitMsFloat = try await call(
+            "input_actions",
+            ["vm": "alpine", "actions": [["action": "key", "text": "a"], ["action": "wait_ms", "ms": 1.5]]])
         let badWaitScreen = try await call(
             "input_actions",
             [
                 "vm": "alpine",
                 "actions": [["action": "key", "text": "a"], ["action": "wait_screen", "until": "never"]],
             ])
+        let badWaitTimeoutFloat = try await call(
+            "input_actions",
+            [
+                "vm": "alpine",
+                "actions": [["action": "key", "text": "a"], ["action": "wait_screen", "timeout_seconds": -0.5]],
+            ])
+        let badWaitQuietFloat = try await call(
+            "input_actions",
+            [
+                "vm": "alpine",
+                "actions": [
+                    ["action": "key", "text": "a"],
+                    ["action": "wait_screen", "until": "stable", "quiet_ms": 49.5],
+                ],
+            ])
         let badPaste = try await call(
             "input_actions",
             ["vm": "alpine", "actions": [["action": "key", "text": "a"], ["action": "paste", "text": "a\0b"]]])
-        for bad in [badWaitMs, badWaitScreen, badPaste] {
+        for bad in [badWaitMs, badWaitMsFloat, badWaitScreen, badWaitTimeoutFloat, badWaitQuietFloat, badPaste] {
             #expect(bad.isError)
             #expect(text(bad).contains("Nothing was performed."), "\(text(bad))")
         }
         #expect(control.performed.count == performedBefore)
+    }
+
+    @Test func inputActionsDropsCrossDisplayChangedRegionAndReportsWaitScreenTimeout() async throws {
+        try await startWindows(displays: 2)
+        control.nextChangedRegion = DisplayRegion(x: 5, y: 6, width: 20, height: 30)
+
+        let crossDisplay = try await call(
+            "input_actions",
+            [
+                "vm": "win",
+                "display": 0,
+                "verify": false,
+                "actions": [
+                    ["action": "left_click", "display": 1, "coordinate": [10, 10]],
+                    ["action": "wait_screen", "display": 1, "until": "changed", "timeout_seconds": 1],
+                ],
+            ])
+        #expect(crossDisplay.structuredContent?["changedRegion"] == nil)
+        #expect(!text(crossDisplay).contains("Changed region:"), "\(text(crossDisplay))")
+
+        let timedOut = try await call(
+            "input_actions",
+            [
+                "vm": "win",
+                "actions": [["action": "wait_screen", "until": "changed", "timeout_seconds": 0]],
+            ])
+        #expect(!timedOut.isError)
+        let timeouts = try #require(timedOut.structuredContent?["waitTimeouts"]?.arrayValue)
+        #expect(timeouts.count == 1)
+        #expect(text(timedOut).contains("Action 1 wait_screen timed out:"), "\(text(timedOut))")
+
+        // When screenshot: true strips structuredContent on the MCP wire, timeout details stay in text.
+        let wireTimeout = try await harness.callTool(
+            "input_actions",
+            [
+                "vm": "win",
+                "actions": [["action": "wait_screen", "until": "changed", "timeout_seconds": 0]],
+                "screenshot": true,
+                "max_long_edge": 512,
+            ])
+        #expect(wireTimeout["structuredContent"] == nil)
+        let wireText = wireTimeout["content"]?.arrayValue?.first?["text"]?.stringValue ?? ""
+        #expect(wireText.contains("Action 1 wait_screen timed out:"), "\(wireText)")
     }
 
     @Test func screenshotEncodingPassesThroughMatchingFormatAndDownscalesFast() throws {

@@ -222,24 +222,44 @@ private struct Fields {
     }
 
     func milliseconds() throws -> Duration {
-        guard let value = action["ms"]?.numberValue, value.isFinite, value >= 0, value <= 300_000 else {
-            throw ToolError("\(kind) needs ms between 0 and 300000.")
+        guard let value = action["ms"]?.intValue, (0...300_000).contains(value) else {
+            throw ToolError("\(kind) needs ms as a whole number between 0 and 300000.")
         }
-        return .milliseconds(Int64(value))
+        return .milliseconds(value)
     }
 
     func screenWait() throws -> (InputStep.ScreenWait, Duration) {
-        let seconds = action["timeout_seconds"]?.intValue ?? 5
-        guard (0...VirtualMachineToolbox.maximumWait).contains(seconds) else {
-            throw ToolError("timeout_seconds must be between 0 and \(VirtualMachineToolbox.maximumWait).")
+        let seconds: Int
+        if let raw = action["timeout_seconds"], raw != .null {
+            guard let parsed = raw.intValue, (0...VirtualMachineToolbox.maximumWait).contains(parsed) else {
+                throw ToolError(
+                    "timeout_seconds must be a whole number between 0 and \(VirtualMachineToolbox.maximumWait).")
+            }
+            seconds = parsed
+        } else {
+            seconds = 5
         }
-        switch action["until"]?.stringValue ?? "changed" {
+        let until: String
+        if let raw = action["until"], raw != .null {
+            guard let parsed = raw.stringValue else {
+                throw ToolError("until must be changed or stable.")
+            }
+            until = parsed
+        } else {
+            until = "changed"
+        }
+        switch until {
         case "changed":
             return (.changed, .seconds(seconds))
         case "stable":
-            let quiet = action["quiet_ms"]?.intValue ?? 500
-            guard (50...10_000).contains(quiet) else {
-                throw ToolError("quiet_ms must be between 50 and 10000.")
+            let quiet: Int
+            if let raw = action["quiet_ms"], raw != .null {
+                guard let parsed = raw.intValue, (50...10_000).contains(parsed) else {
+                    throw ToolError("quiet_ms must be a whole number between 50 and 10000.")
+                }
+                quiet = parsed
+            } else {
+                quiet = 500
             }
             return (.stable(quiet: .milliseconds(quiet)), .seconds(seconds))
         default:

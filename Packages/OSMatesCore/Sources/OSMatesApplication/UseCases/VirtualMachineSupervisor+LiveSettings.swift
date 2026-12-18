@@ -618,21 +618,37 @@ extension VirtualMachineSupervisor {
                 try await control.screenshot(display: display, maxPixelSize: nil)
             }
         }
-        // Overlap display metadata fetch with downscaled capture to eliminate a sequential XPC round-trip while
-        // preserving full display dimensions and a frame ID never newer than the image (ADR-0108).
-        async let stateResult = fetchDisplayStateResult(of: id, with: control, display: display)
+        // Bracket frameless downscaled captures with display state before (overlapped) and after so any
+        // mid-capture resize/epoch change is detected and retried with an atomic capture (ADR-0108).
+        async let beforeResult = fetchDisplayStateResult(of: id, with: control, display: display)
         var shot = try await answered(by: id, call: "the screenshot", within: timing.screenshotAnswer) {
             try await control.screenshot(display: display, maxPixelSize: maxPixelSize)
         }
-        if shot.frame == nil {
-            let state = try await stateResult.get()
-            shot.frame = state.frame
-            if state.width >= shot.width, state.height >= shot.height {
-                shot.width = state.width
-                shot.height = state.height
-            }
+        guard shot.frame == nil else { return shot }
+        let before = try await beforeResult.get()
+        let after = try await displayState(of: id, with: control, display: display)
+        if !before.isResizing, !after.isResizing,
+            before.frame.epoch == after.frame.epoch,
+            before.width == after.width, before.height == after.height,
+            Self.downscaledShot(shot, matches: after, maxPixelSize: maxPixelSize)
+        {
+            shot.frame = before.frame
+            shot.width = after.width
+            shot.height = after.height
+            return shot
         }
-        return shot
+        // Display resized or changed epoch while capturing the frameless thumbnail: fall back to an atomic capture.
+        return try await answered(by: id, call: "the screenshot", within: timing.screenshotAnswer) {
+            try await control.screenshot(display: display, maxPixelSize: nil)
+        }
+    }
+
+    private static func downscaledShot(_ shot: Screenshot, matches state: DisplayState, maxPixelSize: Int) -> Bool {
+        if shot.width == state.width, shot.height == state.height {
+            return true
+        }
+        let fitted = MachineThumbnail.fitted(width: state.width, height: state.height, maxPixelSize: maxPixelSize)
+        return shot.width == fitted.width && shot.height == fitted.height
     }
 
     private func fetchDisplayStateResult(

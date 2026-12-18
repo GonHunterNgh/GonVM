@@ -294,12 +294,17 @@ extension VirtualMachineToolbox {
                         inputs += 1
                         inputsAfterLastWait = true
                     }
-                    let stepResult = try await run(
+                    var stepResult = try await run(
                         step, on: machine, space: spaces[start] ?? space, display: start, options: options,
-                        frame: start == display ? pinned : nil, lastFrames: &lastFrames)
+                        frame: start == display ? pinned : nil, lastFrames: &lastFrames,
+                        actionIndex: index + 1, callDisplay: display)
                     if let wait = stepResult.displayWait, start == display {
                         lastCallDisplayWait = wait
                         inputsAfterLastWait = false
+                    }
+                    // Keep top-level changedRegion scoped to the call's display so it matches screenshot/frame_id.
+                    if start != display {
+                        stepResult.changedRegion = nil
                     }
                     output.add(stepResult)
                 }
@@ -340,6 +345,10 @@ extension VirtualMachineToolbox {
             }
             text += " \(verification)"
             fields["verification"] = try JSONValue(encoding: verification)
+        }
+        if !output.waitTimeouts.isEmpty {
+            text += " " + output.waitTimeouts.joined(separator: " ")
+            fields["waitTimeouts"] = .array(output.waitTimeouts.map(JSONValue.string))
         }
         if let region = changedRegion {
             let box = [region.x, region.y, region.x + region.width, region.y + region.height]
@@ -387,7 +396,8 @@ extension VirtualMachineToolbox {
     // `frame` is the call's display's, nil for an action on another display, which its own state checks (ADR-0226).
     private func run(
         _ step: InputStep, on machine: VirtualMachineStatus, space: CoordinateSpace, display: Int,
-        options: ScreenshotOptions, frame: FrameID?, lastFrames: inout [Int: FrameID]
+        options: ScreenshotOptions, frame: FrameID?, lastFrames: inout [Int: FrameID],
+        actionIndex: Int, callDisplay: Int
     ) async throws -> StepOutput {
         var interval: OSSignpostIntervalState?
         if step.isInput {
@@ -440,7 +450,22 @@ extension VirtualMachineToolbox {
             let wait = try await service.waitForDisplay(
                 of: machine.id, display: display, until: condition, timeout: timeout)
             lastFrames[display] = wait.state.frame
-            return StepOutput(changedRegion: wait.isSatisfied ? wait.changedRegion : nil, displayWait: wait)
+            if !wait.isSatisfied {
+                let seconds = Int(timeout.components.seconds)
+                let screenLabel = display == callDisplay ? "the screen" : "display \(display)"
+                let detail =
+                    switch (kind, wait.state.undrawn) {
+                    case (_, let undrawn?):
+                        "OSMates cannot see \(screenLabel): \(undrawn)"
+                    case (.changed, nil):
+                        "\(screenLabel) did not change within \(seconds) seconds (frame_id \(wait.state.frame))."
+                    case (.stable, nil):
+                        "\(screenLabel) kept changing for \(seconds) seconds (frame_id \(wait.state.frame))."
+                    }
+                return StepOutput(
+                    displayWait: wait, waitTimeouts: ["Action \(actionIndex) wait_screen timed out: \(detail)"])
+            }
+            return StepOutput(changedRegion: wait.changedRegion, displayWait: wait)
         case .atPointer(let action):
             guard let pointer = try await service.displayState(of: machine.id, display: display).pointer else {
                 throw ToolError("The pointer has not been placed yet; give the action a coordinate.")
@@ -549,15 +574,17 @@ struct StepOutput {
     var screenshots: [JSONValue] = []
     var changedRegion: DisplayRegion?
     var displayWait: DisplayWait?
+    var waitTimeouts: [String] = []
 
     init(
         content: [MCPToolResult.Content] = [], cursor: (x: Int, y: Int)? = nil,
-        changedRegion: DisplayRegion? = nil, displayWait: DisplayWait? = nil
+        changedRegion: DisplayRegion? = nil, displayWait: DisplayWait? = nil, waitTimeouts: [String] = []
     ) {
         self.content = content
         self.cursor = cursor
         self.changedRegion = changedRegion
         self.displayWait = displayWait
+        self.waitTimeouts = waitTimeouts
     }
 
     init(_ screenshot: MCPToolResult) {
@@ -571,6 +598,7 @@ struct StepOutput {
         screenshots += other.screenshots
         changedRegion = other.changedRegion ?? changedRegion
         displayWait = other.displayWait ?? displayWait
+        waitTimeouts += other.waitTimeouts
     }
 }
 

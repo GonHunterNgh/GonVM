@@ -137,6 +137,7 @@ public enum ToolOutputs {
                 [
                     "performed": .unsigned, "verification": try parts.plain(Verification.self),
                     "changedRegion": Self.box,
+                    "waitTimeouts": .array(.string),
                     "cursor": .object(["x": .integer, "y": .integer], required: ["x", "y"]),
                     "screenshots": .array(Self.screenshot),
                 ], required: ["performed"])

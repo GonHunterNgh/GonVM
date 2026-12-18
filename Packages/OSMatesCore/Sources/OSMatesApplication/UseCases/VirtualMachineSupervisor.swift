@@ -339,6 +339,7 @@ public actor VirtualMachineSupervisor {
     // (ADR-0053).
     private var layouts: [VirtualMachineID: DiskLayout] = [:]
     private var layoutCounts: [VirtualMachineID: UUID] = [:]
+    private var layoutTasks: [VirtualMachineID: (id: UUID, task: Task<Void, Never>)] = [:]
     // Machines whose disk a job compacts or grows, with the job, machines being reverted, and machines a delete holds
     // until it trashes them: each refuses the others' work.
     var compacting: [VirtualMachineID: JobID] = [:]
@@ -3096,6 +3097,9 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             if isActive(machine.id) || waitingStatus(of: machine) != nil {
                 throw ServiceError.compactingRunningMachine(machine.name)
             }
+            if let refusal = await suspendedRefusal(of: machine) {
+                throw refusal
+            }
             try await refuseHeldElsewhere(machine)
             if templating.contains(machine.id) {
                 throw ServiceError.machineIsTemplate(machine.name)
@@ -3447,7 +3451,12 @@ extension VirtualMachineSupervisor: VirtualMachineService {
         guard !machine.isEphemeral, layoutCounts[machine.id] == nil else { return }
         let count = UUID()
         layoutCounts[machine.id] = count
-        Task {
+        let task = Task {
+            defer {
+                if layoutTasks[machine.id]?.id == count {
+                    layoutTasks[machine.id] = nil
+                }
+            }
             if await runs(machine) {
                 if layoutCounts[machine.id] == count {
                     layoutCounts[machine.id] = nil
@@ -3466,9 +3475,20 @@ extension VirtualMachineSupervisor: VirtualMachineService {
             if autoCompact, let layout,
                 DiskCompactionPolicy.shouldAutoCompact(extentCount: layout.extents),
                 !machine.isTemplate, !isActive(machine.id), !keptPlaces.contains(machine.id),
-                compacting[machine.id] == nil, (try? refuseWhileBusy(machine.id, name: machine.name)) != nil
+                compacting[machine.id] == nil, (try? refuseWhileBusy(machine.id, name: machine.name)) != nil,
+                await !isSuspended(machine)
             {
                 _ = try? await compactDisk(named: machine.id.description, job: JobID(), progress: { _ in })
+            }
+        }
+        layoutTasks[machine.id] = (count, task)
+    }
+
+    func waitForLayoutCount(of id: VirtualMachineID) async {
+        while let current = layoutTasks[id] {
+            await current.task.value
+            if layoutTasks[id]?.id == current.id {
+                break
             }
         }
     }
