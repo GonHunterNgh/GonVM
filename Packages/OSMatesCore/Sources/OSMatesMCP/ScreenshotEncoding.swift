@@ -24,9 +24,41 @@ enum ScreenshotEncoding {
     static func encode(_ screenshot: Screenshot, maxLongEdge: Int, format: Format, region: DisplayRegion? = nil)
         throws -> Encoded
     {
-        guard let source = CGImageSourceCreateWithData(screenshot.png as CFData, nil),
-            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
-        else { throw EncodingError.unreadable }
+        let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(screenshot.png as CFData, sourceOptions) else {
+            throw EncodingError.unreadable
+        }
+        if region == nil,
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let pixelWidth = (properties[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
+            let pixelHeight = (properties[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
+            pixelWidth > 0, pixelHeight > 0
+        {
+            let longEdge = max(pixelWidth, pixelHeight)
+            // Zero-decode pass-through when bytes already match the requested format and fit maxLongEdge.
+            if longEdge <= maxLongEdge,
+                let sourceType = CGImageSourceGetType(source) as String?,
+                sourceType == format.type.identifier
+            {
+                return Encoded(data: screenshot.png, width: pixelWidth, height: pixelHeight)
+            }
+            // Fast ImageIO thumbnail decode skips full-res RGBA decode + CGContext redraw when downscaling.
+            if longEdge > maxLongEdge {
+                let thumbnailOptions: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceThumbnailMaxPixelSize: maxLongEdge,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceShouldCacheImmediately: false,
+                    kCGImageSourceShouldCache: false,
+                ]
+                if let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions as CFDictionary) {
+                    return try finalize(thumbnail, format: format)
+                }
+            }
+        }
+        guard let image = CGImageSourceCreateImageAtIndex(source, 0, sourceOptions) else {
+            throw EncodingError.unreadable
+        }
         return try encode(cgImage: image, maxLongEdge: maxLongEdge, format: format, region: region)
     }
 
@@ -60,13 +92,17 @@ enum ScreenshotEncoding {
             output = scaled
         }
 
+        return try finalize(output, format: format)
+    }
+
+    private static func finalize(_ output: CGImage, format: Format) throws -> Encoded {
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(data, format.type.identifier as CFString, 1, nil)
         else { throw EncodingError.unwritable }
         let properties = [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary
         CGImageDestinationAddImage(destination, output, format == .jpeg ? properties : nil)
         guard CGImageDestinationFinalize(destination) else { throw EncodingError.unwritable }
-        return Encoded(data: data as Data, width: width, height: height)
+        return Encoded(data: data as Data, width: output.width, height: output.height)
     }
 
     enum EncodingError: Error, CustomStringConvertible {

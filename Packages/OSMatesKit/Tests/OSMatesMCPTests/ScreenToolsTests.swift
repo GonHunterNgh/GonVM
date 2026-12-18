@@ -233,4 +233,118 @@ import Testing
             region: DisplayRegion(x: 50, y: 25, width: 120, height: 60))
         #expect(cropped.width == 120 && cropped.height == 60 && !cropped.data.isEmpty)
     }
+
+    @Test func inputActionsChainsMultiStepMacroWithWaitScreenAndScreenshot() async throws {
+        try await startMachine()
+        control.nextChangedRegion = DisplayRegion(x: 10, y: 20, width: 100, height: 80)
+
+        let result = try await call(
+            "input_actions",
+            [
+                "vm": "alpine",
+                "actions": [
+                    ["action": "left_click", "coordinate": [50, 60]],
+                    ["action": "wait_ms", "ms": 0],
+                    ["action": "wait_screen", "until": "changed", "timeout_seconds": 1],
+                    ["action": "paste", "text": "xin chao", "press_enter": true],
+                    ["action": "wait_screen", "until": "stable", "quiet_ms": 50, "timeout_seconds": 1],
+                    ["action": "key", "text": "Escape"],
+                ],
+                "screenshot": true,
+                "max_long_edge": 512,
+            ])
+
+        #expect(
+            control.performed == [
+                .click(at: DisplayPoint(x: 50, y: 60), button: .left, count: 1, modifiers: []),
+                .paste("xin chao"),
+                .press(Keystroke(.return)),
+                .press(Keystroke(.escape)),
+            ])
+        let fields = try #require(result.structuredContent)
+        #expect(fields["performed"] == 6)
+        #expect(fields["changedRegion"] == [10, 20, 110, 100])
+        #expect(fields["screenshots"]?.arrayValue?.first?["width"] == 512)
+        #expect(text(result).contains("Changed region: [10, 20, 110, 100]."), "\(text(result))")
+        #expect(text(result).contains("512 x 384 pixels"), "\(text(result))")
+
+        // Over MCP wire, structuredContent is stripped beside an image so changedRegion must remain in text.
+        control.nextChangedRegion = DisplayRegion(x: 4, y: 8, width: 40, height: 32)
+        let wire = try await harness.callTool(
+            "input_actions",
+            [
+                "vm": "alpine",
+                "actions": [["action": "left_click", "coordinate": [12, 16]]],
+                "screenshot": true,
+                "max_long_edge": 512,
+            ])
+        #expect(wire["content"]?.arrayValue?.contains { $0["type"] == "image" } == true)
+        #expect(wire["structuredContent"] == nil)
+        let wireText = wire["content"]?.arrayValue?.first?["text"]?.stringValue ?? ""
+        #expect(wireText.contains("Changed region: [4, 8, 44, 40]."), "\(wireText)")
+    }
+
+    @Test func inputActionsWaitScreenSkipsRedundantVerifyWaitAndValidatesArguments() async throws {
+        try await startMachine()
+        let waitsBefore = control.displayWaits.count
+        control.nextChangedRegion = DisplayRegion(x: 1, y: 2, width: 30, height: 40)
+
+        let result = try await call(
+            "input_actions",
+            [
+                "vm": "alpine",
+                "actions": [
+                    ["action": "left_click", "coordinate": [20, 30]],
+                    ["action": "wait_screen", "until": "changed", "timeout_seconds": 1],
+                ],
+            ])
+
+        #expect(control.displayWaits.count - waitsBefore == 1)
+        let fields = try #require(result.structuredContent)
+        #expect(fields["verification"]?["status"] == "verified")
+        #expect(fields["changedRegion"] == [1, 2, 31, 42])
+
+        let performedBefore = control.performed.count
+        let badWaitMs = try await call(
+            "input_actions",
+            ["vm": "alpine", "actions": [["action": "key", "text": "a"], ["action": "wait_ms", "ms": -5]]])
+        let badWaitScreen = try await call(
+            "input_actions",
+            [
+                "vm": "alpine",
+                "actions": [["action": "key", "text": "a"], ["action": "wait_screen", "until": "never"]],
+            ])
+        let badPaste = try await call(
+            "input_actions",
+            ["vm": "alpine", "actions": [["action": "key", "text": "a"], ["action": "paste", "text": "a\0b"]]])
+        for bad in [badWaitMs, badWaitScreen, badPaste] {
+            #expect(bad.isError)
+            #expect(text(bad).contains("Nothing was performed."), "\(text(bad))")
+        }
+        #expect(control.performed.count == performedBefore)
+    }
+
+    @Test func screenshotEncodingPassesThroughMatchingFormatAndDownscalesFast() throws {
+        let shot = try VirtualMachineToolboxTests.png(width: 1024, height: 768)
+
+        let pngPass = try ScreenshotEncoding.encode(shot, maxLongEdge: 1280, format: .png)
+        #expect(pngPass.width == 1024 && pngPass.height == 768)
+        #expect(pngPass.data == shot.png)
+
+        let jpegScaled = try ScreenshotEncoding.encode(shot, maxLongEdge: 512, format: .jpeg)
+        #expect(jpegScaled.width == 512 && jpegScaled.height == 384 && !jpegScaled.data.isEmpty)
+
+        let jpegShot = Screenshot(png: jpegScaled.data, width: 1024, height: 768)
+        let jpegPass = try ScreenshotEncoding.encode(jpegShot, maxLongEdge: 1280, format: .jpeg)
+        #expect(jpegPass.width == 512 && jpegPass.height == 384)
+        #expect(jpegPass.data == jpegScaled.data)
+
+        let pngScaled = try ScreenshotEncoding.encode(shot, maxLongEdge: 512, format: .png)
+        #expect(pngScaled.width == 512 && pngScaled.height == 384 && !pngScaled.data.isEmpty)
+
+        #expect(throws: ScreenshotEncoding.EncodingError.unreadable) {
+            _ = try ScreenshotEncoding.encode(
+                Screenshot(png: Data([1, 2, 3]), width: 10, height: 10), maxLongEdge: 512, format: .jpeg)
+        }
+    }
 }

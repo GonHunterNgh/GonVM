@@ -613,12 +613,19 @@ extension VirtualMachineSupervisor {
 
     public func screenshot(of id: VirtualMachineID, display: Int, maxPixelSize: Int?) async throws -> Screenshot {
         let control = try await machineShowingItsScreen(id, display: display)
+        guard let maxPixelSize else {
+            return try await answered(by: id, call: "the screenshot", within: timing.screenshotAnswer) {
+                try await control.screenshot(display: display, maxPixelSize: nil)
+            }
+        }
+        // Overlap display metadata fetch with downscaled capture to eliminate a sequential XPC round-trip while
+        // preserving full display dimensions and a frame ID never newer than the image (ADR-0108).
+        async let stateResult = fetchDisplayStateResult(of: id, with: control, display: display)
         var shot = try await answered(by: id, call: "the screenshot", within: timing.screenshotAnswer) {
             try await control.screenshot(display: display, maxPixelSize: maxPixelSize)
         }
-        // Preserve full display dimensions and frame ID when the worker downscaled the image bytes.
-        if maxPixelSize != nil, shot.frame == nil {
-            let state = try await displayState(of: id, with: control, display: display)
+        if shot.frame == nil {
+            let state = try await stateResult.get()
             shot.frame = state.frame
             if state.width >= shot.width, state.height >= shot.height {
                 shot.width = state.width
@@ -626,6 +633,16 @@ extension VirtualMachineSupervisor {
             }
         }
         return shot
+    }
+
+    private func fetchDisplayStateResult(
+        of id: VirtualMachineID, with control: any MachineControl, display: Int
+    ) async -> Result<DisplayState, any Error> {
+        do {
+            return .success(try await displayState(of: id, with: control, display: display))
+        } catch {
+            return .failure(error)
+        }
     }
 
     public func displayState(of id: VirtualMachineID, display: Int) async throws -> DisplayState {

@@ -3,10 +3,16 @@ import OSMatesDomain
 
 // One step of an `input_actions` call, in display pixels.
 enum InputStep: Equatable {
+    enum ScreenWait: Equatable {
+        case changed
+        case stable(quiet: Duration)
+    }
+
     case perform([InputAction])
     // Keys and modifiers held down for a while, then let up.
     case hold([Key], Duration)
     case wait(Duration)
+    case waitScreen(ScreenWait, timeout: Duration)
     // A press, a click or a scroll where the pointer already is.
     case atPointer(PointerAction)
     case cursorPosition
@@ -15,7 +21,7 @@ enum InputStep: Equatable {
     var isInput: Bool {
         switch self {
         case .perform, .hold, .atPointer: true
-        case .wait, .cursorPosition, .screenshot: false
+        case .wait, .waitScreen, .cursorPosition, .screenshot: false
         }
     }
 
@@ -25,7 +31,7 @@ enum InputStep: Equatable {
         case .perform(let actions): actions
         case .hold(let keys, _): keys.map(InputAction.keyDown) + keys.map(InputAction.keyUp)
         case .atPointer(let action): [action.action(at: DisplayPoint(x: 0, y: 0))]
-        case .wait, .cursorPosition, .screenshot: []
+        case .wait, .waitScreen, .cursorPosition, .screenshot: []
         }
     }
 }
@@ -52,10 +58,10 @@ enum PointerAction: Equatable {
 enum InputVocabulary {
     static let actions = [
         "key", "keypress", "hotkey", "key_combination", "press_key", "key_down", "key_up", "hold_key", "type",
-        "type_text_at", "mouse_move", "move", "hover_at", "left_click", "right_click", "middle_click", "double_click",
-        "triple_click", "click", "click_at", "left_mouse_down", "left_mouse_up", "mouse_down", "mouse_up",
-        "left_click_drag", "drag", "drag_and_drop", "scroll", "scroll_at", "scroll_document", "wait", "wait_5_seconds",
-        "cursor_position", "screenshot", "take_screenshot", "zoom",
+        "paste", "type_text_at", "mouse_move", "move", "hover_at", "left_click", "right_click", "middle_click",
+        "double_click", "triple_click", "click", "click_at", "left_mouse_down", "left_mouse_up", "mouse_down",
+        "mouse_up", "left_click_drag", "drag", "drag_and_drop", "scroll", "scroll_at", "scroll_document", "wait",
+        "wait_ms", "wait_screen", "wait_5_seconds", "cursor_position", "screenshot", "take_screenshot", "zoom",
     ]
     // The actions whose coordinates are read against the display: a pointer action or a zoom (ADR-0108).
     static let displayActions: Set<String> = [
@@ -101,6 +107,10 @@ enum InputVocabulary {
             return [
                 .perform([.type(try fields.text())] + (fields.bool("press_enter") ? [.press(Keystroke(.return))] : []))
             ]
+        case "paste":
+            let paste = InputAction.paste(try fields.text())
+            try paste.validate()
+            return [.perform([paste] + (fields.bool("press_enter") ? [.press(Keystroke(.return))] : []))]
         case "type_text_at":
             let point = try fields.point()
             var actions: [InputAction] = [.click(at: point, button: .left, count: 1, modifiers: [])]
@@ -140,7 +150,15 @@ enum InputVocabulary {
             }
             return [try fields.optionalPoint().map { .perform([scroll.action(at: $0)]) } ?? .atPointer(scroll)]
         case "wait":
+            if action["duration"] == nil, action["seconds"] == nil, action["ms"] != nil {
+                return [.wait(try fields.milliseconds())]
+            }
             return [.wait(try fields.duration(default: 1))]
+        case "wait_ms":
+            return [.wait(try fields.milliseconds())]
+        case "wait_screen":
+            let (kind, timeout) = try fields.screenWait()
+            return [.waitScreen(kind, timeout: timeout)]
         case "wait_5_seconds":
             return [.wait(.seconds(5))]
         case "cursor_position":
@@ -199,8 +217,34 @@ private struct Fields {
 
     func duration(default seconds: Double) throws -> Duration {
         let value = action["duration"]?.numberValue ?? action["seconds"]?.numberValue ?? seconds
-        guard value >= 0, value <= 300 else { throw ToolError("\(kind) lasts 0 to 300 seconds.") }
+        guard value.isFinite, value >= 0, value <= 300 else { throw ToolError("\(kind) lasts 0 to 300 seconds.") }
         return .milliseconds(Int64(value * 1000))
+    }
+
+    func milliseconds() throws -> Duration {
+        guard let value = action["ms"]?.numberValue, value.isFinite, value >= 0, value <= 300_000 else {
+            throw ToolError("\(kind) needs ms between 0 and 300000.")
+        }
+        return .milliseconds(Int64(value))
+    }
+
+    func screenWait() throws -> (InputStep.ScreenWait, Duration) {
+        let seconds = action["timeout_seconds"]?.intValue ?? 5
+        guard (0...VirtualMachineToolbox.maximumWait).contains(seconds) else {
+            throw ToolError("timeout_seconds must be between 0 and \(VirtualMachineToolbox.maximumWait).")
+        }
+        switch action["until"]?.stringValue ?? "changed" {
+        case "changed":
+            return (.changed, .seconds(seconds))
+        case "stable":
+            let quiet = action["quiet_ms"]?.intValue ?? 500
+            guard (50...10_000).contains(quiet) else {
+                throw ToolError("quiet_ms must be between 50 and 10000.")
+            }
+            return (.stable(quiet: .milliseconds(quiet)), .seconds(seconds))
+        default:
+            throw ToolError("until must be changed or stable.")
+        }
     }
 
     // A point as [x, y] in `coordinate`, or as `x` and `y`.

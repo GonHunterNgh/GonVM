@@ -136,6 +136,7 @@ public enum ToolOutputs {
             root = .object(
                 [
                     "performed": .unsigned, "verification": try parts.plain(Verification.self),
+                    "changedRegion": Self.box,
                     "cursor": .object(["x": .integer, "y": .integer], required: ["x", "y"]),
                     "screenshots": .array(Self.screenshot),
                 ], required: ["performed"])

@@ -445,6 +445,14 @@ public actor VirtualMachineSupervisor {
     // The machines' egress logs and their folder, purged once a day (ADR-0086 decision 16).
     private var egressLogs: (log: any EgressLog, folder: URL)?
     private var egressPurge: Task<Void, Never>?
+    private let autoCompactPreference: @Sendable () -> Bool
+
+    public static let autoCompactOnStopDefaultsKey = "AutoCompactOnStop"
+    public static let sharedDefaultsSuiteName = "com.osmates.OSMates"
+
+    public static func sharedAutoCompactOnStop(suiteName: String = sharedDefaultsSuiteName) -> Bool {
+        UserDefaults(suiteName: suiteName)?.bool(forKey: autoCompactOnStopDefaultsKey) == true
+    }
 
     static let retainedEvents = 2000
     // Also how long an installation's worker waits for a daemon that takes it back (ADR-0063).
@@ -472,7 +480,8 @@ public actor VirtualMachineSupervisor {
         editions: Editions = .everything,
         policy: OrganizationPolicy = .unmanaged,
         networkRecords: (any NetworkRecordStore)? = nil,
-        releases: ReleaseCheck? = nil
+        releases: ReleaseCheck? = nil,
+        autoCompactPreference: @escaping @Sendable () -> Bool = { VirtualMachineSupervisor.sharedAutoCompactOnStop() }
     ) {
         self.networkRecords = networkRecords
         self.releases = releases
@@ -481,6 +490,7 @@ public actor VirtualMachineSupervisor {
         self.credentials = credentials
         self.systems = systems
         self.rosettaAvailability = rosettaAvailability
+        self.autoCompactPreference = autoCompactPreference
         self.build = build
         self.gate = gate
         self.audit = audit
@@ -3481,7 +3491,8 @@ extension VirtualMachineSupervisor: VirtualMachineService {
 
     private func countLayoutAfterStop(of id: VirtualMachineID, cleanStop: Bool) async {
         guard let machine = try? await library.machines().first(where: { $0.id == id }) else { return }
-        countLayout(of: machine, autoCompact: cleanStop && machine.compactsDiskAfterStop)
+        let autoCompact = cleanStop && (machine.compactsDiskAfterStop || autoCompactPreference())
+        countLayout(of: machine, autoCompact: autoCompact)
     }
 
     // Throws once cancelled: a cancelled revert or delete neither waits out the stop nor goes on after it (ADR-0072).
