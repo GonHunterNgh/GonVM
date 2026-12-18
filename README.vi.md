@@ -20,99 +20,85 @@
   <img src="https://img.shields.io/badge/Build-0%20Warnings%20%C2%B7%203%2C293%20Tests-16A34A.svg" alt="0 Warnings and 3293 Tests">
 </p>
 
-> **Ghi chú dự án:** **GON VM** (`GonVM`) là bản fork mã nguồn mở độc lập phát triển từ nhân ảo hóa [OSMates](https://github.com/osmates/osmates) theo giấy phép [MIT](LICENSE). Đây **không** phải ứng dụng OSMates chính thức và không liên kết với TablePro.
-
-Chạy **Windows 11 ARM64**, **Linux**, và **macOS** trực tiếp trên chip Apple Silicon — tối ưu để máy Mac mát khi chạy nền, cho phép AI điều khiển Windows hoàn toàn ẩn mà không cướp chuột hay cửa sổ, và miễn phí 100% không thuê bao hằng năm.
+Chạy **Windows 11 ARM64**, **Linux**, và **macOS** trực tiếp trên chip Apple Silicon — tối ưu để máy Mac mát khi chạy nền, cho phép AI điều khiển Windows hoàn toàn ẩn mà không cướp chuột hay cửa sổ, và miễn phí 100% theo giấy phép MIT.
 
 ---
 
-## Điểm khác biệt nhìn thấy ngay
+## Điểm nổi bật
 
-| **~3% CPU khi chạy nền** | **Tự trả lại 4 GB RAM** | **Chạy ẩn 100% cho AI** | **Miễn phí · MIT** |
+| **~3.1% CPU khi chạy nền** | **Tự trả lại tới 4 GB RAM** | **Chạy ẩn 100% cho AI** | **Miễn phí · MIT** |
 |---|---|---|---|
-| Giảm **65 lần** tải CPU khi Windows 11 để nền (`~202% → 3.1%`), máy Mac mát và đỡ hao pin. | Máy ảo 8 GB tự nhả tới **4 GB RAM** về lại cho macOS sau 30 giây rảnh, mở lên là trả lại RAM ngay. | AI tự bật máy, tự đăng nhập Windows bằng Keychain và thao tác ngầm — **0 cửa sổ, 0 icon Dock, 0 cướp focus**. | Không thu phí hằng năm, mở đủ snapshot/CLI, tự build cài đặt trên máy không cần Apple Developer ID. |
+| Khi Windows 11 chạy nền ẩn, máy ảo chỉ dùng **`~3.1%` CPU host** với `0` idle wakeup/giây — máy Mac mát và đỡ hao pin. | Máy ảo Windows 11 cấu hình 8 GB tự trả tối đa **4 GB RAM** về cho macOS sau 30 giây rảnh (khi bật VirtIO Balloon) và cấp lại ngay khi mở cửa sổ. | AI tự khởi động, tự đăng nhập Windows qua macOS Keychain và thao tác ngầm — **0 cửa sổ, 0 icon Dock, 0 cướp focus**. | Không thuê bao hằng năm, đầy đủ snapshot/CLI/MCP, tự build cài đặt tại máy không cần tài khoản Apple Developer trả phí. |
 
 ---
 
-## Hiệu quả thực tế (Đo trực tiếp trên Apple M5)
+## Quá trình thực thi & Số liệu đo thực tế
 
-Đo trên **Apple M5 · 24 GB Unified Memory · macOS 27.2.1** với **Windows 11 Pro 26H2 ARM64** (4 vCPU / 8 GB RAM):
+Ghi nhận trực tiếp theo đúng vòng đời một phiên sử dụng **Windows 11 Pro 26H2 ARM64** (4 vCPU / 8 GB RAM, bật tăng tốc 3D Metal) trên **Apple M5 · 24 GB Unified Memory**:
 
-| Điều bạn cảm nhận trực tiếp | Trước tối ưu (Bản gốc) | Trên GON VM | Kết quả thực tế |
-|---|---:|---:|---|
-| **Tải CPU khi Windows 11 chạy nền** | `~202%` (máy nóng, hao pin nhanh) | **`3.1%`** (`0` idle wakeup/giây) | **Nhẹ gấp 65×** — mở VM cả ngày vẫn êm |
-| **RAM trả lại cho macOS khi VM rảnh (VM 8 GB)** | `0 GB` (ôm cứng 8.1 GB RAM) | **Trả lại `4.0 GB`** (`2 GB` sau 15s → `4 GB` sau 30s) | **Giảm 50% RAM giữ cứng** lúc không dùng |
-| **Bộ nhớ đồ họa 3D khi cửa sổ đang ẩn** | `487 MB` (20 tiến trình GPU nền) | **`~1.2 MB`** (`0%` CPU) | **Giảm >99% VRAM/RAM đồ họa nền** |
-| **Lỗi ẩn đốt CPU sau khi AI đọc nút Windows** | `102–179%` CPU suốt 9 phút liên tục | **`~0%`** (chỉ tốn `0.06s` CPU) | **Chấm dứt hẳn** tình trạng máy đột nhiên nóng |
-| **Khởi động ẩn & tự đăng nhập Windows** | Mở tay & gõ mật khẩu mỗi lần | **`27 giây` boot + `11 giây` tự login Keychain** | Không cần chạm tay, không lưu mật khẩu trần |
-| **Tốc độ AI nhìn màn hình & đọc giao diện** | Nén ảnh `23.5 ms` + gọi rời từng bước | **Nén ảnh `3.2 ms`** (**nhanh gấp 7.4×**) · đọc UI **`62 ms`** | AI thao tác mượt, giảm hẳn độ trễ |
+| Giai đoạn sử dụng | Cách GON VM vận hành thực tế | Số liệu đo được |
+|---|---|---|
+| **1. Khởi động ẩn (Stealth Cold Boot)** | Khởi chạy ở chế độ `.accessory` (không bật cửa sổ, không nhảy Dock, không cướp focus), giữ toàn bộ hiệu năng CPU tới khi guest agent kết nối xong. | **`27 giây`** từ lúc tắt hoàn toàn tới khi agent sẵn sàng |
+| **2. Đăng nhập tự động (Keychain)** | Tự nhập mật khẩu vào màn hình khóa từ macOS Keychain (`gonvm.vm.password`), không lưu mật khẩu trần trong prompt hay file cấu hình. | **`11 giây`** vào thẳng màn hình Desktop |
+| **3. Đang thao tác & AI điều khiển** | Nén ảnh trực tiếp `CGImage` → JPEG, đọc cây giao diện Windows UIA theo lô (`TreeScope_Children`), gộp chuỗi click/gõ/chờ/chụp trong 1 lượt gọi MCP. Click hoặc cuộn chuột nhầm vào cửa sổ VM không làm dừng agent (`⌘⇧C` Explicit Take Control). | **`3.2 ms`** nén ảnh · **`62 ms`** đọc UI Windows · **`~0%`** spin sau khi đọc UI |
+| **4. Chạy nền nhẹ (Sau 15 giây rảnh)** | Khi cửa sổ ẩn và không có agent hay âm thanh hoạt động: tự bỏ `.latencyCritical`, giãn `TimerWake` (`32–250 ms`), hạ QoS vCPU và kích hoạt thu hồi RAM nấc 1 (`75%`). | Trả **`2.0 GB` RAM** về macOS · CPU hạ về **`~3.1%`** (`IDLEW = 0`) |
+| **5. Ẩn sâu (Sau 30 giây rảnh)** | Kích hoạt thu hồi RAM nấc 2 (`50%` khi bật `VirtIO Balloon` + driver `virtio-win` trong Windows) và giải phóng bộ đệm GPU không dùng. Khi bạn mở lại cửa sổ hoặc gọi agent, CPU và RAM khôi phục 100% ngay lập tức. | Trả **`4.0 GB` RAM** (`4,095 MiB`) · GPU render server còn **`~1.2 MB`** (giảm `96.8%` bộ nhớ đồ họa unmapped) |
+| **6. Tắt máy & Snapshot APFS CoW** | Tắt sạch qua ACPI; snapshot APFS Copy-on-Write tức thời (`0 GB` chênh lệch ban đầu), tự xoay vòng mỗi ngày giữ 5 bản gần nhất, tùy chọn tự compact đĩa khi phân mảnh. | **`12–14 giây`** tắt máy sạch |
+
+*Lưu ý: Số liệu đo trên máy test Apple M5 chạy Windows 11 Pro 26H2 ARM64; kết quả thực tế có thể thay đổi tùy cấu hình phần cứng, phiên bản macOS/Windows và ứng dụng đang mở trong máy ảo.*
 
 <details>
-<summary><strong>Chi tiết kỹ thuật &amp; Micro-Benchmarks (3,293 bài test · 0 compiler warning)</strong></summary>
+<summary><strong>Thông số kỹ thuật &amp; Micro-Benchmarks (3,293 bài test · 0 compiler warning)</strong></summary>
 
-Đo bằng [`scripts/test/benchmark-fork.sh`](scripts/test/benchmark-fork.sh) (`Swift 6.4.2 release`). Bảng đầy đủ nằm tại [`reports/benchmark-fork.md`](reports/benchmark-fork.md).
+Đo bằng [`scripts/test/benchmark-fork.sh`](scripts/test/benchmark-fork.sh) (`Swift 6.4.2 release`). Báo cáo chi tiết nằm tại [`reports/benchmark-fork.md`](reports/benchmark-fork.md).
 
-- **Log thu hồi RAM thực tế trên Windows 11:** `Idle memory reclaim settled (deepIdle, target 4096 MiB): inflatedPages=1048576, reclaimedHostPages=262092, reclaimedMiB=4095`; bộ nhớ graphics unmapped giảm `41 MB → 1.05 MB` (`-96.8%`); `virgl_render_server` còn `1,184 KB`; `osmatesd` `18 MB`.
-- **Nén ảnh chụp màn hình (`2560×1440`, 20 lần):** `23.52 ms` (nén PNG → giải mã → JPEG) → **`3.19 ms`** (trực tiếp `CGImage` → JPEG), **nhanh gấp `7.37×`** (`60,354 B`).
-- **Quét vùng màn hình đổi (`FrameDiffBox`, `3416×1972` BGRA):** **`1.11 ms`** (`160×96@(800,384)`, chỉ `0.228%` khung hình).
-- **Cache OCR (`OCRFrameCache`, 10,000 lượt đọc):** **`0.020 µs`** (`20 ns`) thay vì chạy lại Vision OCR (`80–250 ms`).
-- **Ghi file nguyên tử (`16 MiB`, kiểm tra SHA-256):** **`5.32 ms`** (`3,009.4 MiB/s`), chống lỗi khóa file Defender (`FILE_SHARE_READ | WRITE | DELETE`).
-- **Kiểm thử tự động:** **0 compiler warning** trên cả 6 target Release; **2,467 / 2,467** Swift tests (235 suites), **826 / 826** Rust guest-agent tests, **216 / 216** schema checks, payload 47 MCP tools gọn trong `53,737 / 64,000 B`.
+- **Log thu hồi RAM & GPU ở trạng thái ẩn sâu:** `Idle memory reclaim settled (deepIdle, target 4096 MiB): inflatedPages=1048576, reclaimedHostPages=262092, reclaimedMiB=4095`; bộ nhớ graphics unmapped `41 MB → 1.05 MB` (`-96.8%`); `virgl_render_server` `1,184 KB`; daemon `18 MB`; tiến trình UIA resident sau `+70s` rảnh chỉ tiêu tốn `0.0625s` CPU.
+- **Nén ảnh màn hình trực tiếp (`2560×1440`, 20 lượt):** **`3.19 ms`** (`60,354 B` JPEG, so với `23.52 ms` khi qua trung gian PNG).
+- **Quét vùng thay đổi (`FrameDiffBox`, `3416×1972` BGRA):** **`1.11 ms`** (`160×96@(800,384)`, `0.228%` diện tích khung hình).
+- **Cache OCR (`OCRFrameCache`, 10,000 lượt truy vấn):** **`0.020 µs`** (`20 ns`) so với `80–250 ms` mỗi lần chạy Vision OCR.
+- **Ghi file nguyên tử (`16 MiB`, kiểm tra SHA-256):** **`5.32 ms`** (`3,009.4 MiB/s`), mở file chia sẻ `FILE_SHARE_READ | WRITE | DELETE` kết hợp cache file handle.
+- **Kiểm thử tự động:** **0 compiler warning** trên cả 6 target Release; **2,467 / 2,467** Swift tests (235 suites), **826 / 826** Rust guest-agent tests, **216 / 216** schema checks, và payload 47 MCP tools gọn trong `53,737 / 64,000 B`.
 
 </details>
 
 ---
 
-## So sánh GON VM với các phần mềm máy ảo lớn trên macOS
+## So sánh với các phần mềm máy ảo lớn trên macOS
 
-Bảng đối chiếu thẳng thắn giữa **GON VM** và các lựa chọn phổ biến nhất trên **Apple Silicon**:
+Đối chiếu thực tế trên **Apple Silicon**:
 
-| Tiêu chí | **GON VM** | **Parallels Desktop** | **VMware Fusion (Pro)** | **UTM (Apple VZ / QEMU)** | **OSMates (Bản gốc)** |
-|---|---|---|---|---|---|
-| **Chi phí & Giấy phép** | **Miễn phí, mã nguồn mở (MIT)** | Thuê bao ~USD 100–150/năm (bản Standard khóa CLI/snapshot) | Miễn phí cá nhân (đóng nguồn, Broadcom) | Miễn phí, mã nguồn mở | Thương mại / đóng một phần |
-| **AI điều khiển & Chạy ẩn (Stealth)** | **Dẫn đầu** — 47 MCP tools, boot ẩn 0 cửa sổ/0 Dock, login Keychain, `⌘⇧C` không gián đoạn, batch macro 1 lượt gọi, UIA 62 ms | Không có native (phải dùng AppleScript/VNC khá dễ lỗi) | Không có native (chỉ có CLI `vmrun` cơ bản) | Không có native | Có nền MCP nhưng thiếu Stealth mặc định, Keychain login, Explicit Takeover và dính lỗi đốt CPU 9 phút |
-| **CPU chạy nền Windows 11** | **~3.1% (`0` idle wakeup)** | ~5–10% (rất tốt) | ~10–25% (nặng nền hơn) | ~8–15% (QEMU cao hơn nhiều) | ~50–202% (giữ `.latencyCritical` cố định, poll 1 kHz) |
-| **Tự nhả RAM Windows khi rảnh** | **Mạnh** — VIRTIO 1.3 `VirtioBalloon` 2 nấc (trả lại **4 GB** trên VM 8 GB; mặc định bật trên Linux) | **Tốt nhất** — driver quản lý bộ nhớ Windows ARM độc quyền | Trung bình (giữ RAM khá lâu) | Trung bình (Linux VZ có balloon; QEMU tốn RAM) | Chưa có `VirtioBalloon` trên `OSMatesHypervisor` |
-| **Đồ họa 3D & Game nặng (DirectX)** | Khá–Tốt (Direct3D 9–12 / Vulkan qua DXMT/ANGLE Metal — mượt cho UI, trình duyệt, dev, SEB) | **Tốt nhất** — driver DirectX 11/12 độc quyền cho game 3D & CAD nặng | Khá (DX11 trên Metal, cập nhật chậm hơn Parallels) | Cơ bản (chủ yếu 2D / 3D hạn chế trên Windows) | Chung nền đồ họa nhưng tốn RAM nền hơn |
-| **Trải nghiệm macOS & Sharing** | Rất tốt (`Apps-Only`, clipboard 2 chiều, kéo thả, `Z:\MacShare` tự hồi phục `VirtioFsSvc`, Pure Fullscreen, login Keychain 1-click, đổi Light/Dark) | **Tốt nhất** — Coherence cực mượt, Touch ID, máy in, Bluetooth, webcam | Tốt (nhưng đã bỏ Unity trên bản Apple Silicon mới) | Cơ bản (SPICE clipboard/share dễ rớt, không có Coherence) | Nền tảng tốt nhưng hay cướp focus và thiếu tự hồi phục share |
-| **Snapshot & Dung lượng đĩa** | **APFS CoW tức thời** (`0 GB` chênh lệch ban đầu, tự xoay vòng mỗi ngày giữ 5 bản, compact đĩa, hiển thị rõ dung lượng thật) | Nhanh nhưng giới hạn ở bản Standard | Đầy đủ snapshot nhưng file `.vmwarevm` dễ phình to | Hạn chế snapshot native trên Apple VZ | Chung nền APFS (GON VM sửa lỗi giữ thừa snapshot) |
-| **Cắm USB vật lý (Passthrough)** | Hạn chế ở bản tự build ad-hoc (macOS khóa quyền `accessory-access.usb` cho chứng chỉ Apple Developer trả phí) | **Tốt nhất** (USB, SmartCard, tay cầm, webcam) | **Mạnh** (USB + mạng ảo VLAN doanh nghiệp phức tạp) | Trung bình (ổn trên QEMU, hạn chế trên VZ) | Có trên bản ký Developer ID |
-| **Chạy OS x86_64 cũ** | Thuần ARM64 (Windows 11 ARM chạy app x86/x64 qua Microsoft Prism) | ARM64 + Prism (giả lập x86 thử nghiệm rất chậm) | ARM64 + Prism | **Tốt nhất** — giả lập QEMU x86_64 đầy đủ cho OS cổ | Thuần ARM64 |
+| Tiêu chí | **GON VM** | **Parallels Desktop** | **VMware Fusion (Pro)** | **UTM (Apple VZ / QEMU)** |
+|---|---|---|---|---|
+| **Chi phí & Giấy phép** | **Miễn phí, mã nguồn mở (MIT)** | Thuê bao ~USD 100–150/năm (bản Standard khóa CLI/snapshot) | Miễn phí cá nhân (đóng nguồn) | Miễn phí, mã nguồn mở |
+| **AI điều khiển & Chạy ẩn (Stealth)** | **Tích hợp sẵn** — 47 MCP tools, boot ẩn 0 cửa sổ/0 Dock, login Keychain, `⌘⇧C` không gián đoạn, batch macro 1 lượt gọi, UIA 62 ms | Không có native (phải dùng AppleScript/VNC) | Không có native (chỉ có CLI `vmrun` cơ bản) | Không có native |
+| **CPU chạy nền Windows 11** | **~3.1%** (`IDLEW = 0` khi ẩn) | ~5–10% (rất tốt) | ~10–25% (nặng nền hơn) | ~8–15% (cao hơn khi chạy QEMU) |
+| **Thu hồi RAM động** | VIRTIO 1.3 `VirtioBalloon` 2 nấc (trả tới **4 GB** trên VM Windows 8 GB khi cài driver `virtio-win`; bật mặc định trên Linux) | **Mạnh nhất** — driver bộ nhớ Windows ARM độc quyền | Trung bình (giữ RAM cấp phát khá lâu) | Trung bình (Linux VZ có balloon; QEMU nặng hơn) |
+| **Đồ họa 3D & Game nặng** | Khá–Tốt (Direct3D 9–12 / Vulkan qua VirtIO-GPU 3D + DXMT/ANGLE — mượt cho UI, trình duyệt, lập trình, văn phòng) | **Mạnh nhất** — driver DirectX 11/12 độc quyền cho game 3D & CAD nặng | Khá (DX11 trên Metal) | Cơ bản (chủ yếu 2D / 3D hạn chế trên Windows) |
+| **Tích hợp macOS & Sharing** | `Apps-Only`, clipboard 2 chiều, kéo thả, `Z:\MacShare` tự hồi phục `VirtioFsSvc`, Pure Fullscreen, login Keychain 1-click, đổi nhanh Light/Dark | **Mạnh nhất** — Coherence, Touch ID, máy in, Bluetooth, webcam | Tốt (đã bỏ Unity trên bản Apple Silicon mới) | Cơ bản (SPICE clipboard/share kém ổn định, không có Coherence) |
+| **Snapshot & Đĩa** | **APFS CoW tức thời** (`0 GB` chênh lệch lúc chụp, xoay vòng mỗi ngày giữ 5 bản, compact đĩa, hiển thị rõ dung lượng thật) | Nhanh nhưng bị giới hạn ở bản Standard | Đầy đủ snapshot (file `.vmwarevm` dễ phình lớn) | Hạn chế snapshot native trên Apple VZ |
+| **Cắm USB vật lý (Passthrough)** | Hạn chế ở bản tự build ad-hoc (macOS giới hạn quyền `accessory-access.usb` cho chứng chỉ Apple Developer trả phí) | **Mạnh nhất** (USB, SmartCard, tay cầm, webcam) | **Mạnh** (USB + mạng ảo VLAN doanh nghiệp) | Trung bình (ổn trên QEMU, hạn chế trên VZ) |
+| **Giả lập OS x86_64 cũ** | Thuần ARM64 (Windows 11 ARM chạy app x86/x64 qua Microsoft Prism) | ARM64 + Prism (giả lập x86 thử nghiệm rất chậm) | ARM64 + Prism | **Mạnh nhất** — giả lập QEMU x86_64 đầy đủ cho OS cổ |
 
-> **Tóm tắt lựa chọn thực tế:**
-> - **Chọn GON VM** khi bạn cần **AI tự chạy ẩn trên Windows 11**, máy ảo **nhẹ CPU/RAM** cho học tập, thi cử (SEB), văn phòng, lập trình và **không muốn trả phí thuê bao**.
-> - **Chọn Parallels Desktop** khi bạn cần **chơi game 3D nặng (DX12)** hoặc dùng **Coherence + ngoại vi/Touch ID** kiểu doanh nghiệp.
-> - **Chọn VMware Fusion** khi cần **cắm USB vật lý** hoặc mô phỏng mạng ảo nhiều VLAN; **chọn UTM** khi cần cài hệ điều hành **x86 cũ**. *(Nếu chỉ chạy Linux/Docker không cần Windows GUI, OrbStack hoặc Tart vẫn là lựa chọn chuyên biệt rất nhẹ.)*
+> **Gợi ý chọn thực tế:**
+> - **GON VM** phù hợp khi bạn cần **AI tự thao tác ẩn trên Windows 11**, máy ảo **nhẹ CPU/RAM** cho học tập, văn phòng, lập trình, kiểm thử và **miễn phí hoàn toàn**.
+> - **Parallels Desktop** vẫn vượt trội nếu bạn chơi **game 3D nặng (DX12)** hoặc cần **Coherence & thiết bị ngoại vi** 1-click.
+> - **VMware Fusion** mạnh về **USB passthrough và mạng ảo VLAN phức tạp**; **UTM** phù hợp khi cần cài **hệ điều hành x86 cũ**. *(Nếu chỉ chạy Linux/Docker không cần giao diện Windows, OrbStack hoặc Tart là lựa chọn chuyên biệt gọn nhẹ.)*
 
 ---
 
-## Tính năng chính
+## Tính năng cốt lõi
 
-### 1. Stealth Mode, Chống cướp Focus & Explicit Takeover (`⌘⇧C`)
-- **Chạy ẩn mặc định cho AI:** VM do agent bật chạy ở chế độ `.accessory` (không hiện cửa sổ, không nhảy Dock, không cướp focus ứng dụng đang mở), giữ hiệu năng boot tối đa cho tới khi guest agent kết nối, và chỉ bật cửa sổ cho bạn xem khi gọi `control_release(show_window: true)`.
-- **Chạm nhầm không làm dừng agent & không bị bẫy tự-pause 30s:** Mặc định bật `TakeoverPolicy.explicit` (`⌘⇧C` mới giành quyền điều khiển) nên click/cuộn chuột nhầm chỉ hiện thông báo mờ chứ không ngắt phiên agent. Rule cũ tự-pause 30 giây sau input người dùng cũng đã được tắt ở chế độ explicit — bạn vừa dùng Windows xong gọi agent là chạy ngay, không bị hỏi *Resume Agent*.
-- **Điều khiển 2 làn (Dual-Lane) & Tự động trả quyền:** Các lệnh nền (`vm_exec`, `vm_push`, `vm_write_file`, `screen_capture`) vẫn chạy ngay cả khi bạn đang giữ chuột/phím; có thêm tùy chọn **Auto-Resume Agent** (`30s`/`60s`/`120s`) trong `Settings > Agents`.
-
-### 2. Đăng nhập Keychain 1-click, Tiện ích Windows & Sharing tự phục hồi
-- **1-Click Keychain Sign-In (`Machine > Sign In from Keychain`):** Tự bật khi Windows hoặc macOS guest đã kết nối agent, lấy mật khẩu trực tiếp từ macOS Keychain (`gonvm.vm.password`) mà không lưu mật khẩu trong code hay giao diện.
-- **Đổi nhanh Light / Dark Mode cho Windows (`View > Windows Light Mode / Dark Mode`):** Cập nhật đồng bộ `AppsUseLightTheme` và `SystemUsesLightTheme` cho tài khoản người dùng đang đăng nhập (`HKEY_USERS\S-1-5-21-*`) và làm mới Explorer ngay.
-- **Sharing liên tục ổn định:** Clipboard 2 chiều (hỗ trợ `CF_DIB` trên Windows, tự reconnect), Drag & Drop, và thư mục chia sẻ `virtio-fs` (`Z:\MacShare`) mở khóa I/O trên `FUSEServer` (`F_BARRIERFSYNC`) kèm tự khởi động lại dịch vụ `VirtioFsSvc` sau khi Mac ngủ dậy.
-- **Hiển thị rõ dung lượng APFS CoW & Auto-Compact:** Tách rõ phần dung lượng thực tế có thể giải phóng (`Frees <size>`) với dung lượng cấp phát chia sẻ CoW, kèm tùy chọn **Auto-compact disk on shut down** (`AutoCompactOnStop`).
-
-### 3. 47 MCP Tools & Tối ưu sâu cho AI Agent
-- **Gộp chuỗi thao tác trong 1 lượt gọi (`input_actions`):** Kết hợp click, gõ phím, `paste`, `wait_ms`, `wait_screen` (`changed`/`stable`, có báo `waitTimeouts`), và trả kèm ảnh JPEG `screenshot` + tọa độ vùng đổi `changedRegion` ngay trong 1 lần gọi MCP.
-- **Tối ưu thị giác & truyền file:** Nén trực tiếp `CGImage` → JPEG (`7.4×`), phát hiện vùng đổi `32×32`, cache OCR, đọc cây UIA theo lô (`TreeScope_Children`, `62 ms`), `BufReader` 64 KiB, ghi file nguyên tử trả luôn mã SHA-256 ở bước `file/commit`, và cache file handle giúp giảm Defender quét lặp.
-
-### 4. Tiết kiệm CPU/RAM/GPU & Dọn dẹp Windows 11 sạch
-- **Hạ tải CPU tự động khi ẩn:** Tự bỏ `.latencyCritical`, giãn `TimerWake` (`4 ms → 32–250 ms`) và hạ QoS vCPU khi ẩn rảnh; tự khôi phục toàn tốc ngay khi mở cửa sổ, có âm thanh, hoặc có agent chạy.
-- **Thu hồi RAM 2 nấc & Dọn VRAM nền:** `VirtioBalloon` + `HostMemoryReclaimer` thu hồi `25%` RAM sau 15 giây và `50%` sau 30 giây ẩn sâu (tự trả lại ngay khi mở app nhờ `DEFLATE_ON_OOM`), giải phóng vùng đệm GPU, giảm ~96 MiB bộ đệm NVMe và bật `F_NOCACHE` tránh nhân đôi cache đĩa trong RAM macOS.
-- **Script dọn Windows 11 ARM64 an toàn:** [`scripts/windows/clean-win11-arm.ps1`](scripts/windows/clean-win11-arm.ps1) (thuần ASCII, không BOM) gỡ bloatware, telemetry, hibernation nhưng **giữ nguyên Windows Defender, WebView2, .NET và Safe Exam Browser (SEB)**; kèm file cài đặt tự động [`scripts/windows/autounattend-clean-arm64.xml`](scripts/windows/autounattend-clean-arm64.xml).
+- **Chạy ẩn & Điều khiển an toàn (`⌘⇧C`):** VM do AI mở chạy ngầm dưới dạng `.accessory`, không cướp focus. Chế độ mặc định `TakeoverPolicy.explicit` chặn click/cuộn nhầm làm dừng agent và tắt hẳn cơ chế tự-pause 30 giây sau khi người dùng vừa thao tác — gọi agent là chạy ngay không cần bấm *Resume Agent*. Điều khiển 2 làn giữ lệnh nền (`vm_exec`, `vm_push`, `screen_capture`) thông suốt ngay cả khi bạn đang giữ chuột/phím, kèm tùy chọn **Auto-Resume Agent** (`30s`/`60s`/`120s`).
+- **Đăng nhập Keychain 1-click & Tiện ích Windows:** `Machine > Sign In from Keychain` đăng nhập trực tiếp Windows/macOS mà không lộ mật khẩu; `View > Windows Light Mode / Dark Mode` đổi giao diện sáng/tối ngay lập tức; `View > Use Retina (2×)` bật/tắt độ phân giải HiDPI.
+- **Sharing liên tục tự phục hồi:** Clipboard 2 chiều (hỗ trợ `CF_DIB` trên Windows, tự reconnect), kéo thả file, và thư mục chia sẻ `virtio-fs` (`Z:\MacShare`) mở khóa I/O trên `FUSEServer` (`F_BARRIERFSYNC`) kèm tự khởi động lại `VirtioFsSvc` sau khi Mac ngủ dậy.
+- **47 MCP Tools & Rust Guest Agent tốc độ cao:** Gộp chuỗi thao tác trong 1 lượt gọi `input_actions` (`wait_ms`, `wait_screen`, `paste`, `screenshot`, `changedRegion`, `waitTimeouts`), `BufReader` 64 KiB, đọc UIA Windows theo lô (`TreeScope_Children`), ghi file nguyên tử trả luôn SHA-256 ở `file/commit`, và cache file handle.
+- **Quản lý tài nguyên thích ứng:** `VirtioBalloon` + `HostMemoryReclaimer` 2 nấc (`Settings > General` & `Machine Settings > Hardware`), chọn `PerformanceProfile` (`Standard` / `Light 30 Hz`), `F_NOCACHE` cho NVMe, hiển thị minh bạch dung lượng giải phóng thật APFS CoW (`Frees <size>`), tùy chọn **Auto-compact disk on shut down**, và script dọn Windows 11 ARM64 thuần ASCII ([`scripts/windows/clean-win11-arm.ps1`](scripts/windows/clean-win11-arm.ps1)) giữ nguyên Windows Defender, WebView2 và .NET.
 
 ---
 
 ## Cài đặt, Build & Đóng gói `.dmg` (Apple Silicon)
 
-**Yêu cầu:** Máy Mac Apple Silicon, macOS 26.4+ (khuyên dùng macOS 27), Xcode 27.1+, [rustup](https://rustup.rs), Homebrew. Không cần tài khoản Apple Developer trả phí.
+**Yêu cầu:** Máy Mac Apple Silicon, macOS 26.4+, Xcode 27.1+, [rustup](https://rustup.rs), Homebrew. Build tại máy với chữ ký ad-hoc (`Configs/LocalFork.xcconfig`), không cần chứng chỉ Apple Developer trả phí.
 
 ```sh
 git clone https://github.com/GonHunterNgh/GonVM.git
@@ -121,35 +107,35 @@ cd GonVM
 # 1. Cài công cụ build native
 brew install autoconf automake libtool meson ninja cmake pkgconf llvm spirv-llvm-translator spirv-tools
 
-# 2. Chuẩn bị XCFrameworks nội bộ (libtpms + CVirgl + renderer dylibs)
+# 2. Chuẩn bị XCFrameworks nội bộ
 sh scripts/build/bootstrap-local-frameworks.sh
 
-# 3. Build và cài đặt /Applications/GON VM.app (ký ad-hoc + đăng ký LaunchAgent)
+# 3. Build và cài đặt /Applications/GON VM.app (ký ad-hoc + LaunchAgent + ~/.local/bin/gonvm)
 make local-install
 
-# 3b. Build tăng dần cực nhanh khi chỉ sửa code Swift/worker
+# 3b. Build tăng dần nhanh khi chỉ sửa code Swift/worker
 make local-fast
 
-# 4. Đóng gói file cài đặt .dmg (.build/dmg/GonVM-<version>-arm64.dmg)
+# 4. Đóng gói file cài đặt .dmg (.build/dmg/GonVM-<version>-arm64.dmg) bằng hdiutil
 make local-dmg
-# Hoặc build + đóng gói 1 lệnh:
+# Hoặc build + đóng gói trong 1 lệnh:
 sh scripts/build/make-dmg.sh --build
 ```
 
 ### Cấu hình nhanh sau khi cài
-1. **Kết nối AI Agent (Antigravity, Claude Code, Codex, Cursor, OpenCode):** Trỏ trực tiếp MCP command tới `/Applications/GON VM.app/Contents/Helpers/osmates mcp` (không bọc qua proxy trung gian để giữ chữ ký Team ID và quyền duyệt vĩnh viễn `--for always`).
-2. **Bật đăng nhập tự động Keychain:** Lưu mật khẩu VM vào macOS Keychain với service `gonvm.vm.password` và account trùng tên VM (ví dụ `Windows 11`).
-3. **Bật thu hồi RAM động cho Windows:** Mở **Settings > General** (hoặc **Machine Settings > Hardware**), bật **Dynamic Windows RAM Reclaim (VirtIO Balloon)** và **Aggressive Idle RAM Reclaim** (sau khi đã cài driver `virtio-win` Balloon trong Windows).
-4. **Dọn Windows 11 mới cài:** Mở PowerShell với quyền Administrator trong Windows 11 và chạy:
+1. **Kết nối AI Agent (Antigravity, Claude Code, Codex, Cursor, OpenCode):** Trỏ trực tiếp lệnh MCP tới `/Applications/GON VM.app/Contents/Helpers/osmates mcp` (hoặc `~/.local/bin/gonvm mcp`) — không bọc qua proxy trung gian để giữ chữ ký Team ID và quyền duyệt vĩnh viễn `--for always`.
+2. **Đăng nhập tự động bằng Keychain:** Lưu mật khẩu VM vào macOS Keychain với service `gonvm.vm.password` và account trùng tên VM (ví dụ `Windows 11`).
+3. **Thu hồi RAM động trên Windows:** Cài driver `virtio-win` Balloon trong Windows 11, sau đó bật **Dynamic Windows RAM Reclaim (VirtIO Balloon)** và **Aggressive Idle RAM Reclaim** trong **Settings > General** (hoặc **Machine Settings > Hardware**).
+4. **Dọn Windows 11 mới cài:** Chạy PowerShell Administrator trong Windows 11:
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\clean-win11-arm.ps1
    ```
 
 ---
 
-## Tài liệu tham khảo & Giấy phép
+## Tài liệu & Giấy phép
 
 - [`README.md`](README.md) — English documentation.
-- [`AUDIT_NOTES.md`](AUDIT_NOTES.md) · [`PLAN.md`](PLAN.md) · [`reports/benchmark-fork.md`](reports/benchmark-fork.md)
-- [`docs/architecture.md`](docs/architecture.md) · [`docs/threat-model.md`](docs/threat-model.md)
-- **Giấy phép:** [MIT License](LICENSE) — Nhân gốc từ [OSMates](https://github.com/osmates/osmates) (`Copyright (c) 2026 TablePro`); các nâng cấp GON VM thuộc bản quyền `Copyright (c) 2026 Nguyen Thoai (GonHunterNgh)`. Xem thêm [TRADEMARKS.md](TRADEMARKS.md) và [ThirdParty/README.md](ThirdParty/README.md#licenses-and-notices).
+- [`docs/architecture.md`](docs/architecture.md) · [`docs/threat-model.md`](docs/threat-model.md) · [`reports/benchmark-fork.md`](reports/benchmark-fork.md)
+- **Giấy phép:** Phát hành theo [MIT License](LICENSE). Thông báo bản quyền các thành phần mã nguồn mở đi kèm xem tại [`ThirdParty/README.md`](ThirdParty/README.md#licenses-and-notices).
+- Microsoft và Windows là nhãn hiệu của Microsoft. Mac, macOS và Apple Silicon là nhãn hiệu của Apple Inc. Linux® là nhãn hiệu của Linus Torvalds.
