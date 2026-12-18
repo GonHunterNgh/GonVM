@@ -1456,7 +1456,7 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
                 case .verified:
                     container?.showHUDToast(String(localized: "Signed in from Keychain"), symbolName: "key.fill")
                 case .unverified, .failed:
-                    alert(String(localized: "“\(model.name)” was not signed in"), verification.detail)
+                    alert(String(localized: "“\(model.name)” was not signed in"), verification.evidence)
                 }
             } catch {
                 present(model.recoverable(title: String(localized: "“\(model.name)” was not signed in"), error))
