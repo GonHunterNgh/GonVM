@@ -967,6 +967,12 @@
     "All of the account’s Macs are in use, so this Mac runs Free. Machines that run keep running, and removing one of the account’s Macs turns its plan on here." : {
 
     },
+    "Allocated Size" : {
+
+    },
+    "Allocated size of the snapshot’s files on this Mac, including blocks shared with disk.img via APFS copy-on-write. Deleting a snapshot only frees its unique delta." : {
+
+    },
     "Allow" : {
 
     },
@@ -1870,6 +1876,9 @@
     "Collect Diagnostics…" : {
 
     },
+    "Combined allocated size of the machine’s disk, snapshots, saved memory and firmware. Because APFS copy-on-write shares unchanged blocks between snapshots and disk.img, shared blocks count in each file; open Snapshots to see the unique space deleting one frees." : {
+
+    },
     "Command" : {
 
     },
@@ -2252,7 +2261,7 @@
     "Deleting this snapshot frees about %@ of unique space on this Mac." : {
 
     },
-    "Deleting this snapshot frees about %@ of unique space. Its files report %@ logically because unchanged blocks are shared with disk.img via APFS copy-on-write." : {
+    "Deleting this snapshot frees about %@ of unique space. Its files report %@ allocated on disk because unchanged blocks are shared with disk.img via APFS copy-on-write." : {
 
     },
     "Deleting this snapshot frees about %@ on this Mac." : {
@@ -3825,15 +3834,6 @@
 
     },
     "Lock Screen" : {
-
-    },
-    "Logical File Size" : {
-
-    },
-    "Logical size of the snapshot’s files on this Mac. Because APFS copy-on-write shares unchanged blocks with disk.img, deleting a snapshot only frees its unique delta." : {
-
-    },
-    "Logical total of the machine’s disk, snapshots, saved memory and firmware. Because APFS copy-on-write shares unchanged blocks between snapshots and disk.img, shared blocks count in each file; open Snapshots to see the unique space deleting one frees." : {
 
     },
     "Login Items" : {
@@ -6304,16 +6304,16 @@
     "Size" : {
 
     },
-    "Snapshot files share unchanged blocks with disk.img via APFS copy-on-write. Logical totals count shared blocks in each file; open Snapshots to see the unique space deleting one frees." : {
+    "Snapshot files share unchanged blocks with disk.img via APFS copy-on-write. Allocated totals count shared blocks in each file; open Snapshots to see the unique space deleting one frees." : {
 
     },
     "Snapshots" : {
 
     },
-    "Snapshots share unchanged blocks with disk.img via APFS copy-on-write. Logical File Size counts shared blocks in each file; Deleting It Frees shows the unique space actually reclaimed." : {
+    "Snapshots share unchanged blocks with disk.img via APFS copy-on-write. Allocated Size counts shared blocks in each file; Deleting It Frees shows the unique space actually reclaimed." : {
 
     },
-    "Snapshots share unchanged blocks with disk.img via APFS copy-on-write. Logical snapshot file sizes overlap this disk; check Snapshots for the unique space deleting one frees." : {
+    "Snapshots share unchanged blocks with disk.img via APFS copy-on-write. Allocated snapshot file sizes overlap this disk; check Snapshots for the unique space deleting one frees." : {
 
     },
     "Some details may be out of date" : {

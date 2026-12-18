@@ -340,7 +340,7 @@ struct OverviewStorage: View {
                         .help(
                             String(
                                 localized:
-                                    "Logical total of the machine’s disk, snapshots, saved memory and firmware. Because APFS copy-on-write shares unchanged blocks between snapshots and disk.img, shared blocks count in each file; open Snapshots to see the unique space deleting one frees.",
+                                    "Combined allocated size of the machine’s disk, snapshots, saved memory and firmware. Because APFS copy-on-write shares unchanged blocks between snapshots and disk.img, shared blocks count in each file; open Snapshots to see the unique space deleting one frees.",
                                 bundle: .module))
                 }
                 if let snapshots = facts.info?.snapshots, !snapshots.isEmpty {
@@ -355,7 +355,7 @@ struct OverviewStorage: View {
                             .foregroundStyle(.primary)
                     }
                     Text(
-                        "Snapshot files share unchanged blocks with disk.img via APFS copy-on-write. Logical totals count shared blocks in each file; open Snapshots to see the unique space deleting one frees.",
+                        "Snapshot files share unchanged blocks with disk.img via APFS copy-on-write. Allocated totals count shared blocks in each file; open Snapshots to see the unique space deleting one frees.",
                         bundle: .module
                     )
                     .font(.callout)

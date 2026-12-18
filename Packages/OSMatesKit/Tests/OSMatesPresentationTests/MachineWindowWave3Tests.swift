@@ -116,4 +116,36 @@ import Testing
         #expect(!model.canSignInFromKeychain)
         #expect(!model.canChangeWindowsTheme)
     }
+
+    @Test func linuxGuestDoesNotEnableKeychainSignInEvenWhenAgentConnects() async throws {
+        let engine = FakeEngine()
+        let supervisor = VirtualMachineSupervisor(
+            networks: FakeNetworkProvider(), launcher: FakeWorkerLauncher(), library: .fake(),
+            hostNetwork: FakeHostNetwork(), processes: FakeProcessMonitor(), processIdentifier: 1, version: "1",
+            timing: VirtualMachineSupervisor.Timing(workerExit: .milliseconds(500)))
+        let spec = VirtualMachineSpec(
+            name: "debian", cpuCount: 2, memorySize: 2 << 30,
+            boot: .uefi(UEFIBoot(variableStore: URL(filePath: "/dev/nvram.bin"))),
+            display: DisplaySpec(width: 1280, height: 800), guestSystem: .linux)
+        let runner = VirtualMachineRunner(
+            id: spec.id, worker: 7, coordinator: FakeWorkerCoordinator(assignment: MachineAssignment(spec: spec)),
+            engine: engine, hostNetwork: FakeHostNetwork(), guestAgents: .success(FakeGuestAgent.packages))
+        let model = MachineWindowModel(spec: spec, runner: runner, service: supervisor, worker: 7)
+
+        Task { await model.follow() }
+        let run = Task { await runner.run(MachineAssignment(spec: spec)) }
+        try await observing { model.report.state == .running }
+        let machine = try #require(engine.machines.first)
+        try await eventually(timeout: .seconds(3)) {
+            await model.refreshGuestAgent()
+            return model.hasGuestAgent
+        }
+
+        #expect(model.hasGuestAgent)
+        #expect(!model.canSignInFromKeychain)
+        #expect(!model.canChangeWindowsTheme)
+
+        machine.finish(with: .stopped)
+        await run.value
+    }
 }

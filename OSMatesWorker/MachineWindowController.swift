@@ -1448,8 +1448,13 @@ final class MachineWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
 
     @objc func signInFromKeychain(_ sender: Any?) {
+        notePersonActivityForAutoResume()
         let model = model
         Task {
+            if model.commands.agentDrives {
+                await model.takeControl()
+            }
+            await model.personUsedWindow()
             do {
                 let verification = try await model.signInFromKeychain()
                 switch verification.status {

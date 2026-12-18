@@ -97,7 +97,13 @@ import Testing
         #expect(hiddenDriving == .interactive)
         #expect(hiddenDriving.options.contains(.latencyCritical))
 
-        let hiddenIdle = WorkerActivityTier.tier(hasVisibleWindow: false, agentIsDriving: false)
+        let hiddenBooting = WorkerActivityTier.tier(hasVisibleWindow: false, agentIsDriving: false, isBooting: true)
+        #expect(hiddenBooting == .interactive)
+        #expect(!hiddenBooting.isBackgroundIdle)
+        #expect(hiddenBooting.options.contains(.latencyCritical))
+        #expect(WorkerActivityTier.bootGraceDuration == .seconds(60))
+
+        let hiddenIdle = WorkerActivityTier.tier(hasVisibleWindow: false, agentIsDriving: false, isBooting: false)
         #expect(hiddenIdle == .backgroundIdle)
         #expect(hiddenIdle.isBackgroundIdle)
         #expect(!visibleIdle.isBackgroundIdle)

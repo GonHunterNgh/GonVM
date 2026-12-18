@@ -29,10 +29,10 @@ Run Windows 11 ARM64, Linux, and macOS virtual machines natively on Apple Silico
 - **Dual-Lane Control:** Splits `ControlLane.background` (`vm_exec`, `vm_push`, `vm_write_file`) from `ControlLane.interactiveUI` (`input_actions`, `element_action`) so headless commands and file sync keep running while interactive UI is paused.
 
 ### 2. 1-Click Keychain Auto Sign-In & Windows UX Polish
-- **1-Click Keychain Sign-In (`Machine > Sign In from Keychain`):** Enabled automatically once a running Windows, Linux, or macOS guest agent connects. Delegates directly to `osmatesd`'s Keychain sign-in (with `gonvm.vm.password` fallback) with zero hardcoded passwords or secret exposure in the UI process.
+- **1-Click Keychain Sign-In (`Machine > Sign In from Keychain`):** Enabled automatically once a running Windows or macOS guest agent connects. Delegates directly to `osmatesd`'s Keychain sign-in (with `gonvm.vm.password` fallback) with zero hardcoded passwords or secret exposure in the UI process.
 - **Quick Windows Light/Dark Mode (`View > Windows Light Mode` / `Windows Dark Mode`):** Applies `AppsUseLightTheme` and `SystemUsesLightTheme` across loaded Windows user registry hives (`HKEY_USERS\S-1-5-21-*`) and refreshes Explorer cleanly via pure ASCII PowerShell.
 - **HiDPI Retina (`View > Use Retina (2×)`) & Continuous Live Sharing:** Quick 2× scaling toggle for Windows/Linux guests plus hardened VirtioFS live shared folders (unlocked around blocking I/O with `F_BARRIERFSYNC` and safe FD cleanup).
-- **APFS Copy-on-Write Storage Clarity:** `Machine Overview`, `Storage` settings, and `Snapshots` clearly highlight real unique freed space (`Frees <size>`) versus logical file sizes so APFS CoW block overlap with `disk.img` is transparent at a glance.
+- **APFS Copy-on-Write Storage Clarity:** `Machine Overview`, `Storage` settings, and `Snapshots` clearly highlight real unique freed space (`Frees <size>`) versus allocated file sizes so APFS CoW block overlap with `disk.img` is transparent at a glance.
 
 ### 3. 47 MCP Tools & Deep AI Agent Optimization
 - **Multi-Step Batched `input_actions`:** Chain clicks, typing, keys, waits, and optional end-of-batch resized JPEG + dirty-rect capture in fewer round-trips.

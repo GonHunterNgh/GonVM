@@ -72,9 +72,11 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         return front == .current ? nil : front?.processIdentifier
     }()
     private var activations: (any NSObjectProtocol)?
-    // Dynamic ProcessInfo activity assertion: drops `.latencyCritical` when occluded/hidden and agent-idle.
+    // Dynamic ProcessInfo activity assertion: drops `.latencyCritical` once booted when occluded/hidden and agent-idle.
     private var isRunningMachine = false
+    private var isBootingMachine = false
     private var agentIsDriving = false
+    private var bootCompletionTask: Task<Void, Never>?
     private var workerActivity: (tier: WorkerActivityTier, token: any NSObjectProtocol)?
     private var visibilityObservers: [any NSObjectProtocol] = []
     // View > Show Apps Only of a Windows machine on the engine (ADR-0249).
@@ -420,6 +422,8 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                 NSApp.mainMenu = MainMenu.make(
                     traits: model.traits, offersAppsOnly: AppLaunchers.takes(assignment.spec), submenuDelegate: self)
                 isRunningMachine = true
+                isBootingMachine = true
+                startBootCompletionMonitor(runner: runner)
                 updateWorkerActivity()
                 await runner.run(assignment)
                 hostAddresses.stop()
@@ -911,10 +915,28 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         visibilityObservers = []
     }
 
+    private func startBootCompletionMonitor(runner: VirtualMachineRunner) {
+        bootCompletionTask?.cancel()
+        bootCompletionTask = Task { [weak self] in
+            let deadline = ContinuousClock.now + WorkerActivityTier.bootGraceDuration
+            while !Task.isCancelled {
+                let status = await runner.agentStatus()
+                if status.guest != nil || status.identity != nil || ContinuousClock.now >= deadline {
+                    break
+                }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.isBootingMachine = false
+            self.bootCompletionTask = nil
+            self.updateWorkerActivity(broadcast: true)
+        }
+    }
+
     private func updateWorkerActivity(broadcast: Bool = false) {
         guard isRunningMachine else { return }
         let desired = WorkerActivityTier.tier(
-            hasVisibleWindow: hasVisibleMachineWindow, agentIsDriving: agentIsDriving)
+            hasVisibleWindow: hasVisibleMachineWindow, agentIsDriving: agentIsDriving, isBooting: isBootingMachine)
         let changed = workerActivity?.tier != desired
         if changed {
             let nextToken = ProcessInfo.processInfo.beginActivity(
@@ -933,6 +955,9 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     }
 
     private func endWorkerActivity() {
+        bootCompletionTask?.cancel()
+        bootCompletionTask = nil
+        isBootingMachine = false
         let wasIdle = workerActivity?.tier == .backgroundIdle
         if let previous = workerActivity?.token {
             ProcessInfo.processInfo.endActivity(previous)

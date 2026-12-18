@@ -37,7 +37,7 @@ struct SnapshotInspector: View {
                             .help(SnapshotWords.sizeHelp(details))
                     }
                     if let size = SnapshotWords.size(details) {
-                        row(Text("Logical File Size", bundle: .module), size)
+                        row(Text("Allocated Size", bundle: .module), size)
                             .help(SnapshotWords.sizeHelp(details))
                     }
                     if let bytes = details.savedStateBytes {
@@ -47,7 +47,7 @@ struct SnapshotInspector: View {
                     Text("Size", bundle: .module)
                 } footer: {
                     Text(
-                        "Snapshots share unchanged blocks with disk.img via APFS copy-on-write. Logical File Size counts shared blocks in each file; Deleting It Frees shows the unique space actually reclaimed.",
+                        "Snapshots share unchanged blocks with disk.img via APFS copy-on-write. Allocated Size counts shared blocks in each file; Deleting It Frees shows the unique space actually reclaimed.",
                         bundle: .module
                     )
                     .foregroundStyle(.secondary)

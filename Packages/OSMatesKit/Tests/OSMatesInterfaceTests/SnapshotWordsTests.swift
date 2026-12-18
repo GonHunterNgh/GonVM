@@ -132,12 +132,14 @@ struct SnapshotWordsTests {
         let help = SnapshotWords.sizeHelp(shared)
         #expect(help.contains(Formats.fileSize(200_000_000)))
         #expect(help.contains(Formats.fileSize(25_000_000_000)))
+        #expect(help.contains("allocated on disk"))
         #expect(help.contains("APFS copy-on-write"))
 
         let unmeasured = SnapshotDetails(
             record: Self.record(), reclaimableBytes: nil, hasScreen: false,
             space: SpaceUsage(logical: 64_000_000_000, allocated: 25_000_000_000))
         #expect(SnapshotWords.tableSize(unmeasured) == Formats.fileSize(25_000_000_000))
+        #expect(SnapshotWords.sizeHelp(unmeasured).contains("Allocated size"))
         #expect(SnapshotWords.sizeHelp(unmeasured).contains("APFS copy-on-write"))
     }
 }

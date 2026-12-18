@@ -76,7 +76,7 @@ struct StoragePane: View {
                     }
                     if model.info?.snapshots.isEmpty == false {
                         Text(
-                            "Snapshots share unchanged blocks with disk.img via APFS copy-on-write. Logical snapshot file sizes overlap this disk; check Snapshots for the unique space deleting one frees.",
+                            "Snapshots share unchanged blocks with disk.img via APFS copy-on-write. Allocated snapshot file sizes overlap this disk; check Snapshots for the unique space deleting one frees.",
                             bundle: .module)
                     }
                 }

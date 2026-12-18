@@ -266,7 +266,10 @@ public final class SnapshotsModel {
         case .created: compare(first.record.createdAt, second.record.createdAt)
         case .contents: compare(contentsRank(first.record), contentsRank(second.record))
         case .origin: compare(originRank(first.record.origin), originRank(second.record.origin))
-        case .size: compare(first.space?.allocated ?? 0, second.space?.allocated ?? 0)
+        case .size:
+            compare(
+                first.reclaimableBytes ?? first.space?.allocated ?? 0,
+                second.reclaimableBytes ?? second.space?.allocated ?? 0)
         case .kept: compare(first.record.isKept ? 1 : 0, second.record.isKept ? 1 : 0)
         }
     }

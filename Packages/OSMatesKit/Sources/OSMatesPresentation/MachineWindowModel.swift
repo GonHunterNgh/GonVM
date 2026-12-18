@@ -233,12 +233,12 @@ public final class MachineWindowModel {
         }
     }
 
-    // Enabled for running Windows, Linux and macOS guests once their guest agent connects.
+    // Enabled for running Windows and macOS guests once their guest agent connects; Linux has no Keychain sign-in.
     public var canSignInFromKeychain: Bool {
         guard report.state == .running, !isSigningIn, hasGuestAgent else { return false }
         switch traits.system ?? spec.guestSystem {
-        case .windows, .linux, .macOS: return true
-        case .freeBSD, nil: return false
+        case .windows, .macOS: return true
+        case .linux, .freeBSD, nil: return false
         }
     }
 
