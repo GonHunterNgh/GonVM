@@ -33,8 +33,15 @@ import Testing
             found("remote") == [
                 .remoteThisMac, .remoteThisNetwork, .pairedMacs, .tailnetBrowser, .cloudClients, .remoteTokens,
             ])
-        #expect(found("general") == [.menuBarExtra, .quitChoice, .performanceProfile, .backgroundService])
+        #expect(
+            found("general") == [
+                .menuBarExtra, .quitChoice, .performanceProfile, .windowsMemoryBalloon, .aggressiveIdleMemoryReclaim,
+                .autoCompactOnStop, .backgroundService,
+            ])
         #expect(found("30 Hz") == [.performanceProfile])
+        #expect(found("VirtIO") == [.windowsMemoryBalloon])
+        #expect(found("compact") == [.autoCompactOnStop])
+        #expect(found("reclaim") == [.windowsMemoryBalloon, .aggressiveIdleMemoryReclaim, .autoCompactOnStop])
         #expect(found("auto-resume") == [.autoResumeAgent])
         #expect(found("takeover") == [.explicitTakeControl])
         #expect(found("privacy") == [.crashReports, .usageStatistics, .sentReports])

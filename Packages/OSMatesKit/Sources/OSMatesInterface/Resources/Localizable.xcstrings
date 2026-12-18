@@ -771,6 +771,9 @@
     "A year from OSMates %@" : {
 
     },
+    "APFS" : {
+
+    },
     "API keys" : {
 
     },
@@ -941,6 +944,12 @@
 
     },
     "Agents start a copy of this small Linux machine for each task, so they never run code on your Mac. OSMates makes it now, once." : {
+
+    },
+    "Aggressive Idle RAM Reclaim" : {
+
+    },
+    "Aggressive Idle RAM Reclaim deepens idle balloon targets after extended inactivity to return more host memory while restoring immediately on activity." : {
 
     },
     "All" : {
@@ -1226,6 +1235,12 @@
     "Apple didn’t answer." : {
 
     },
+    "Applies to all machines on this Mac. Aggressive Idle RAM Reclaim deepens idle balloon targets after extended inactivity to return more host memory, restoring immediately when active." : {
+
+    },
+    "Applies to all machines on this Mac. Compacts heavily fragmented disks in the background after clean shut down to reclaim unused APFS space." : {
+
+    },
     "Applying…" : {
 
     },
@@ -1310,6 +1325,12 @@
 
     },
     "Authorization" : {
+
+    },
+    "Auto-compact disk on shut down" : {
+
+    },
+    "Auto-compact disk on shut down compacts heavily fragmented disks in the background after clean shut down to reclaim unused APFS space." : {
 
     },
     "Automatic" : {
@@ -2228,6 +2249,15 @@
     "Deleting It Frees" : {
 
     },
+    "Deleting this snapshot frees about %@ of unique space on this Mac." : {
+
+    },
+    "Deleting this snapshot frees about %@ of unique space. Its files report %@ logically because unchanged blocks are shared with disk.img via APFS copy-on-write." : {
+
+    },
+    "Deleting this snapshot frees about %@ on this Mac." : {
+
+    },
     "Describe the Machine" : {
 
     },
@@ -2315,6 +2345,9 @@
 
     },
     "Disk %lld" : {
+
+    },
+    "Disk Hygiene" : {
 
     },
     "Disk Image" : {
@@ -2436,6 +2469,12 @@
 
     },
     "Duration" : {
+
+    },
+    "Dynamic Windows RAM Reclaim (VirtIO Balloon)" : {
+
+    },
+    "Dynamic Windows RAM Reclaim attaches the VirtIO Balloon device for Windows guests with the VirtIO Balloon driver installed (takes effect at next start; Linux always uses it)." : {
 
     },
     "EDK2" : {
@@ -2731,6 +2770,9 @@
 
     },
     "FreeBSD’s display driver draws one display." : {
+
+    },
+    "Frees %@" : {
 
     },
     "From" : {
@@ -3785,6 +3827,15 @@
     "Lock Screen" : {
 
     },
+    "Logical File Size" : {
+
+    },
+    "Logical size of the snapshot’s files on this Mac. Because APFS copy-on-write shares unchanged blocks with disk.img, deleting a snapshot only frees its unique delta." : {
+
+    },
+    "Logical total of the machine’s disk, snapshots, saved memory and firmware. Because APFS copy-on-write shares unchanged blocks between snapshots and disk.img, shared blocks count in each file; open Snapshots to see the unique space deleting one frees." : {
+
+    },
     "Login Items" : {
 
     },
@@ -3951,6 +4002,12 @@
 
     },
     "Memory" : {
+
+    },
+    "Memory & Disk" : {
+
+    },
+    "Memory Reclaim" : {
 
     },
     "Memory and disk" : {
@@ -6247,7 +6304,16 @@
     "Size" : {
 
     },
+    "Snapshot files share unchanged blocks with disk.img via APFS copy-on-write. Logical totals count shared blocks in each file; open Snapshots to see the unique space deleting one frees." : {
+
+    },
     "Snapshots" : {
+
+    },
+    "Snapshots share unchanged blocks with disk.img via APFS copy-on-write. Logical File Size counts shared blocks in each file; Deleting It Frees shows the unique space actually reclaimed." : {
+
+    },
+    "Snapshots share unchanged blocks with disk.img via APFS copy-on-write. Logical snapshot file sizes overlap this disk; check Snapshots for the unique space deleting one frees." : {
 
     },
     "Some details may be out of date" : {
@@ -7309,9 +7375,6 @@
     "This Mac's Layouts (%@)" : {
 
     },
-    "This Mac's password policy asks for more: %@" : {
-
-    },
     "This Mac's Region" : {
 
     },
@@ -7322,6 +7385,9 @@
 
     },
     "This Mac's Time Zone (%@)" : {
+
+    },
+    "This Mac's password policy asks for more: %@" : {
 
     },
     "This Mac's region format." : {
@@ -7994,6 +8060,12 @@
     "Viewed from %@" : {
 
     },
+    "VirtIO" : {
+
+    },
+    "VirtIO Balloon lets Windows return unused RAM to macOS when the VirtIO Balloon driver is installed. Takes effect at the machine’s next start." : {
+
+    },
     "Virtual Machine Accessories" : {
 
     },
@@ -8531,6 +8603,9 @@
     "back and forward mouse buttons" : {
 
     },
+    "balloon" : {
+
+    },
     "bash" : {
 
     },
@@ -8574,6 +8649,9 @@
 
     },
     "command line" : {
+
+    },
+    "compact" : {
 
     },
     "computer name" : {
@@ -8627,6 +8705,9 @@
 
     },
     "device key" : {
+
+    },
+    "disk" : {
 
     },
     "dns" : {
@@ -8693,6 +8774,9 @@
 
     },
     "forwards" : {
+
+    },
+    "fragmented" : {
 
     },
     "frozen" : {
@@ -8993,6 +9077,9 @@
     "read and write files" : {
 
     },
+    "reclaim" : {
+
+    },
     "record" : {
 
     },
@@ -9090,6 +9177,12 @@
 
     },
     "shim" : {
+
+    },
+    "shrink" : {
+
+    },
+    "shut down" : {
 
     },
     "sign in" : {

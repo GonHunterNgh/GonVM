@@ -122,4 +122,22 @@ struct SnapshotWordsTests {
         #expect(SnapshotWords.revertNote(.staysStopped).contains("stays stopped"))
     }
 
+    // Table size highlights real unique freed delta when APFS CoW sharing overlaps disk.img.
+    @Test func tableSizeAndHelpClarifyAPFSCopyOnWriteOverlap() {
+        let shared = SnapshotDetails(
+            record: Self.record(), reclaimableBytes: 200_000_000, hasScreen: false,
+            space: SpaceUsage(logical: 64_000_000_000, allocated: 25_000_000_000))
+        #expect(SnapshotWords.tableSize(shared) == "Frees \(Formats.fileSize(200_000_000))")
+        #expect(SnapshotWords.size(shared) == Formats.fileSize(25_000_000_000))
+        let help = SnapshotWords.sizeHelp(shared)
+        #expect(help.contains(Formats.fileSize(200_000_000)))
+        #expect(help.contains(Formats.fileSize(25_000_000_000)))
+        #expect(help.contains("APFS copy-on-write"))
+
+        let unmeasured = SnapshotDetails(
+            record: Self.record(), reclaimableBytes: nil, hasScreen: false,
+            space: SpaceUsage(logical: 64_000_000_000, allocated: 25_000_000_000))
+        #expect(SnapshotWords.tableSize(unmeasured) == Formats.fileSize(25_000_000_000))
+        #expect(SnapshotWords.sizeHelp(unmeasured).contains("APFS copy-on-write"))
+    }
 }

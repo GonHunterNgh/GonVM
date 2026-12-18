@@ -7,8 +7,9 @@ import SwiftUI
 // the machines whose pane draws it, as `isShown(by:screen:)` says (ADR-0219).
 public enum MachineSettingsItem: String, SettingsIndexEntry {
     case name, hostName, reach
-    case processors, memory, performanceProfile, engine, processorName, firmware, rosetta, secureBoot, nestedVirtualization
-    case disk
+    case processors, memory, performanceProfile, windowsMemoryBalloon, aggressiveIdleMemoryReclaim, engine,
+        processorName, firmware, rosetta, secureBoot, nestedVirtualization
+    case disk, autoCompactOnStop
     case displaySize, retina, displayCount, highDynamicRange, acceleratedGraphics, appLaunchers
     case mute, microphone
     case keepMacAwake, startAtLogin, watchdog
@@ -32,10 +33,10 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
     public var pane: MachineSettingsPane {
         switch self {
         case .name, .hostName, .reach: .general
-        case .processors, .memory, .performanceProfile, .engine, .processorName, .firmware, .rosetta, .secureBoot,
-            .nestedVirtualization:
+        case .processors, .memory, .performanceProfile, .windowsMemoryBalloon, .aggressiveIdleMemoryReclaim, .engine,
+            .processorName, .firmware, .rosetta, .secureBoot, .nestedVirtualization:
             .hardware
-        case .disk: .storage
+        case .disk, .autoCompactOnStop: .storage
         case .displaySize, .retina, .displayCount, .highDynamicRange, .acceleratedGraphics, .appLaunchers: .display
         case .mute, .microphone: .sound
         case .keepMacAwake, .startAtLogin, .watchdog: .power
@@ -68,6 +69,10 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         case .processors: LocalizedStringResource("CPUs", bundle: Self.bundle)
         case .memory: LocalizedStringResource("Memory", bundle: Self.bundle)
         case .performanceProfile: LocalizedStringResource("Performance Profile", bundle: Self.bundle)
+        case .windowsMemoryBalloon:
+            LocalizedStringResource("Dynamic Windows RAM Reclaim (VirtIO Balloon)", bundle: Self.bundle)
+        case .aggressiveIdleMemoryReclaim:
+            LocalizedStringResource("Aggressive Idle RAM Reclaim", bundle: Self.bundle)
         case .engine: LocalizedStringResource("Engine", bundle: Self.bundle)
         case .processorName: LocalizedStringResource("Processor Name", bundle: Self.bundle)
         case .firmware: LocalizedStringResource("Firmware", bundle: Self.bundle)
@@ -75,6 +80,7 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
         case .secureBoot: LocalizedStringResource("Secure Boot", bundle: Self.bundle)
         case .nestedVirtualization: LocalizedStringResource("Nested Virtualization", bundle: Self.bundle)
         case .disk: LocalizedStringResource("Disk", bundle: Self.bundle)
+        case .autoCompactOnStop: LocalizedStringResource("Auto-compact disk on shut down", bundle: Self.bundle)
         case .displaySize: LocalizedStringResource("Size", bundle: Self.bundle)
         case .retina: LocalizedStringResource("Retina", bundle: Self.bundle)
         case .displayCount: LocalizedStringResource("Displays", bundle: Self.bundle)
@@ -154,6 +160,19 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
                 LocalizedStringResource("frame rate", bundle: Self.bundle),
                 LocalizedStringResource("battery", bundle: Self.bundle),
             ]
+        case .windowsMemoryBalloon:
+            [
+                LocalizedStringResource("balloon", bundle: Self.bundle),
+                LocalizedStringResource("VirtIO", bundle: Self.bundle),
+                LocalizedStringResource("Windows", bundle: Self.bundle),
+                LocalizedStringResource("reclaim", bundle: Self.bundle),
+            ]
+        case .aggressiveIdleMemoryReclaim:
+            [
+                LocalizedStringResource("idle", bundle: Self.bundle),
+                LocalizedStringResource("reclaim", bundle: Self.bundle),
+                LocalizedStringResource("balloon", bundle: Self.bundle),
+            ]
         case .engine:
             [
                 LocalizedStringResource("Apple Virtualization", bundle: Self.bundle),
@@ -200,6 +219,14 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
                 LocalizedStringResource("resize", bundle: Self.bundle),
                 LocalizedStringResource("space", bundle: Self.bundle),
                 LocalizedStringResource("system volume", bundle: Self.bundle),
+            ]
+        case .autoCompactOnStop:
+            [
+                LocalizedStringResource("compact", bundle: Self.bundle),
+                LocalizedStringResource("shrink", bundle: Self.bundle),
+                LocalizedStringResource("reclaim", bundle: Self.bundle),
+                LocalizedStringResource("APFS", bundle: Self.bundle),
+                LocalizedStringResource("fragmented", bundle: Self.bundle),
             ]
         case .displaySize:
             [
@@ -429,11 +456,12 @@ public enum MachineSettingsItem: String, SettingsIndexEntry {
     public func isShown(by model: MachineSettingsModel, screen: MachineSettingsHost.Screen?) -> Bool {
         let display = model.configuration?.display != nil
         return switch self {
-        case .name, .hostName, .processors, .memory, .performanceProfile, .engine, .disk, .keepMacAwake, .startAtLogin,
-            .watchdog, .connection,
+        case .name, .hostName, .processors, .memory, .performanceProfile, .aggressiveIdleMemoryReclaim, .engine, .disk,
+            .autoCompactOnStop, .keepMacAwake, .startAtLogin, .watchdog, .connection,
             .networkAccess, .identity, .portForwards, .sharedFolders, .usbDevices, .snapshotsBeforeReverting,
             .snapshotSchedule, .snapshotsIncludeMemory, .snapshotsKeep, .recording, .autoResumeAgent, .permissions:
             true
+        case .windowsMemoryBalloon: model.configuration?.operatingSystem == .windows
         case .processorName: model.processorName != nil
         case .firmware: model.firmware.isOffered
         case .rosetta: model.hasRosetta

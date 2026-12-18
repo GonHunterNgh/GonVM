@@ -29,7 +29,7 @@ struct SnapshotsTable: NSViewRepresentable {
         column(.created, minimumWidth: 72, width: 170, ascendingFirst: false),
         column(.contents, minimumWidth: 56, width: 170),
         column(.origin, minimumWidth: 56, width: 130),
-        column(.size, minimumWidth: 44, width: 80, ascendingFirst: false),
+        column(.size, minimumWidth: 44, width: 112, ascendingFirst: false),
         column(.kept, minimumWidth: 30, width: 44, ascendingFirst: false, canHide: false),
     ]
 
@@ -167,7 +167,7 @@ struct SnapshotsTable: NSViewRepresentable {
                 }
                 return .symbol("exclamationmark.triangle", text: SnapshotWords.contents(record), isProblem: false)
             case .origin: return .text(SnapshotWords.origin(record.origin))
-            case .size: return .text(SnapshotWords.size(details) ?? "")
+            case .size: return .text(SnapshotWords.tableSize(details) ?? "")
             case .kept: return .toggle(isOn: record.isKept, label: SnapshotWords.keep(record))
             case nil: return .text("")
             }
@@ -190,7 +190,7 @@ struct SnapshotsTable: NSViewRepresentable {
             case .created: Formats.precise(details.record.createdAt)
             case .contents: details.record.isCrashConsistent ? SnapshotWords.caveat : nil
             case .origin: SnapshotWords.originDetail(details.record.origin)
-            case .size: SnapshotWords.sizeHelp
+            case .size: SnapshotWords.sizeHelp(details)
             default: nil
             }
         }

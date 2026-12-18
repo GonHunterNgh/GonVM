@@ -10,6 +10,9 @@
     "%@ could not be suspended" : {
 
     },
+    "%@ could not change Windows appearance" : {
+
+    },
     "%@ could not pause" : {
 
     },
@@ -269,10 +272,22 @@
     "Shut down “%@”?" : {
 
     },
+    "Sign In from Keychain" : {
+
+    },
+    "Signed in from Keychain" : {
+
+    },
     "Sound" : {
 
     },
     "Suspend or shut down “%@”?" : {
+
+    },
+    "Switched Windows to Dark Mode" : {
+
+    },
+    "Switched Windows to Light Mode" : {
 
     },
     "The agent was not resumed" : {
@@ -338,6 +353,9 @@
     "Turn on OSMates in System Settings" : {
 
     },
+    "Type this machine’s saved Keychain password into its sign-in screen" : {
+
+    },
     "USB Devices" : {
 
     },
@@ -354,6 +372,12 @@
 
     },
     "Window" : {
+
+    },
+    "Windows Dark Mode" : {
+
+    },
+    "Windows Light Mode" : {
 
     },
     "Zoom" : {
@@ -414,6 +438,9 @@
 
     },
     "“%@” was not detached" : {
+
+    },
+    "“%@” was not signed in" : {
 
     },
     "⌘ is the Super key" : {
