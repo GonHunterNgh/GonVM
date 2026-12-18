@@ -545,7 +545,7 @@
         "openWorldHint": true,
         "readOnlyHint": false
       },
-      "description": "Performs keyboard and pointer actions in order, stopping at the first failure. Pass the frameId of the coordinates' screenshot as frame_id. Accepts Anthropic, OpenAI and Gemini action/key names, including IntlBackslash, IntlYen, IntlRo, Lang1, Lang2 (see osmates://guide). Keys go as named, whatever the window's shortcuts; a letter with a modifier follows the guest's layout. Use type_text to paste.",
+      "description": "Performs keyboard and pointer actions in order, stopping at the first failure. Pass the frameId of the coordinates' screenshot as frame_id. Accepts Anthropic, OpenAI and Gemini action/key names, including IntlBackslash, IntlYen, IntlRo, Lang1, Lang2 (see osmates://guide). Keys go as named, whatever the window's shortcuts; a letter with a modifier follows the guest's layout. Chain clicks, type/paste, keys, wait_ms/wait_screen, and screenshot true in one call.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -566,6 +566,7 @@
                     "key_up",
                     "hold_key",
                     "type",
+                    "paste",
                     "type_text_at",
                     "mouse_move",
                     "move",
@@ -588,6 +589,8 @@
                     "scroll_at",
                     "scroll_document",
                     "wait",
+                    "wait_ms",
+                    "wait_screen",
                     "wait_5_seconds",
                     "cursor_position",
                     "screenshot",
@@ -670,6 +673,12 @@
                 "magnitude_in_pixels": {
                   "type": "number"
                 },
+                "ms": {
+                  "description": "Milliseconds for wait_ms.",
+                  "maximum": 300000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
                 "path": {
                   "items": {
                     "additionalProperties": false,
@@ -692,6 +701,12 @@
                 "press_enter": {
                   "description": "Press Return after typing.",
                   "type": "boolean"
+                },
+                "quiet_ms": {
+                  "description": "For wait_screen stable; default 500.",
+                  "maximum": 10000,
+                  "minimum": 50,
+                  "type": "integer"
                 },
                 "region": {
                   "description": "[x0, y0, x1, y1] in coordinate_space.",
@@ -754,11 +769,25 @@
                   "description": "Text, key combo (ctrl+c), or held modifiers.",
                   "type": "string"
                 },
+                "timeout_seconds": {
+                  "description": "For wait_screen; default 5.",
+                  "maximum": 30,
+                  "minimum": 0,
+                  "type": "integer"
+                },
                 "to_display": {
                   "description": "Drag end display.",
                   "maximum": 3,
                   "minimum": 0,
                   "type": "integer"
+                },
+                "until": {
+                  "description": "For wait_screen; default changed.",
+                  "enum": [
+                    "changed",
+                    "stable"
+                  ],
+                  "type": "string"
                 },
                 "x": {
                   "type": "number"
@@ -785,7 +814,7 @@
             "type": "string"
           },
           "display": {
-            "description": "Display index for coordinates, frame_id and screenshot_after; default 0.",
+            "description": "Display index for coordinates, frame_id and screenshot; default 0.",
             "maximum": 3,
             "minimum": 0,
             "type": "integer"
@@ -808,8 +837,12 @@
             "minimum": 256,
             "type": "integer"
           },
-          "screenshot_after": {
+          "screenshot": {
             "description": "Capture a screenshot after the actions.",
+            "type": "boolean"
+          },
+          "screenshot_after": {
+            "description": "Alias of screenshot.",
             "type": "boolean"
           },
           "screenshot_width": {
@@ -861,6 +894,14 @@
           }
         },
         "properties": {
+          "changedRegion": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
           "cursor": {
             "properties": {
               "x": {
