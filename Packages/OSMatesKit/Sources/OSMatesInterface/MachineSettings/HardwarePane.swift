@@ -347,13 +347,13 @@ private struct MemoryReclaimSection: View {
                     Text(MachineSettingsItem.windowsMemoryBalloon.title)
                 }
                 .accessibilityIdentifier("settings.windowsMemoryBalloon")
-                .settingsItem(.windowsMemoryBalloon)
+                .settingsItem(MachineSettingsItem.windowsMemoryBalloon)
             }
             Toggle(isOn: $aggressiveIdleReclaim) {
                 Text(MachineSettingsItem.aggressiveIdleMemoryReclaim.title)
             }
             .accessibilityIdentifier("settings.aggressiveIdleMemoryReclaim")
-            .settingsItem(.aggressiveIdleMemoryReclaim)
+            .settingsItem(MachineSettingsItem.aggressiveIdleMemoryReclaim)
         } header: {
             Text("Memory Reclaim", bundle: .module)
         } footer: {

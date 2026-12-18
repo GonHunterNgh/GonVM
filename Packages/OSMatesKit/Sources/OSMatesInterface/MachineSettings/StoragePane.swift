@@ -152,7 +152,7 @@ private struct AutoCompactSection: View {
                 Text(MachineSettingsItem.autoCompactOnStop.title)
             }
             .accessibilityIdentifier("settings.autoCompactOnStop")
-            .settingsItem(.autoCompactOnStop)
+            .settingsItem(MachineSettingsItem.autoCompactOnStop)
         } header: {
             Text("Disk Hygiene", bundle: .module)
         } footer: {

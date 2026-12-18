@@ -191,17 +191,17 @@ private struct ResourceOptimizationSection: View {
                 Text(SettingsItem.windowsMemoryBalloon.title)
             }
             .accessibilityIdentifier("settings.windowsMemoryBalloon")
-            .settingsItem(.windowsMemoryBalloon)
+            .settingsItem(SettingsItem.windowsMemoryBalloon)
             Toggle(isOn: $aggressiveIdleReclaim) {
                 Text(SettingsItem.aggressiveIdleMemoryReclaim.title)
             }
             .accessibilityIdentifier("settings.aggressiveIdleMemoryReclaim")
-            .settingsItem(.aggressiveIdleMemoryReclaim)
+            .settingsItem(SettingsItem.aggressiveIdleMemoryReclaim)
             Toggle(isOn: $autoCompactOnStop) {
                 Text(SettingsItem.autoCompactOnStop.title)
             }
             .accessibilityIdentifier("settings.autoCompactOnStop")
-            .settingsItem(.autoCompactOnStop)
+            .settingsItem(SettingsItem.autoCompactOnStop)
         } header: {
             Text("Memory & Disk", bundle: .module)
         } footer: {
