@@ -113,6 +113,12 @@
     },
     "verification": {
       "$ref": "#/$defs/Verification"
+    },
+    "waitTimeouts": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
     }
   },
   "required": [
