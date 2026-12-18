@@ -16,7 +16,8 @@ import Testing
         ] {
             let script = MachineWindowModel.windowsThemeScript(for: theme)
             #expect(!script.hasPrefix("\u{FEFF}"), "no UTF-8 BOM")
-            #expect(script.unicodeScalars.allSatisfy(\.isASCII), "PowerShell 5.1 requires pure ASCII")
+            let allASCII = script.unicodeScalars.allSatisfy(\.isASCII)
+            #expect(allASCII, "PowerShell 5.1 requires pure ASCII")
             #expect(script.contains(expectedValue))
             #expect(script.contains("Registry::HKEY_USERS"))
             #expect(script.contains("S-1-5-21-"))
