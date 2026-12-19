@@ -118,6 +118,13 @@ import Testing
         #expect(lines[disk + 1] == "Its bundle takes 16.0 GiB on the Mac, snapshots 3.1 GiB of it.")
         #expect(lines.contains("Snapshots: before-update (64 GiB disk, files 3.1 GiB)."))
 
+        // A snapshot that clones the disk counts only what it does not share, not du's figure for the clone.
+        info.space?.snapshots[0].exclusive = 429_496_730
+        let shared = VirtualMachineToolbox.describe(info).description.split(separator: "\n").map(String.init)
+        #expect(
+            shared.contains(
+                "Its bundle takes 13.3 GiB on the Mac, snapshots 0.4 GiB of it beyond the blocks they share."))
+
         info.space = nil
         let unasked = VirtualMachineToolbox.describe(info).description
         #expect(!unasked.contains("Its bundle takes"))

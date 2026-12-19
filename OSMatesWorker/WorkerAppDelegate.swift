@@ -376,7 +376,8 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                 if QuitPolicy.refusesPendingQuit(report) {
                     refusePendingQuit()
                 }
-                let driving = report.control.map { !$0.isPaused } ?? false
+                // An agent that holds the lease but made no call for a minute lets the machine rest.
+                let driving = report.control?.isActivelyDriving ?? false
                 let becameRunning = report.state == .running && !announcedRunningTier
                 if becameRunning {
                     announcedRunningTier = true

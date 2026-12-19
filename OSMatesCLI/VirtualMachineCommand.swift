@@ -236,14 +236,20 @@ struct VirtualMachineCommand: AsyncParsableCommand {
             }
         }
 
-        // "64 GiB disk, 12.4 GiB on the Mac, snapshots 3.1 GiB" (ADR-0124).
+        // "64 GiB disk, 12.4 GiB on the Mac, snapshots 3.1 GiB" (ADR-0124); snapshots that clone the disk count only
+        // what they don't share with it, not du's figure for the clone.
         static func space(of machine: ListedMachine) -> String? {
             guard let configuration = machine.configuration, let space = machine.space else { return nil }
+            let gib = VirtualMachineToolbox.gibibytes
+            if !space.snapshots.isEmpty, let exclusive = space.snapshotsExclusive {
+                return "\(configuration.diskSize >> 30) GiB disk, \(gib(space.outsideSnapshots + exclusive)) GiB on "
+                    + "the Mac, snapshots add \(gib(exclusive)) GiB"
+            }
             let snapshots =
                 space.snapshots.isEmpty
-                ? "" : ", snapshots \(VirtualMachineToolbox.gibibytes(space.snapshotsTotal.allocated)) GiB"
+                ? "" : ", snapshots \(gib(space.snapshotsTotal.allocated)) GiB"
             return "\(configuration.diskSize >> 30) GiB disk, "
-                + "\(VirtualMachineToolbox.gibibytes(space.bundle.allocated)) GiB on the Mac\(snapshots)"
+                + "\(gib(space.bundle.allocated)) GiB on the Mac\(snapshots)"
         }
     }
 

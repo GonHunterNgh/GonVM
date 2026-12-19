@@ -29,6 +29,8 @@ public struct MachineLease: Codable, Hashable, Sendable {
     public static let minutes = 1...240
     // A lease that starts this soon after the person's input in the window starts paused.
     public static let recentInput: TimeInterval = 30
+    // A lease whose holder made no call for this long lets the machine rest as if nobody drove it, until its next call.
+    public static let agentIdle: TimeInterval = 60
 
     public var machine: VirtualMachineID
     public var holder: LeaseHolder
@@ -52,6 +54,10 @@ public struct MachineLease: Codable, Hashable, Sendable {
 
     public var expiresAt: Date { renewedAt.addingTimeInterval(TimeInterval(length * 60)) }
     public var isPaused: Bool { pausedSince != nil }
+
+    public func isIdle(at now: Date) -> Bool {
+        !isPaused && now.timeIntervalSince(renewedAt) >= Self.agentIdle
+    }
 
     // A paused lease waits for the person up to 24 hours so an abandoned pause does not block other sessions forever.
     public static let maximumPause: TimeInterval = 24 * 60 * 60
@@ -79,16 +85,24 @@ public struct ControlState: Codable, Hashable, Sendable {
     public var discardsOnReturn: Bool
     // The machine records agents' sessions, which the window says (ADR-0101).
     public var recorded: Bool
+    // Since when the holder has made no call, while it makes none: the worker rests the machine meanwhile.
+    public var idleSince: Date?
 
-    public init(_ lease: MachineLease, canUndo: Bool = false, discardsOnReturn: Bool = false, recorded: Bool = false) {
+    public init(
+        _ lease: MachineLease, canUndo: Bool = false, discardsOnReturn: Bool = false, recorded: Bool = false,
+        idleSince: Date? = nil
+    ) {
         self.lease = lease
         self.canUndo = canUndo
         self.discardsOnReturn = discardsOnReturn
         self.recorded = recorded
+        self.idleSince = idleSince
     }
 
     public var holder: String { lease.holder.displayName }
     public var isPaused: Bool { lease.isPaused }
+    // The agent holds the machine and is using it now.
+    public var isActivelyDriving: Bool { !isPaused && idleSince == nil }
 }
 
 // What the person does to an agent's lease, from the window, the app or `osmates vm control`.

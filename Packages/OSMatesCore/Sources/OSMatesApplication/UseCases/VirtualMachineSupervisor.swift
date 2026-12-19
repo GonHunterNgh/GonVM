@@ -370,6 +370,8 @@ public actor VirtualMachineSupervisor {
     // Agents' leases, which outlive a stop in memory and a restart through the workers (ADR-0077 point 9).
     var leases = LeaseBook()
     var leaseWatch: Task<Void, Never>?
+    // The machines whose agent made no call for `MachineLease.agentIdle`, as their workers last heard.
+    var idleLeaseMachines: Set<VirtualMachineID> = []
     // The sessions whose process is watched, with the machines they took a snapshot of.
     var sessionMachines: [AgentSessionID: Set<VirtualMachineID>] = [:]
     var keepRemote: (@Sendable (RemoteSessionID, String) async -> Void)?
