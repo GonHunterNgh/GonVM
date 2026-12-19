@@ -83,7 +83,9 @@ enum InputVocabulary {
         let fields = Fields(action: action, kind: kind, space: space, endSpace: endSpace ?? space)
         switch kind {
         case "key":
-            let combinations = try fields.text().split(separator: " ").map { try keystroke(String($0)) }
+            // The schema lists "key" beside "text"; a key action takes its combination from either.
+            let combo = action["text"] == nil && action["key"] != nil ? try fields.string("key") : try fields.text()
+            let combinations = try combo.split(separator: " ").map { try keystroke(String($0)) }
             let times = try fields.repeatCount()
             return [.perform(Array(repeating: combinations.map(InputAction.press), count: times).flatMap { $0 })]
         case "keypress", "hotkey":
@@ -167,6 +169,8 @@ enum InputVocabulary {
             return [.screenshot(region: nil)]
         case "zoom":
             return [.screenshot(region: try fields.region())]
+        case "":
+            throw ToolError("Each action needs \"action\", such as {\"action\": \"key\", \"text\": \"ctrl+c\"}.")
         default:
             throw ToolError("\"\(kind)\" is not a supported action.")
         }
