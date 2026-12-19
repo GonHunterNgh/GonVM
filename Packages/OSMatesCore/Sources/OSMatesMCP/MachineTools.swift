@@ -1626,6 +1626,9 @@ extension VirtualMachineToolbox {
     }
 
     func startMachine(_ arguments: [String: JSONValue], _ context: MCPCallContext) async throws -> MCPToolOutcome {
+        // Every other machine tool names its machine "vm"; vm_start takes it as well as "name".
+        var arguments = arguments
+        if arguments["name"] == nil, let vm = arguments["vm"] { arguments["name"] = vm }
         let request = try startRequest(arguments)
         // Reveal-on-finish: vm_start with open_window: true on an already-running VM reveals its window directly.
         if arguments["open_window"]?.boolValue == true, arguments["recovery"]?.boolValue != true,

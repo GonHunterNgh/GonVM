@@ -26,6 +26,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       full: ${{ steps.changes.outputs.full }}
+      sdk: ${{ steps.changes.outputs.sdk }}
+      agent: ${{ steps.changes.outputs.agent }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,12 +39,30 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
         run: |
-          full=true
-          if [ "$EVENT" = pull_request ]; then
-            git diff --no-renames --name-only HEAD^1 HEAD | tee "$RUNNER_TEMP/changed"
-            grep -qvE '^(sdk|integrations)/' "$RUNNER_TEMP/changed" || full=false
+          full=false
+          sdk=false
+          agent=false
+          if [ "$EVENT" = workflow_dispatch ]; then
+            full=true
+            sdk=true
+            agent=true
+          else
+            if [ "$EVENT" = pull_request ]; then
+              git diff --no-renames --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed"
+            else
+              git diff --no-renames --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed" 2>/dev/null || : > "$RUNNER_TEMP/changed"
+            fi
+            cat "$RUNNER_TEMP/changed"
+            if grep -qE '^(sdk|integrations)/|^\.github/workflows/ci\.yml$' "$RUNNER_TEMP/changed"; then
+              sdk=true
+            fi
+            if grep -qE '^osmates-agent/|^\.github/workflows/ci\.yml$' "$RUNNER_TEMP/changed"; then
+              agent=true
+            fi
           fi
           echo "full=$full" >> "$GITHUB_OUTPUT"
+          echo "sdk=$sdk" >> "$GITHUB_OUTPUT"
+          echo "agent=$agent" >> "$GITHUB_OUTPUT"
 
   # libtpms, the GPU renderer and DXMT, which the Swift and app jobs link, from GitHub's cache. A key the cache lacks is
   # built here and saved as soon as it is built; without the renderer's cache this builds ANGLE first.
@@ -430,6 +450,8 @@ jobs:
   # rake are the image's. The tests that need the vendor SDKs or Hermes Agent still skip inside them (testing.md).
   sdk:
     name: SDKs
+    needs: changes
+    if: needs.changes.outputs.sdk == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -461,7 +483,7 @@ jobs:
   agent-linux:
     name: Agent on Linux
     needs: changes
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.agent == 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     steps:

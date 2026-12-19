@@ -67,17 +67,17 @@ Measured with [`scripts/test/benchmark-fork.sh`](scripts/test/benchmark-fork.sh)
 
 An honest side-by-side comparison on **Apple Silicon**:
 
-| Capability | **GON VM** | **Parallels Desktop** | **VMware Fusion (Pro)** | **UTM (Apple VZ / QEMU)** |
-|---|---|---|---|---|
-| **Price & License** | **Free, Open-Source (MIT)** | Subscription (~USD 100–150/yr; Pro tier for CLI/snapshots) | Free for personal use (closed-source) | Free, Open-Source |
-| **Native AI Automation & Stealth Mode** | **Built-in** — 47 MCP tools, hidden `.accessory` boot, Keychain auto-login, `⌘⇧C` explicit takeover, 1-call batch macros, 62 ms Windows UIA | No native AI/MCP control (requires AppleScript/VNC workarounds) | No native AI/MCP control (`vmrun` CLI only) | No native AI/MCP control |
-| **Windows 11 Idle Host CPU** | **~3.1%** (`IDLEW = 0` in stealth idle) | ~5–10% (very good) | ~10–25% (heavier background load) | ~8–15% (higher under QEMU) |
-| **Dynamic Guest RAM Reclaim** | VIRTIO 1.3 `VirtioBalloon` two-stage reclaim (up to **4 GB** returned on 8 GB Win11 idle with `virtio-win` driver; on by default for Linux) | **Strongest** — proprietary Windows ARM memory driver | Moderate (holds allocated RAM longer) | Moderate (Linux VZ balloon; QEMU heavier) |
-| **3D Graphics & AAA Gaming** | Good (Direct3D 9–12 / Vulkan via VirtIO-GPU 3D + DXMT/ANGLE — smooth UI, browsers, dev, office) | **Strongest** — proprietary DirectX 11/12 driver tuned for AAA games & heavy CAD | Good (DX11 on Metal) | Basic (mostly 2D / limited 3D on Windows) |
-| **macOS Integration & Live Sharing** | `Apps-Only` windows, 2-way clipboard, Drag & Drop, self-healing `VirtioFsSvc` live shares (`Z:\`), Pure Fullscreen, 1-click Keychain login, Light/Dark switch | **Strongest** — Coherence, Touch ID login, printer/Bluetooth/webcam polish | Good (Unity removed on newer Apple Silicon builds) | Basic (SPICE sharing/clipboard less resilient, no Coherence) |
-| **Snapshots & Disk Efficiency** | Instant **APFS CoW** (`0 GB` initial delta, daily auto-rotate keeping 5, disk compaction, clear real-size display) | Fast, but restricted on Standard tier | Full snapshots (`.vmwarevm` bundles can grow large) | Limited native snapshot support on Apple VZ |
-| **Physical USB Passthrough** | Limited on local ad-hoc builds (macOS reserves `accessory-access.usb` for paid Apple Developer IDs) | **Strongest** (USB, SmartCard, Gamepad, Webcam) | **Strong** (USB + complex enterprise virtual VLANs) | Moderate (good on QEMU, limited on VZ) |
-| **Legacy x86_64 OS Emulation** | ARM64 native (Windows 11 ARM runs x86/x64 apps via Microsoft Prism) | ARM64 + Prism (experimental x86 emulation is slow) | ARM64 + Prism | **Strongest** — full QEMU x86_64 emulation for older OSes |
+| Capability | **GON VM** | **OSMates (upstream v0.6.0)** | **Parallels Desktop** | **VMware Fusion (Pro)** | **UTM (Apple VZ / QEMU)** |
+|---|---|---|---|---|---|
+| **Price & License** | **Free, Open-Source (MIT)** | Free, Open-Source (MIT) | Subscription (~USD 100–150/yr; Pro tier for CLI/snapshots) | Free for personal use (closed-source) | Free, Open-Source |
+| **Native AI Automation & Stealth Mode** | **Built-in** — 47 MCP tools, hidden `.accessory` boot (`27s`), Keychain login (`11s`), `⌘⇧C` explicit takeover (no 30s auto-pause), 1-call batch macros, `62 ms` UIA, `3.19 ms` JPEG | 47 MCP tools, opens visible window/Dock, accidental input pauses agent, `23.52 ms` PNG→JPEG roundtrip, no batch macros | No native AI/MCP control (requires AppleScript/VNC workarounds) | No native AI/MCP control (`vmrun` CLI only) | No native AI/MCP control |
+| **Windows 11 Idle Host CPU** | **~3.1%** (`IDLEW = 0` in stealth idle) | Higher baseline (no idle `TimerWake` / vCPU QoS drop; prior UIA helper could spin 1 vCPU at `100%+`) | ~5–10% (very good) | ~10–25% (heavier background load) | ~8–15% (higher under QEMU) |
+| **Dynamic Guest RAM Reclaim** | VIRTIO 1.3 `VirtioBalloon` two-stage reclaim (up to **4 GB** returned on 8 GB Win11 idle with `virtio-win` driver; on by default for Linux) + aggressive GPU trim (`-96.8%`) | Static guest RAM allocation (no `VirtioBalloon` / idle GPU trim) | **Strongest** — proprietary Windows ARM memory driver | Moderate (holds allocated RAM longer) | Moderate (Linux VZ balloon; QEMU heavier) |
+| **3D Graphics & AAA Gaming** | Good (Direct3D 9–12 / Vulkan via VirtIO-GPU 3D + DXMT/ANGLE — smooth UI, browsers, dev, office) | Good (Direct3D 9–12 / Vulkan via VirtIO-GPU 3D + DXMT/ANGLE) | **Strongest** — proprietary DirectX 11/12 driver tuned for AAA games & heavy CAD | Good (DX11 on Metal) | Basic (mostly 2D / limited 3D on Windows) |
+| **macOS Integration & Live Sharing** | `Apps-Only` windows, 2-way clipboard (`CF_DIB` + retry), Drag & Drop, self-healing `VirtioFsSvc` (`Z:\`), Pure Fullscreen, 1-click Keychain login, Light/Dark switch | `Apps-Only`, clipboard, Drag & Drop, `virtio-fs` shares (manual recovery on sleep), no Keychain login or Light/Dark menu | **Strongest** — Coherence, Touch ID login, printer/Bluetooth/webcam polish | Good (Unity removed on newer Apple Silicon builds) | Basic (SPICE sharing/clipboard less resilient, no Coherence) |
+| **Snapshots & Disk Efficiency** | Instant **APFS CoW** (`0 GB` initial delta, daily auto-rotate keeping 5, opt-in auto-compact on stop, clear `Frees <size>` display) | APFS CoW snapshots (manual compaction only, no daily auto-rotate/size clarity) | Fast, but restricted on Standard tier | Full snapshots (`.vmwarevm` bundles can grow large) | Limited native snapshot support on Apple VZ |
+| **Physical USB Passthrough** | Limited on local ad-hoc builds (macOS reserves `accessory-access.usb` for paid Apple Developer IDs) | Official signed builds only (`accessory-access.usb`) | **Strongest** (USB, SmartCard, Gamepad, Webcam) | **Strong** (USB + complex enterprise virtual VLANs) | Moderate (good on QEMU, limited on VZ) |
+| **Legacy x86_64 OS Emulation** | ARM64 native (Windows 11 ARM runs x86/x64 apps via Microsoft Prism) | ARM64 native (Windows 11 ARM + Prism) | ARM64 + Prism (experimental x86 emulation is slow) | ARM64 + Prism | **Strongest** — full QEMU x86_64 emulation for older OSes |
 
 > **Practical takeaway:** **GON VM** is built for **stealth AI workflows, quiet low-CPU / low-RAM Windows 11 ARM64 daily work (development, office, testing), fast APFS snapshots, and zero subscription lock-in**. Choose **Parallels Desktop** for **heavy AAA 3D gaming or turnkey Coherence/peripherals**, **VMware Fusion** for **USB passthrough & enterprise virtual VLANs**, and **UTM** when you need to **emulate legacy x86 operating systems**. *(For headless Linux containers without Windows GUI, OrbStack/Tart remain specialized tools.)*
 
@@ -93,9 +93,12 @@ An honest side-by-side comparison on **Apple Silicon**:
 
 ---
 
-## Local Build, Install & `.dmg` Packaging (Apple Silicon)
+## Requirements & Install (Apple Silicon)
 
-**Requirements:** Apple Silicon Mac, macOS 26.4+, Xcode 27.1+, [rustup](https://rustup.rs), Homebrew. Builds locally with ad-hoc signing (`Configs/LocalFork.xcconfig`) — no paid Apple Developer certificate required.
+- **Normal users (when downloading a `.dmg` from Releases):** You do **not** need Xcode, Rust, or Homebrew — only an Apple Silicon Mac on **macOS 26.4+**. *(Ad-hoc local `.dmg` builds are not notarized by Apple; if Gatekeeper warns on first launch, run `xattr -dr com.apple.quarantine "/Applications/GON VM.app"` or allow it in System Settings → Privacy & Security.)*
+- **Building from source (`make local-install`):** Requires **Xcode 27.1+**, [rustup](https://rustup.rs), and Homebrew. Builds locally with ad-hoc signing (`Configs/LocalFork.xcconfig`) — no paid Apple Developer certificate required.
+
+> **Why macOS 26.4+?** GON VM relies on Apple APIs and entitlements introduced in macOS 26.x: native third-party `arm64e` Enhanced Security entitlements (`26.4`), Metal `MTLDevice.supportsPlacementSparse` for Windows 3D tiled resources (`26.4`), and SwiftUI `visibilityPriority` (`26.1`). Four newer APIs (`AccessoryAccess` USB passthrough, Linux 3D/video decode on Apple VZ, Linux Secure Boot on VZ, and unattended macOS setup) require **macOS 27** and are gated behind `@available` checks so macOS 26.4+ still runs cleanly ([`docs/adr/0221-current-and-previous-macos.md`](docs/adr/0221-current-and-previous-macos.md)).
 
 ```sh
 git clone https://github.com/GonHunterNgh/GonVM.git
