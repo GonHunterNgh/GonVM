@@ -96,9 +96,12 @@ Ghi nhận trực tiếp theo đúng vòng đời một phiên sử dụng **Win
 
 ---
 
-## Cài đặt, Build & Đóng gói `.dmg` (Apple Silicon)
+## Yêu cầu hệ thống & Cài đặt (Apple Silicon)
 
-**Yêu cầu:** Máy Mac Apple Silicon, macOS 26.4+, Xcode 27.1+, [rustup](https://rustup.rs), Homebrew. Build tại máy với chữ ký ad-hoc (`Configs/LocalFork.xcconfig`), không cần chứng chỉ Apple Developer trả phí.
+- **Người dùng bình thường (tải file `.dmg` từ mục Releases):** **Không cần Xcode, Rust hay Homebrew** — chỉ cần máy Mac Apple Silicon chạy **macOS 26.4+**. *(Vì bản tự đóng gói ký ad-hoc không trả phí notarize của Apple, nếu lần đầu mở bị macOS cảnh báo thì chạy `xattr -dr com.apple.quarantine "/Applications/GON VM.app"` hoặc bấm cho phép trong Cài đặt hệ thống → Quyền riêng tư & Bảo mật.)*
+- **Chỉ khi tự build từ mã nguồn (`make local-install`):** Mới cần **Xcode 27.1+**, [rustup](https://rustup.rs) và Homebrew. Build tại máy với chữ ký ad-hoc (`Configs/LocalFork.xcconfig`), không cần chứng chỉ Apple Developer trả phí.
+
+> **Vì sao yêu cầu macOS 26.4+?** App dùng trực tiếp các API & entitlement bảo mật mới của Apple từ dòng macOS 26: chạy helper `arm64e` với Enhanced Security (`26.4`), Metal `MTLDevice.supportsPlacementSparse` cho đồ họa 3D Windows (`26.4`), và SwiftUI `visibilityPriority` (`26.1`). Bốn tính năng mới hơn (USB passthrough, 3D/decode video Linux trên Apple VZ, Secure Boot Linux trên VZ, và cài macOS tự động) yêu cầu **macOS 27** và đã được bọc `@available` để máy `26.4+` vẫn mở app bình thường ([`docs/adr/0221-current-and-previous-macos.md`](docs/adr/0221-current-and-previous-macos.md)).
 
 ```sh
 git clone https://github.com/GonHunterNgh/GonVM.git

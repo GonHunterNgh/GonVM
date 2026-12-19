@@ -93,9 +93,12 @@ An honest side-by-side comparison on **Apple Silicon**:
 
 ---
 
-## Local Build, Install & `.dmg` Packaging (Apple Silicon)
+## Requirements & Install (Apple Silicon)
 
-**Requirements:** Apple Silicon Mac, macOS 26.4+, Xcode 27.1+, [rustup](https://rustup.rs), Homebrew. Builds locally with ad-hoc signing (`Configs/LocalFork.xcconfig`) — no paid Apple Developer certificate required.
+- **Normal users (when downloading a `.dmg` from Releases):** You do **not** need Xcode, Rust, or Homebrew — only an Apple Silicon Mac on **macOS 26.4+**. *(Ad-hoc local `.dmg` builds are not notarized by Apple; if Gatekeeper warns on first launch, run `xattr -dr com.apple.quarantine "/Applications/GON VM.app"` or allow it in System Settings → Privacy & Security.)*
+- **Building from source (`make local-install`):** Requires **Xcode 27.1+**, [rustup](https://rustup.rs), and Homebrew. Builds locally with ad-hoc signing (`Configs/LocalFork.xcconfig`) — no paid Apple Developer certificate required.
+
+> **Why macOS 26.4+?** GON VM relies on Apple APIs and entitlements introduced in macOS 26.x: native third-party `arm64e` Enhanced Security entitlements (`26.4`), Metal `MTLDevice.supportsPlacementSparse` for Windows 3D tiled resources (`26.4`), and SwiftUI `visibilityPriority` (`26.1`). Four newer APIs (`AccessoryAccess` USB passthrough, Linux 3D/video decode on Apple VZ, Linux Secure Boot on VZ, and unattended macOS setup) require **macOS 27** and are gated behind `@available` checks so macOS 26.4+ still runs cleanly ([`docs/adr/0221-current-and-previous-macos.md`](docs/adr/0221-current-and-previous-macos.md)).
 
 ```sh
 git clone https://github.com/GonHunterNgh/GonVM.git
