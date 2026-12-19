@@ -102,7 +102,6 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
 
     private struct ActivityState {
         var workerWantsIdle = false
-        var agentDrives = false
         var effectiveIdle = false
     }
     private let activityState = Mutex(ActivityState())
@@ -775,7 +774,9 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     private func syncActivityTier() {
         let soundActive = sound.isActive
         let transition = activityState.withLock { state -> Bool? in
-            let next = state.workerWantsIdle && !state.agentDrives && !soundActive
+            // The worker's tier already stays interactive while an agent actively drives; a lease whose agent stopped
+            // calling lets the machine rest (MachineLease.agentIdle), so the lease alone does not hold it awake.
+            let next = state.workerWantsIdle && !soundActive
             guard next != state.effectiveIdle else { return nil }
             state.effectiveIdle = next
             return next
@@ -1716,7 +1717,6 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
     public func setAgentDrives(_ drives: Bool) async {
         sound.setAgentDrives(drives)
         camera.setAgentDrives(drives)
-        activityState.withLock { $0.agentDrives = drives }
         syncActivityTier()
     }
 
