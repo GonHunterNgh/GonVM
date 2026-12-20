@@ -75,6 +75,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     // Dynamic ProcessInfo activity assertion: drops `.latencyCritical` once booted when occluded/hidden and agent-idle.
     private var isRunningMachine = false
     private var isBootingMachine = false
+    private var isStoppingMachine = false
     private var agentIsDriving = false
     private var bootCompletionTask: Task<Void, Never>?
     private var workerActivity: (tier: WorkerActivityTier, token: any NSObjectProtocol)?
@@ -378,12 +379,14 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                 }
                 // An agent that holds the lease but made no call for a minute lets the machine rest.
                 let driving = report.control?.isActivelyDriving ?? false
+                let stopping = report.state == .stopping
                 let becameRunning = report.state == .running && !announcedRunningTier
                 if becameRunning {
                     announcedRunningTier = true
                 }
-                if driving != agentIsDriving || becameRunning {
+                if driving != agentIsDriving || stopping != isStoppingMachine || becameRunning {
                     agentIsDriving = driving
+                    isStoppingMachine = stopping
                     updateWorkerActivity(broadcast: becameRunning)
                 }
             }
@@ -937,7 +940,8 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     private func updateWorkerActivity(broadcast: Bool = false) {
         guard isRunningMachine else { return }
         let desired = WorkerActivityTier.tier(
-            hasVisibleWindow: hasVisibleMachineWindow, agentIsDriving: agentIsDriving, isBooting: isBootingMachine)
+            hasVisibleWindow: hasVisibleMachineWindow, agentIsDriving: agentIsDriving, isBooting: isBootingMachine,
+            isStopping: isStoppingMachine)
         let changed = workerActivity?.tier != desired
         if changed {
             let nextToken = ProcessInfo.processInfo.beginActivity(
@@ -959,6 +963,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         bootCompletionTask?.cancel()
         bootCompletionTask = nil
         isBootingMachine = false
+        isStoppingMachine = false
         let wasIdle = workerActivity?.tier == .backgroundIdle
         if let previous = workerActivity?.token {
             ProcessInfo.processInfo.endActivity(previous)
