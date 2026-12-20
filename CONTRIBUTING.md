@@ -25,7 +25,7 @@ explains.
 
 ## Set up and build
 
-To build and install **GON VM** locally with ad-hoc signing (no paid Apple Developer certificate needed), see [Local Build, Install & `.dmg` Packaging](README.md#local-build-install--dmg-packaging-apple-silicon) (`make local-install` / `make local-dmg`).
+To build and install **GON VM** locally with ad-hoc signing (no paid Apple Developer certificate needed), see [Requirements & Install (Apple Silicon)](README.md#requirements--install-apple-silicon) (`make local-install` / `make local-dmg`).
 
 To run the full repository check suite, you need an Apple silicon Mac with macOS 26.4+, Xcode 27.1 or later,
 [rustup](https://rustup.rs) and Homebrew. From the repository root:
