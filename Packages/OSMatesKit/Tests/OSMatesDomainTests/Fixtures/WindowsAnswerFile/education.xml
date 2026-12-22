@@ -112,7 +112,7 @@
 </SynchronousCommand>
 <SynchronousCommand wcm:action="add">
 <Order>9</Order>
-<CommandLine>cmd.exe /v:on /c set rc=missing&amp; (for %d in (D E F G H I J K L M N O P Q R S T U V W X Y Z) do @if exist %d:\winfsp\winfsp-2.1.25156.msi (start &quot;&quot; /wait msiexec.exe /i %d:\winfsp\winfsp-2.1.25156.msi /qn /norestart &amp; set rc=!errorlevel!)) &amp; if !rc! neq 0 if !rc! neq 1638 if !rc! neq 1641 if !rc! neq 3010 (echo winfsp)&gt;&gt;&quot;C:\Windows\Setup\osmates-first-logon.txt&quot;</CommandLine>
+<CommandLine>cmd.exe /v:on /c set rc=missing&amp; (for %d in (D E F G H I J K L M N O P Q R S T U V W X Y Z) do @if exist %d:\winfsp\winfsp-2.2.26323.msi (start &quot;&quot; /wait msiexec.exe /i %d:\winfsp\winfsp-2.2.26323.msi /qn /norestart &amp; set rc=!errorlevel!)) &amp; if !rc! neq 0 if !rc! neq 1638 if !rc! neq 1641 if !rc! neq 3010 (echo winfsp)&gt;&gt;&quot;C:\Windows\Setup\osmates-first-logon.txt&quot;</CommandLine>
 </SynchronousCommand>
 <SynchronousCommand wcm:action="add">
 <Order>10</Order>

@@ -14,7 +14,7 @@ OSMates carries other projects' work in five ways:
 | Linked into OSMates | OpenSSL 3.5.9's libcrypto and libtpms 0.10.2 in the worker ([ADR-0022](0022-hypervisor-tpm.md)); swift-argument-parser in the CLI; Sparkle 2.10.0, loaded by the app ([ADR-0083](0083-notarized-releases-and-sparkle-updates.md)) |
 | In the app, written into each Windows machine | Microsoft's Secure Boot certificates and arm64 dbx ([ADR-0025](0025-secure-boot-keys.md), [ADR-0051](0051-firmware-trust-setup-and-tpm-state.md)) |
 | Linked into the guest agents | Rust 1.98.1's standard library and 25 crates; musl 1.2.5, LLVM's libunwind and compiler-rt in the Linux agent; compiler-rt in the macOS agent; mingw-w64's runtime, libunwind and compiler-rt from llvm-mingw 20260922 in the Windows agent |
-| On a Windows machine's answer disc | virtio-win 0.1.302's drivers ([ADR-0030](0030-virtio-gpu.md), [ADR-0042](0042-virtio-net.md), [ADR-0043](0043-shared-folders.md)); WinFsp 2.1's installer (ADR-0043) |
+| On a Windows machine's answer disc | virtio-win 0.1.302's drivers ([ADR-0030](0030-virtio-gpu.md), [ADR-0042](0042-virtio-net.md), [ADR-0043](0043-shared-folders.md)); WinFsp 2.2's installer (ADR-0043) |
 | Downloaded on first use | EDK2, Debian trixie's current `qemu-efi-aarch64` ([ADR-0018](0018-hypervisor-engine.md)) |
 
 What their licenses ask of a binary:
@@ -39,7 +39,7 @@ What their licenses ask of a binary:
 The licensing decision is: official builds are MIT like the source, and companies pay per user
 for the official builds' service under service terms, so WinFsp stays in the disk image. The notices open from the
 Help menu, with one line in About; each release's SBOM is `OSMates-<version>.spdx.json` beside the disk image and each
-enclosure, linked in the release notes; `winfsp-2.1-source.tar.gz` sits beside the disk image of every release that
+enclosure, linked in the release notes; `winfsp-2.2-source.tar.gz` sits beside the disk image of every release that
 carries WinFsp.
 
 SPDX 2.3 is what GitHub exports and what SPDX's Python tools validate; they write SPDX 3.0 but cannot read it.
@@ -142,7 +142,7 @@ title in the Window menu through its scene command, which `commandsRemoved()` re
     - after stapling, writes `OSMates-<version>.spdx.json` for the app inside the mounted disk image: the document
       `DESCRIBES` a package for the disk image, with its SHA-1 and SHA-256, which `CONTAINS` OSMates; the notices'
       paths are inside the image, the namespace is new and `created` is the time; WinFsp `DISTRIBUTION_ARTIFACT`
-      `winfsp-2.1-source.tar.gz`, GitHub's archive of commit `ddca7bd5` that the tag `v2.1` names;
+      `winfsp-2.2-source.tar.gz`, GitHub's archive of commit `ada6de15` that the tag `v2.2` names;
     - validates it with `pyspdxtools`.
 
     The release stages both beside the disk image only after `generate_appcast`, which would take a `.tar.gz` in its
@@ -200,7 +200,7 @@ title in the Window menu through its scene command, which `commandsRemoved()` re
   `make release` writes the SPDX document and puts it and the source beside the disk image, and the automation
   keeps the SBOM with its artifacts and attests it once the repository is public;
 - Amends the consequence of [ADR-0043](0043-shared-folders.md) on WinFsp: the app's notices are Help > Acknowledgments, and the
-  source is GitHub's archive of the `v2.1` tag.
+  source is GitHub's archive of the release's tag.
 - Point 7 is amended by [ADR-0092](0092-publishing-docs-with-each-release.md): Known Issues, which opens `https://osmates.com/docs/known-issues`, follows the separator, before
   Acknowledgments.
 - Point 7 is amended by [ADR-0100](0100-shared-diagnostics-archive-for-all-clients.md): Collect Diagnostics… follows Known Issues, and a separator comes before

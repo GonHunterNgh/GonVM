@@ -52,7 +52,7 @@ The app carries these Windows guest components unchanged:
 - virtio-win's drivers, under BSD 3-Clause, with three source files' BSD 3-Clause and BSD 2-Clause notices.
 - The installer of WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos,
   <https://github.com/winfsp/winfsp>, under GPLv3, handed on unmodified as an aggregate beside OSMates.
-  Each release that carries WinFsp puts `winfsp-2.1-source.tar.gz`, an archive of tag `v2.1`, beside the disk image.
+  Each release that carries WinFsp puts `winfsp-2.2-source.tar.gz`, an archive of tag `v2.2`, beside the disk image.
 - The Microsoft-signed Windows 3D driver package [viogpu3d](viogpu3d/README.md), its release's zip, under BSD
   2-Clause, BSD 3-Clause, MIT and Apache 2.0, with Mesa's notices, which OSMates installs on a Windows machine's
   accelerated GPU.

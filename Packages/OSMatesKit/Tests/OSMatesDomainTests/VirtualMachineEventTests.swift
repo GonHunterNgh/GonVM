@@ -165,12 +165,12 @@ import Testing
     // ADR-0114: a pass names its set and the snapshot that undoes it; a failed tool's output stays the guest's words.
     @Test func saysWhatTheDriverPassDidWithTheGuestsWordsApart() throws {
         let pass = WindowsDriverPass(
-            set: "0123456789abcdef", name: "virtio-win 0.1.302 and WinFsp 2.1", snapshot: UUID(), snapshotName: "Before"
+            set: "0123456789abcdef", name: "virtio-win 0.1.302 and WinFsp 2.2", snapshot: UUID(), snapshotName: "Before"
         )
         let installing = VirtualMachineEvent.Kind.windowsDriversInstalling(set: pass.name, snapshot: "Before")
         #expect(
             installing.description
-                == "installing Windows drivers virtio-win 0.1.302 and WinFsp 2.1 after snapshot \"Before\"")
+                == "installing Windows drivers virtio-win 0.1.302 and WinFsp 2.2 after snapshot \"Before\"")
         #expect(installing.audited?.op == "windowsDriversInstalling")
         let report = WindowsDriverReport(
             pass,
@@ -182,7 +182,7 @@ import Testing
         let installed = VirtualMachineEvent.Kind.windowsDriversInstalled(report)
         #expect(
             installed.description
-                == "Windows drivers virtio-win 0.1.302 and WinFsp 2.1: viogpudo installed, netkvm failed with 5 "
+                == "Windows drivers virtio-win 0.1.302 and WinFsp 2.2: viogpudo installed, netkvm failed with 5 "
                 + "(Access is denied.), VirtIO-FS service started. Windows shows its basic display: the display "
                 + "driver did not start. Snapshot \"Before\" undoes the change.")
         #expect(installed.text.pieces.contains(.guest("Access is denied.")))

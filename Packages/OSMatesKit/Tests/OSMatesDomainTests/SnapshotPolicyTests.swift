@@ -259,10 +259,10 @@ import Testing
     // ADR-0114: by the set's name and the minute, within a snapshot name's length; its own kind for retention.
     @Test func namesASnapshotBeforeWindowsDriversByTheSetAndTheMinute() throws {
         let at = Date(timeIntervalSince1970: 1_793_000_000)
-        let origin = SnapshotOrigin.beforeDrivers(set: "virtio-win 0.1.302 and WinFsp 2.1", at: at)
+        let origin = SnapshotOrigin.beforeDrivers(set: "virtio-win 0.1.302 and WinFsp 2.2", at: at)
         let name = try #require(origin.automaticName)
-        #expect(name == SnapshotRecord.driversName(for: "virtio-win 0.1.302 and WinFsp 2.1", at: at))
-        #expect(name.hasPrefix("Before Windows drivers virtio-win 0.1.302 and WinFsp 2.1, 20"))
+        #expect(name == SnapshotRecord.driversName(for: "virtio-win 0.1.302 and WinFsp 2.2", at: at))
+        #expect(name.hasPrefix("Before Windows drivers virtio-win 0.1.302 and WinFsp 2.2, 20"))
         #expect(name.wholeMatch(of: /Before Windows drivers .+, \d{4}-\d{2}-\d{2} \d{2}:\d{2}/) != nil)
         #expect(origin.kind == .beforeDrivers && origin.isAutomatic)
         let long = SnapshotOrigin.beforeDrivers(set: String(repeating: "v", count: 200), at: at).automaticName

@@ -158,8 +158,8 @@ finds 0.3.0 beta
 
 # url names a version's disk image in the one published release that has it.
 jq -n '[{tag_name: "v0.2.0", assets: [{name: "OSMates-0.2.0.dmg"}]},
-    {tag_name: "v0.3.0-beta.1", assets: [{name: "OSMates-0.3.0.dmg"}, {name: "winfsp-2.1-source.tar.gz"}]},
-    {tag_name: "v0.3.0-beta.2", assets: [{name: "winfsp-2.1-source.tar.gz"}]}]' >"$WORK/fetched/releases.json"
+    {tag_name: "v0.3.0-beta.1", assets: [{name: "OSMates-0.3.0.dmg"}, {name: "winfsp-2.2-source.tar.gz"}]},
+    {tag_name: "v0.3.0-beta.2", assets: [{name: "winfsp-2.2-source.tar.gz"}]}]' >"$WORK/fetched/releases.json"
 [[ "$("$APPCAST" url "$WORK/fetched" 0.3.0)" == "$RELEASES/v0.3.0-beta.1/OSMates-0.3.0.dmg" ]] ||
     fail "url names $("$APPCAST" url "$WORK/fetched" 0.3.0)"
 if output="$("$APPCAST" url "$WORK/fetched" 0.4.0 2>&1)" ||

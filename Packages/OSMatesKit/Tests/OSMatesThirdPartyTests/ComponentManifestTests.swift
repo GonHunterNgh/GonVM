@@ -334,7 +334,7 @@ import Testing
         #expect(license.contains(winFsp.copyright))
         #expect(winFsp.homepage == URL(string: "https://github.com/winfsp/winfsp"))
         #expect(winFsp.license == .license("GPL-3.0-only"))
-        #expect(winFsp.sourceArchive?.name == "winfsp-2.1-source.tar.gz")
+        #expect(winFsp.sourceArchive?.name == "winfsp-2.2-source.tar.gz")
     }
 
     // GPLv3 asks for the source of what OSMates hands on under it, which each release puts beside its disk image.

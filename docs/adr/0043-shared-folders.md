@@ -80,7 +80,7 @@ leaves, and `NSFilePromiseProvider` hands the receiver a file that is written on
 ## Decision
 
 1. **Drivers.** `viofs.inf`, `.cat`, `.sys` and `virtiofs.exe`, from `viofs/w11/ARM64` of virtio-win 0.1.302, are in
-   `ThirdParty/virtio-win/viofs`, unchanged, and WinFsp 2.1's `winfsp-2.1.25156.msi` and `License.txt` in
+   `ThirdParty/virtio-win/viofs`, unchanged, and WinFsp 2.2's `winfsp-2.2.26323.msi` and `License.txt` in
    `ThirdParty/winfsp`, with SHA-256 digests that a test checks. `WindowsDriver.fileSystem` and
    `WindowsInstaller.winFsp` name them; the build copies them into the app's `WindowsDrivers`, and the store puts them
    and virtio-win's license on the answer disc.
@@ -264,7 +264,7 @@ leaves, and `NSFilePromiseProvider` hands the receiver a file that is written on
 - The display, the network and the shares rest on attestation signatures, which Microsoft calls testing ones. If
   Windows stopped trusting them, all three would go together; the agent would still copy files.
 - The app carries GPL software, WinFsp's unmodified installer, under its exception. The README and the app's notices
-  name WinFsp and link its repository, each release offers WinFsp 2.1's source beside the app, and OSMates
+  name WinFsp and link its repository, each release offers WinFsp's source beside the app, and OSMates
   is not distributed with proprietary software while it carries WinFsp. A Mac App Store edition has no
   Windows shares.
 - The home folder cannot be shared, since it contains the machine library and the image cache; its subfolders can, but
@@ -361,7 +361,7 @@ leaves, and `NSFilePromiseProvider` hands the receiver a file that is written on
   - The person's pointer reaches a macOS guest at once, as Virtualization.framework's view takes it: moved during the
     host's tenth of a second of input, it moves the drag.
 - The consequence on WinFsp's notices and source is [ADR-0087](0087-open-source-notices-and-sbom.md)'s: Help > Acknowledgments shows the notice
-  and the link, and each release puts GitHub's archive of the tag `v2.1` beside its disk image.
+  and the link, and each release puts GitHub's archive of WinFsp's tag beside its disk image.
 - Point 6 is amended by [ADR-0098](0098-persistent-audit-trail-with-hash-chains.md): OSMates' own folders, `~/Library/Application Support/OSMates` and `~/Library/Caches/OSMates`, are protected
   besides the library, the image cache and the ssh configuration's folder.
 - Point 11 is amended by [ADR-0113](0113-precise-scrolling-and-relative-pointer-capture.md): the person's wheel turns by parts of a notch in the guest's unit,
@@ -382,6 +382,6 @@ leaves, and `NSFilePromiseProvider` hands the receiver a file that is written on
   writable share's folder for the files the Mac runs, so macOS asks once for OSMates too, and names the writable
   shares that hold a git repository.
 - Point 1 is amended on 2026-12-01: `ThirdParty/winfsp` keeps WinFsp's `License.txt` and no installer.
-  `scripts/build/build-guest-agent.sh` downloads `winfsp-2.1.25156.msi` from the `source` URL of the folder's
+  `scripts/build/build-guest-agent.sh` downloads the installer from the `source` URL of the folder's
   `component.json` into `.build/winfsp`, stops when its SHA-256 differs from the one there, and copies it into the
   app's `WindowsDrivers` as before.

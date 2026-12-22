@@ -18,7 +18,7 @@ public struct WindowsDriverSet: Hashable, Sendable {
     }
 
     public static let current = WindowsDriverSet(
-        name: "virtio-win 0.1.302 and WinFsp 2.1", drivers: WindowsDriver.all, installer: .winFsp,
+        name: "virtio-win 0.1.302 and WinFsp 2.2", drivers: WindowsDriver.all, installer: .winFsp,
         service: .standard)
 
     public var steps: [WindowsDriverStep] {
