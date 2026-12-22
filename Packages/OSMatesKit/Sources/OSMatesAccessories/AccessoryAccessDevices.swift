@@ -4,6 +4,7 @@ import IOKit
 import IOKit.usb
 import OSMatesApplication
 import OSMatesDomain
+import Security
 import Synchronization
 import os
 
@@ -41,6 +42,10 @@ public final class AccessoryAccessDevices: NSObject, USBAccessories, AAUSBAccess
             return stream
         }
         continuation.onTermination = { [weak self] _ in self?.stop() }
+        guard Self.hasEntitlement else {
+            yield(.unavailable(Self.withoutEntitlement))
+            return stream
+        }
         // An empty list matches every device the person gives OSMates.
         AAUSBAccessoryManager.shared.registerListener(self, matchingCriteria: []) { [weak self] accessories, error in
             guard let self else { return }
@@ -144,20 +149,31 @@ public final class AccessoryAccessDevices: NSObject, USBAccessories, AAUSBAccess
         return (string(kUSBProductString), string(kUSBVendorString), string(kUSBSerialNumberString))
     }
 
-    // The framework's reasons, worded for a person; an internal error without the entitlement says it cannot
-    // communicate with its service.
+    static let entitlement = "com.apple.developer.accessory-access.usb"
+    // A build signed outside the OSMates team leaves it out, as only that team can make its profile (ADR-0191).
+    static let withoutEntitlement =
+        "this build of OSMates isn't signed for USB devices, which only the official app is"
+
+    static var hasEntitlement: Bool {
+        guard let task = SecTaskCreateFromSelf(nil) else { return false }
+        return SecTaskCopyValueForEntitlement(task, entitlement as CFString, nil) as? Bool == true
+    }
+
+    // The framework's reasons, worded for a person, without a closing period, as the sentences around them add one.
     static func reason(_ error: any Error) -> String {
         let error = error as NSError
         guard error.domain == AAErrorDomain, let code = AAError.Code(rawValue: error.code) else {
-            return error.localizedFailureReason ?? error.localizedDescription
+            let words = error.localizedFailureReason ?? error.localizedDescription
+            return words.hasSuffix(".") ? String(words.dropLast()) : words
         }
         switch code {
         case .accessoryListenerAlreadyRegistered: return "another follower has the devices"
         case .accessoryNotAccessible: return "macOS gives the devices to another app now"
         case .invalidAccessoryState: return "macOS has the devices in a state they cannot be followed in"
         default:
+            let words = error.localizedFailureReason ?? error.localizedDescription
             return "macOS's accessory service did not answer: "
-                + (error.localizedFailureReason ?? error.localizedDescription)
+                + (words.hasSuffix(".") ? String(words.dropLast()) : words)
         }
     }
 }

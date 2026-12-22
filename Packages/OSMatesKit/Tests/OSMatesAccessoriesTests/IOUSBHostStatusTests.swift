@@ -3,6 +3,7 @@ import Foundation
 import IOKit
 import IOUSBHost
 import OSMatesApplication
+import OSMatesDomain
 import Testing
 
 @testable import OSMatesAccessories
@@ -89,5 +90,23 @@ import Testing
             return
         }
         #expect(reason.hasPrefix("macOS's accessory service did not answer"))
+    }
+
+    @available(macOS 27.0, *)
+    @Test func leavesTheClosingPeriodToTheSentence() {
+        let error = NSError(
+            domain: AAErrorDomain, code: AAError.Code.internalError.rawValue,
+            userInfo: [NSLocalizedDescriptionKey: "Unable to communicate with service."])
+        let reason = AccessoryAccessDevices.reason(error)
+        #expect(reason == "macOS's accessory service did not answer: Unable to communicate with service")
+        #expect(USBAvailability.unavailable(reason).sentence.hasSuffix("service."))
+    }
+
+    // The test runner is signed without it, as a build outside the OSMates team is.
+    @available(macOS 27.0, *)
+    @Test func aProcessWithoutTheEntitlementSaysSoBeforeAsking() async {
+        #expect(!AccessoryAccessDevices.hasEntitlement)
+        var events = AccessoryAccessDevices().follow().makeAsyncIterator()
+        #expect(await events.next() == .unavailable(AccessoryAccessDevices.withoutEntitlement))
     }
 }
