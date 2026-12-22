@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# benchmark.py against scripts/test/fakes/osmates and fake iperf3: no machine starts.
+# benchmark.py against scripts/test/fakes/osmates, fake iperf3 and fake 7zz: no machine starts. A fake start runs
+# sleep as the machine's processes, which the idle group reads with ps and footprint.
 
 SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FIXTURES="$SCRIPTS/benchmark-fixtures"
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+trap 'cat "$WORK"/*/fake/processes-* 2>/dev/null | xargs kill 2>/dev/null || true; rm -rf "$WORK"' EXIT
 failures=0
 
 fail() {
@@ -14,10 +15,13 @@ fail() {
     failures=$((failures + 1))
 }
 
-mkdir -p "$WORK/OSMates.app/Contents/Helpers" "$WORK/tools/macos"
+mkdir -p "$WORK/OSMates.app/Contents/Helpers" "$WORK/tools/macos" "$WORK/tools/linux" "$WORK/tools/windows"
 ln -s "$SCRIPTS/fakes/osmates" "$WORK/OSMates.app/Contents/Helpers/osmates"
 ln -s "$SCRIPTS/fakes/iperf3" "$WORK/tools/macos/iperf3"
 ln -s "$SCRIPTS/fakes/iperf3" "$WORK/tools/macos/fio"
+ln -s "$SCRIPTS/fakes/7zz" "$WORK/tools/macos/7zz"
+ln -s "$SCRIPTS/fakes/7zz" "$WORK/tools/linux/7zz"
+touch "$WORK/tools/windows/7z2606-arm64.exe"
 ln -s "$SCRIPTS/fakes/metal-probe" "$WORK/metal-probe"
 plutil -create xml1 "$WORK/OSMates.app/Contents/Info.plist"
 plutil -insert CFBundleShortVersionString -string 0.1.0 "$WORK/OSMates.app/Contents/Info.plist"
@@ -36,7 +40,8 @@ bench() {
     mkdir -p "$WORK/$name/fake"
     env "${settings[@]}" python3 -I "$SCRIPTS/benchmark.py" run --app "$WORK/OSMates.app" \
         --machine debian --run 20261110T120000Z --output "$WORK/$name" --guest-tools "$WORK/tools" --poll 0 \
-        --settle 0 --runs 3 --boots 2 --fio-runs 2 --iperf3-runs 2 --screenshots 2 --snapshots 2 \
+        --settle 0 --idle-settle 0 --idle-samples 2 --idle-interval 0 --runs 3 --boots 2 --fio-runs 2 --iperf3-runs 2 --screenshots 2 --snapshots 2 \
+        --cpu-runs 2 --agent-runs 2 --desktop-poll 0 \
         --metal-probe "$WORK/metal-probe" "$@"
 }
 
@@ -58,11 +63,12 @@ field() {
 bench linux --invocation "make benchmark BENCH_MACHINE=debian" >"$WORK/linux.out" 2>&1 ||
     fail "the Linux run failed: $(cat "$WORK/linux.out")"
 samples="$WORK/linux/samples.csv"
-expected="run,machine,system,guest,metric,unit,sample,value,time,command,mac,macos,osmates,note"
+expected="run,machine,system,guest,metric,unit,sample,value,time,load,command,mac,macos,osmates,note"
 [[ "$(head -1 "$samples")" == "$expected" ]] || fail "the columns are $(head -1 "$samples")"
-for metric in boot-to-agent:2 fio-sequential-read:2 fio-sequential-write:2 fio-random-read:2 fio-random-write:2 \
-    iperf3-guest-to-host:2 screenshot:2 snapshot:2 snapshot-with-memory:2 revert-to-memory:2 run-first-command:3 \
-    run-to-exit:3; do
+for metric in boot-to-agent:2 boot-to-desktop:2 idle-cpu:2 idle-memory:2 fio-sequential-read:2 fio-sequential-write:2 \
+    fio-random-read:2 fio-random-write:2 iperf3-guest-to-host:2 screenshot:2 snapshot:2 snapshot-with-memory:2 \
+    revert-to-memory:2 run-first-command:3 run-to-exit:3 clone-to-exec:2 disk-allocated:1 7zip-1-thread:2 \
+    7zip-guest-cpus:2 mac-7zip-1-thread:2 mac-7zip-guest-cpus:2; do
     count="$(column "$samples" "${metric%%:*}" value | grep -c .)" || true
     [[ "$count" == "${metric##*:}" ]] || fail "${metric%%:*} has $count samples"
 done
@@ -86,6 +92,8 @@ commit="$(git -C "$SCRIPTS" rev-parse --short HEAD)"
 [[ "$build" == "0.1.0 (7) Release $commit"* ]] || fail "the build is $build"
 ! column "$samples" boot-to-agent time | grep -vqE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' ||
     fail "a sample's time is not UTC: $(column "$samples" boot-to-agent time | head -1)"
+! column "$samples" fio-random-read load | grep -vqE '^[0-9]+\.[0-9]{2}$' ||
+    fail "a sample's load is $(column "$samples" fio-random-read load | head -1), not the 1-minute average"
 [[ "$(column "$samples" run-first-command command | sort -u)" == "osmates run debian -- /bin/echo osmates-bench" ]] ||
     fail "the run's command is $(column "$samples" run-first-command command | sort -u)"
 [[ "$(column "$samples" run-to-exit command | sort -u)" == "osmates run debian -- /bin/echo osmates-bench" ]] ||
@@ -112,7 +120,7 @@ fio_expected+=" /var/tmp/benchmark.fio"
 calls="$WORK/linux/fake/calls"
 grep -qx "vm clone debian bench-20261110t120000z --egress open --owner-pid [0-9]*" "$calls" || fail "the clone is not open"
 grep -qx "vm stop bench-20261110t120000z --force" "$calls" || fail "the clone was not stopped"
-[[ "$(cat "$WORK/linux/fake/deleted")" == bench-20261110t120000z ]] || fail "the clone was not deleted"
+grep -qx bench-20261110t120000z "$WORK/linux/fake/deleted" || fail "the clone was not deleted"
 grep -q "vm start bench-20261110t120000z --wait agent --no-window" "$calls" || fail "no start waited for the agent"
 grep -qx "vm copy $SCRIPTS/benchmark.fio bench-20261110t120000z:/var/tmp/benchmark.fio" "$calls" ||
     fail "the job file was not copied into the guest"
@@ -144,13 +152,13 @@ run="$WORK/linux/run.json"
     fail "run.json's build is $(field "$run" 'd["osmates"]')"
 [[ "$(field "$run" 'd["osmates"]["commit"]')" == "\"$commit"* ]] || fail "run.json's commit is $(field "$run" 'd["osmates"]')"
 [[ "$(field "$run" 'd["invocation"]')" == '"make benchmark BENCH_MACHINE=debian"' ]] || fail "run.json lost the invocation"
-[[ "$(field "$run" 'd["tools"]')" == '{"fio": "fio-3.43", "macIperf3": "iperf 3.22", "iperf3": "iperf 3.18"}' ]] ||
+[[ "$(field "$run" 'd["tools"]')" == '{"mac7zip": "26.06", "7zip": "26.06", "fio": "fio-3.43", "macIperf3": "iperf 3.22", "iperf3": "iperf 3.18"}' ]] ||
     fail "run.json's tools are $(field "$run" 'd["tools"]')"
 [[ "$(field "$run" '[d["system"], d["guest"], "failure" in d]')" == '["linux", "Debian GNU/Linux 13 (trixie)", false]' ]] ||
     fail "run.json is $(cat "$run")"
-[[ "$(field "$run" 'd["counts"]')" == '{"runs": 3, "boots": 2, "fio": 2, "iperf3": 2, "screenshots": 2, "snapshots": 2, "settleSeconds": 0}' ]] ||
+[[ "$(field "$run" 'd["counts"]')" == '{"runs": 3, "boots": 2, "fio": 2, "iperf3": 2, "screenshots": 2, "snapshots": 2, "settleSeconds": 0, "idle": 2, "idleSettleSeconds": 0, "cpu": 2, "agent": 2}' ]] ||
     fail "run.json's counts are $(field "$run" 'd["counts"]')"
-[[ "$(field "$run" 'd["groups"]')" == '["run", "boot", "fio", "iperf3", "screenshot", "snapshot"]' ]] ||
+[[ "$(field "$run" 'd["groups"]')" == '["run", "agent", "boot", "idle", "size", "cpu", "fio", "iperf3", "screenshot", "snapshot"]' ]] ||
     fail "run.json's groups are $(field "$run" 'd["groups"]')"
 field "$run" 'd["started"] <= d["ended"]' | grep -qx true || fail "the run ends before it starts: $(cat "$run")"
 # The source machine's configuration, without its MAC address, identifier or image location.
@@ -166,9 +174,11 @@ summary="$WORK/linux/summary.json"
 [[ "$(field "$summary" '[r["metal"] for r in d["runs"]]')" == \
     '[null, {"note": "not measured yet", "files": [], "guest": null, "mac": null}, null]' ]] ||
     fail "the summary's Metal is $(field "$summary" '[r["metal"] for r in d["runs"]]')"
-[[ "$(field "$summary" '[m for m in d["runs"][2]["metrics"] if m["metric"] == "fio-random-read"][0]')" == \
+[[ "$(field "$summary" '{k: v for k, v in [m for m in d["runs"][2]["metrics"] if m["metric"] == "fio-random-read"][0].items() if not k.startswith("load")}')" == \
     '{"metric": "fio-random-read", "samples": 2, "p50": 83199.5, "p95": 83199.5, "min": 83199.5, "max": 83199.5, "command": "'"$fio_expected"'", "note": ""}' ]] ||
     fail "the summary's random reads are $(field "$summary" '[m for m in d["runs"][2]["metrics"] if m["metric"] == "fio-random-read"]')"
+field "$summary" '[type(m[k]) for m in d["runs"][2]["metrics"] if m["samples"] for k in ("loadMin", "loadMax")] == [float] * 2 * len([m for m in d["runs"][2]["metrics"] if m["samples"]])' |
+    grep -qx true || fail "the summary lacks the load of a measured metric"
 for file in samples.csv commands.txt benchmark.fio; do
     [[ "$(field "$summary" "[f['sha256'] for f in d['runs'][2]['files'] if f['name'] == '$file']")" == \
         "[\"$(shasum -a 256 "$WORK/linux/$file" | cut -d' ' -f1)\"]" ]] || fail "the summary's hash of $file is wrong"
@@ -209,7 +219,7 @@ if bench failed FAKE_FAIL=screenshot >"$WORK/failed.out" 2>&1; then
 fi
 grep -q "vm screenshot bench-20261110t120000z -o .* exited 1: fake osmates: screenshot fails" "$WORK/failed.out" ||
     fail "the failure is $(cat "$WORK/failed.out")"
-[[ "$(cat "$WORK/failed/fake/deleted" 2>/dev/null)" == bench-20261110t120000z ]] || fail "a failed run kept its clone"
+grep -qx bench-20261110t120000z "$WORK/failed/fake/deleted" || fail "a failed run kept its clone"
 [[ "$(column "$WORK/failed/samples.csv" fio-random-read value | grep -c .)" == 2 ]] ||
     fail "a failed run lost the samples it had"
 [[ "$(column "$WORK/failed/samples.csv" screenshot value | grep -c .)" == 0 ]] || fail "a failed screenshot has a value"
@@ -230,14 +240,100 @@ fi
 ! kill -0 "$(cat "$WORK/network/fake/iperf3.pid")" 2>/dev/null || fail "a failed run left the Mac's iperf3"
 [[ "$(cat "$WORK/network/fake/deleted" 2>/dev/null)" == bench-20261110t120000z ]] || fail "the iperf3 failure kept its clone"
 
+# Idle figures come from the processes that started with the clone's last start, read with ps and footprint; on Apple
+# Virtualization Apple's process counts too.
+for metric in idle-cpu idle-memory; do
+    [[ "$(column "$samples" "$metric" note | sort -u)" == "processes: OSMatesWorker" ]] ||
+        fail "$metric counted $(column "$samples" "$metric" note | sort -u)"
+    ! column "$samples" "$metric" value | grep -vqE '^[0-9]+\.[0-9]{3}$' || fail "$metric is $(column "$samples" "$metric" value)"
+done
+[[ "$(column "$samples" idle-memory command | head -1)" =~ ^footprint\ --noCategories\ -f\ bytes\ -p\ [0-9]+$ ]] ||
+    fail "idle memory came from $(column "$samples" idle-memory command | head -1)"
+[[ "$(column "$samples" idle-cpu command | head -1)" =~ ^ps\ -o\ pid=,time=\ -p\ [0-9]+$ ]] ||
+    fail "idle CPU came from $(column "$samples" idle-cpu command | head -1)"
+bench apple FAKE_APPLE_VIRTUALIZATION=1 --only idle >"$WORK/apple.out" 2>&1 ||
+    fail "a run on Apple Virtualization failed: $(cat "$WORK/apple.out")"
+for metric in idle-cpu idle-memory; do
+    [[ "$(column "$WORK/apple/samples.csv" "$metric" note | sort -u)" == "processes: OSMatesWorker, com.apple.Virtualization.VirtualMachine" ]] ||
+        fail "$metric on Apple Virtualization counted $(column "$WORK/apple/samples.csv" "$metric" note | sort -u)"
+done
+[[ "$(column "$WORK/apple/samples.csv" idle-memory command | head -1)" =~ ^footprint\ .*-p\ [0-9]+\ -p\ [0-9]+$ ]] ||
+    fail "idle memory on Apple Virtualization read $(column "$WORK/apple/samples.csv" idle-memory command | head -1)"
+
+# Boot to desktop: vm exec --desktop is tried until it runs, after each start.
+bench desktop FAKE_SIGN_IN=3 --only boot >"$WORK/desktop.out" 2>&1 || fail "the desktop run failed: $(cat "$WORK/desktop.out")"
+[[ "$(grep -c -- "--desktop" "$WORK/desktop/fake/calls")" == 5 ]] ||
+    fail "vm exec --desktop ran $(grep -c -- "--desktop" "$WORK/desktop/fake/calls") times, not 4 then 1"
+[[ "$(column "$WORK/desktop/samples.csv" boot-to-desktop command | sort -u)" == "osmates vm exec bench-20261110t120000z --desktop -- /bin/echo osmates-bench" ]] ||
+    fail "boot to desktop ran $(column "$WORK/desktop/samples.csv" boot-to-desktop command | sort -u)"
+python3 -I -c '
+import csv, sys
+rows = list(csv.DictReader(open(sys.argv[1], newline="")))
+agent = [float(r["value"]) for r in rows if r["metric"] == "boot-to-agent"]
+desktop = [float(r["value"]) for r in rows if r["metric"] == "boot-to-desktop"]
+sys.exit(0 if len(desktop) == 2 and all(a <= d for a, d in zip(agent, desktop)) else 1)
+' "$WORK/desktop/samples.csv" || fail "the desktop comes before the agent: $(column "$WORK/desktop/samples.csv" boot-to-desktop value)"
+
+! grep -q "vm sign-in" "$WORK/desktop/fake/calls" || fail "it typed a password into a Linux desktop"
+
+# Windows signs in by itself only once, so vm sign-in types the password first. A desktop that never comes leaves its
+# samples without a value and fails the run, and the other groups still measure.
+bench windows-desktop FAKE_SYSTEM=windows --only boot >"$WORK/windows-desktop.out" 2>&1 ||
+    fail "the Windows desktop run failed: $(cat "$WORK/windows-desktop.out")"
+[[ "$(grep -cx "vm sign-in bench-20261110t120000z" "$WORK/windows-desktop/fake/calls")" == 2 ]] ||
+    fail "vm sign-in did not run after each start"
+[[ "$(column "$WORK/windows-desktop/samples.csv" boot-to-desktop command | sort -u)" == "osmates vm sign-in bench-20261110t120000z && osmates vm exec bench-20261110t120000z --desktop -- cmd.exe /c 'echo osmates-bench'" ]] ||
+    fail "the Windows desktop ran $(column "$WORK/windows-desktop/samples.csv" boot-to-desktop command | sort -u)"
+if bench no-desktop FAKE_SYSTEM=windows FAKE_FAIL=sign-in --only boot,fio >"$WORK/no-desktop.out" 2>&1; then
+    fail "a desktop that never came passed"
+fi
+[[ "$(column "$WORK/no-desktop/samples.csv" boot-to-desktop value | grep -c .)" == 0 ]] || fail "a failed desktop has a value"
+[[ "$(column "$WORK/no-desktop/samples.csv" boot-to-desktop note | head -1)" == "not measured: osmates vm sign-in bench-20261110t120000z exited 1: fake osmates: sign-in fails" ]] ||
+    fail "the failed desktop says $(column "$WORK/no-desktop/samples.csv" boot-to-desktop note | head -1)"
+[[ "$(column "$WORK/no-desktop/samples.csv" fio-random-read value | grep -c .)" == 2 ]] || fail "fio did not run after the failed desktop"
+[[ "$(field "$WORK/no-desktop/run.json" 'd["failures"][0][:6]')" == '"boot: "' ]] || fail "run.json does not name the failed desktop"
+
+# Clone to first command: a new clone each sample, deleted after it.
+calls="$WORK/linux/fake/calls"
+for sample in 1 2; do
+    clone="bench-20261110t120000z-$sample"
+    grep -qx "vm clone debian $clone --owner-pid [0-9]*" "$calls" || fail "no clone $clone"
+    grep -qx "vm start $clone --no-window" "$calls" || fail "$clone was not started"
+    grep -qx "vm exec $clone -- /bin/echo osmates-bench" "$calls" || fail "nothing ran in $clone"
+    grep -qx "$clone" "$WORK/linux/fake/deleted" || fail "$clone was not deleted"
+done
+[[ "$(column "$samples" clone-to-exec command | head -1)" =~ ^osmates\ vm\ clone\ debian\ bench-20261110t120000z-1\ --owner-pid\ [0-9]+\ \&\&\ osmates\ vm\ start\ bench-20261110t120000z-1\ --no-window\ \&\&\ osmates\ vm\ exec\ bench-20261110t120000z-1\ --\ /bin/echo\ osmates-bench$ ]] ||
+    fail "clone to exec ran $(column "$samples" clone-to-exec command | head -1)"
+
+# 7-Zip: the Mac's before the clone, then the guest's, with one thread and a thread per guest CPU.
+[[ "$(column "$samples" 7zip-1-thread value | sort -u)" == 34229.000 ]] || fail "7-Zip is $(column "$samples" 7zip-1-thread value)"
+[[ "$(column "$samples" mac-7zip-guest-cpus value | sort -u)" == 34229.000 ]] || fail "the Mac's 7-Zip is wrong"
+[[ "$(column "$samples" 7zip-guest-cpus command | sort -u)" == "osmates vm exec bench-20261110t120000z --json -- /var/tmp/osmates-bench-7zz b -mmt4" ]] ||
+    fail "the guest's 7-Zip ran $(column "$samples" 7zip-guest-cpus command | sort -u)"
+[[ "$(column "$samples" mac-7zip-1-thread command | sort -u)" == "$WORK/tools/macos/7zz b -mmt1" ]] ||
+    fail "the Mac's 7-Zip ran $(column "$samples" mac-7zip-1-thread command | sort -u)"
+grep -qx "vm copy $WORK/tools/linux/7zz bench-20261110t120000z:/var/tmp/osmates-bench-7zz" "$calls" ||
+    fail "7zz was not copied into the Linux guest"
+mac_line="$(grep -nE "$time $WORK/tools/macos/7zz b -mmt1" "$WORK/linux/commands.txt" | head -1 | cut -d: -f1)"
+clone_line="$(grep -n " osmates vm clone " "$WORK/linux/commands.txt" | head -1 | cut -d: -f1)"
+[[ -n "$mac_line" && "$mac_line" -lt "$clone_line" ]] || fail "the Mac's 7-Zip did not run before the clone"
+
+# Size: the source's allocated bytes, from vm info, once.
+[[ "$(column "$samples" disk-allocated value)" == 13.555 ]] || fail "the size is $(column "$samples" disk-allocated value)"
+[[ "$(column "$samples" disk-allocated command)" == "osmates vm info debian --json" ]] ||
+    fail "the size came from $(column "$samples" disk-allocated command)"
+
 # A machine without a display measures no screenshot, and its row says why; the run still ends.
-bench headless FAKE_NO_DISPLAY=1 --only screenshot,snapshot >"$WORK/headless.out" 2>&1 ||
+bench headless FAKE_NO_DISPLAY=1 --only boot,screenshot,snapshot >"$WORK/headless.out" 2>&1 ||
     fail "the run without a display failed: $(cat "$WORK/headless.out")"
 ! grep -q "vm screenshot" "$WORK/headless/fake/calls" || fail "it took a screenshot of a machine without a display"
 [[ "$(column "$WORK/headless/samples.csv" screenshot value)" == "" ]] || fail "a machine without a display has a value"
 [[ "$(column "$WORK/headless/samples.csv" screenshot note)" == "not measured: debian has no display" ]] ||
     fail "the note without a display is $(column "$WORK/headless/samples.csv" screenshot note)"
 [[ "$(column "$WORK/headless/samples.csv" snapshot value | grep -c .)" == 2 ]] || fail "the headless run lost its snapshots"
+! grep -q -- "--desktop" "$WORK/headless/fake/calls" || fail "it waited for the desktop of a machine without a display"
+[[ "$(column "$WORK/headless/samples.csv" boot-to-desktop note | sort -u)" == "not measured: debian has no display" ]] ||
+    fail "boot to desktop without a display says $(column "$WORK/headless/samples.csv" boot-to-desktop note | sort -u)"
 [[ "$(field "$WORK/headless/summary.json" '[[m["samples"], m["note"]] for m in d["runs"][2]["metrics"] if m["metric"] == "screenshot"]')" == \
     '[[0, "not measured: debian has no display"]]' ]] || fail "the summary hides the unmeasured screenshot"
 
@@ -257,7 +353,7 @@ bench elsewhere FAKE_GATEWAY=192.0.2.1 --only iperf3 >"$WORK/elsewhere.out" 2>&1
     fail "the note for another gateway is $(column "$WORK/elsewhere/samples.csv" iperf3-guest-to-host note)"
 
 # Windows: the job file with fio's own engine and threads, and a row that says why iperf3 is not measured.
-bench windows FAKE_SYSTEM=windows FAKE_GUEST="Windows 11 Pro 26H2" --only fio,iperf3,run >"$WORK/windows.out" 2>&1 ||
+bench windows FAKE_SYSTEM=windows FAKE_GUEST="Windows 11 Pro 26H2" --only fio,iperf3,run,cpu >"$WORK/windows.out" 2>&1 ||
     fail "the Windows run failed: $(cat "$WORK/windows.out")"
 samples="$WORK/windows/samples.csv"
 [[ "$(column "$samples" fio-sequential-read command | head -1)" == *" --env 'BENCH_FILE=C\:\osmates-bench.dat' --env BENCH_ENGINE=windowsaio --env BENCH_THREAD=1 -- 'C:\Program Files\fio\fio.exe' --section=sequential-read --output-format=json 'C:\Users\Public\benchmark.fio'" ]] ||
@@ -265,6 +361,8 @@ samples="$WORK/windows/samples.csv"
 grep -qx "vm copy $SCRIPTS/benchmark.fio bench-20261110t120000z:C:\\\\Users\\\\Public\\\\" "$WORK/windows/fake/calls" ||
     fail "the job file did not go to C:\\Users\\Public"
 [[ "$(column "$samples" iperf3-guest-to-host value)" == "" ]] || fail "Windows iperf3 has a value"
+[[ "$(column "$samples" 7zip-1-thread command | sort -u)" == "osmates vm exec bench-20261110t120000z --json -- 'C:\Program Files\7-Zip\7z.exe' b -mmt1" ]] ||
+    fail "Windows 7-Zip ran $(column "$samples" 7zip-1-thread command | sort -u)"
 [[ "$(column "$samples" iperf3-guest-to-host note)" == "not measured: no iperf3.exe in $WORK/tools/windows-iperf3; ESnet ships no Windows build" ]] ||
     fail "the Windows iperf3 note is $(column "$samples" iperf3-guest-to-host note)"
 [[ "$(column "$samples" run-first-command command | sort -u)" == "osmates run debian -- cmd.exe /c 'echo osmates-bench'" ]] ||

@@ -2,9 +2,9 @@
 #        python3 -I scripts/test/benchmark.py summary [--output <file>] <run folder>...
 #        python3 -I scripts/test/benchmark.py summary --placeholder [--output <file>]
 # `run` measures one guest at a time on clones of a stopped machine and writes one folder: samples.csv (a row a
-# sample), commands.txt (every command it ran), benchmark.fio (the disk jobs), run.json (the Mac, its macOS build, the
-# OSMates build and the measured machine's configuration) and summary.json; a macOS run adds metal-guest.json and
-# metal-mac.json, the Metal probe's reports. `summary` joins the folders of one run per system into the JSON the site
+# sample, with the Mac's load), commands.txt (every command it ran), benchmark.fio (the disk jobs), run.json (the Mac,
+# its macOS build, the OSMates build and the measured machine's configuration) and summary.json; a macOS run adds
+# metal-guest.json and metal-mac.json, the Metal probe's reports. `summary` joins the folders of one run per system into the JSON the site
 # reads.
 
 import argparse
@@ -31,10 +31,12 @@ ROOT = Path(__file__).resolve().parents[2]
 JOB_FILE = Path(__file__).resolve().with_name("benchmark.fio")
 
 COLUMNS = [
-    "run", "machine", "system", "guest", "metric", "unit", "sample", "value", "time", "command", "mac", "macos",
-    "osmates", "note",
+    "run", "machine", "system", "guest", "metric", "unit", "sample", "value", "time", "load", "command", "mac",
+    "macos", "osmates", "note",
 ]
-GROUPS = ["run", "boot", "fio", "iperf3", "screenshot", "snapshot", "metal"]
+GROUPS = ["run", "agent", "boot", "idle", "size", "cpu", "fio", "iperf3", "screenshot", "snapshot", "metal"]
+# The groups measured in the one clone the run starts; `run` and `agent` make clones of their own.
+CLONE_GROUPS = {"boot", "idle", "cpu", "fio", "iperf3", "screenshot", "snapshot", "metal"}
 SYSTEMS = ["windows", "macOS", "linux"]
 BUSY = {"starting", "running", "paused", "stopping"}
 FILES = ["samples.csv", "commands.txt", "benchmark.fio"]
@@ -48,8 +50,29 @@ METRICS = [
     ("run-first-command", "run", "s", "Command to first output",
      "From `osmates run <machine> -- <program>` to the program's first output. The program runs in a new clone."),
     ("run-to-exit", "run", "s", "Command to exit", "The same runs, until `osmates run` exits with the clone deleted."),
+    ("clone-to-exec", "agent", "s", "Clone to first command",
+     "`osmates vm clone`, `osmates vm start` of the clone and `osmates vm exec` of the program in it, tried every "
+     "second, from the clone to the program's output. Each sample is a new clone, deleted after it."),
     ("boot-to-agent", "boot", "s", "Boot to agent",
      "`osmates vm start --wait agent` on a stopped clone, until the guest agent first answers."),
+    ("boot-to-desktop", "boot", "s", "Boot to desktop",
+     "The same starts, until `osmates vm exec --desktop` first runs a program as the user signed in at the screen, "
+     "tried every second. On Windows, `osmates vm sign-in` types the account's password at the login screen first."),
+    ("idle-cpu", "idle", "% of a core", "CPU while idle",
+     "The CPU time the machine's processes took on the Mac, five minutes after its boot with nothing open: OSMates' "
+     "worker and its helpers, and Apple's Virtualization process on that engine."),
+    ("idle-memory", "idle", "GiB", "Memory while idle",
+     "The physical footprint of those processes then, the guest's memory included, from `footprint`."),
+    ("disk-allocated", "size", "GB", "Size on disk",
+     "The space the measured machine takes on the Mac's disk, its bundle's allocated bytes from `osmates vm info`."),
+    ("7zip-1-thread", "cpu", "MIPS", "7-Zip, 1 thread",
+     "The total rating of 7-Zip 26.06's `b -mmt1` in the guest, compression and decompression."),
+    ("7zip-guest-cpus", "cpu", "MIPS", "7-Zip, a thread per CPU",
+     "The same with `-mmt<n>`, n the guest's CPU count."),
+    ("mac-7zip-1-thread", "cpu", "MIPS", "7-Zip on the Mac, 1 thread",
+     "`7zz b -mmt1` on the Mac, before the clone starts."),
+    ("mac-7zip-guest-cpus", "cpu", "MIPS", "7-Zip on the Mac, a thread per guest CPU",
+     "`7zz b -mmt<n>` on the Mac, n the guest's CPU count, before the clone starts."),
     ("fio-sequential-read", "fio", "MB/s", "Disk sequential read",
      "The job file's `sequential-read` job: 1 MiB reads at queue depth 8 for 10 seconds."),
     ("fio-sequential-write", "fio", "MB/s", "Disk sequential write",
@@ -103,6 +126,13 @@ FIO_PLACES = {
     "windows": ("C:\\Users\\Public\\benchmark.fio", "C\\:\\osmates-bench.dat", "windowsaio", "1"),
 }
 WINDOWS_FIO = "C:\\Program Files\\fio\\fio.exe"
+WINDOWS_7ZIP = "C:\\Program Files\\7-Zip\\7z.exe"
+SEVEN_ZIP_INSTALLER = "7z2606-arm64.exe"
+LINUX_TOOLS = "/var/tmp/osmates-bench"
+# The processes that run a machine on the Mac: OSMates' worker with its helpers, and Apple's process for a machine on
+# Apple Virtualization.
+WORKER_BUNDLE = "/OSMatesWorker.app/Contents/"
+VIRTUALIZATION_PROCESS = "/com.apple.Virtualization.VirtualMachine"
 WINDOWS_TOOLS = "C:\\Users\\Public\\osmates-bench"
 MACOS_TOOLS = "/private/var/tmp/osmates-bench"
 METAL_PROBE_GUEST = f"{MACOS_TOOLS}-metal-probe"
@@ -169,6 +199,23 @@ def fio_result(text, direction, unit):
         raise Failure("fio reported no job")
     side = jobs[0][direction]
     return (side["bw_bytes"] / 1e6 if unit == "MB/s" else side["iops"]), report.get("fio version", "")
+
+
+def seven_zip_result(text):
+    version = re.search(r"^7-Zip (?:\([a-z]+\) )?([0-9]+\.[0-9]+)", text, re.MULTILINE)
+    for line in text.splitlines():
+        if line.startswith("Tot:"):
+            return float(line.split()[-1]), version.group(1) if version else ""
+    raise Failure(f"7-Zip printed no total rating: {text[-200:]!r}")
+
+
+def cpu_seconds(text):
+    # ps prints CPU time as [[days-]hours:]minutes:seconds.
+    days, _, clock = text.rpartition("-")
+    seconds = 0.0
+    for part in clock.split(":"):
+        seconds = seconds * 60 + float(part)
+    return seconds + (int(days) * 86400 if days else 0)
 
 
 def iperf3_result(text):
@@ -287,16 +334,19 @@ def rounded(value):
 def metric_summary(metric, rows, groups):
     members = [row for row in rows if row["metric"] == metric]
     values = [float(row["value"]) for row in members if row["value"] != ""]
+    loads = [float(row["load"]) for row in members if row["value"] != ""]
     notes = sorted({row["note"] for row in members if row["note"]})
     if not members and GROUP_OF[metric] not in groups:
         notes = ["not measured: left out of this run with --only"]
     line = {
         "metric": metric, "samples": len(values), "p50": None, "p95": None, "min": None, "max": None,
-        "command": members[0]["command"] or None if members else None, "note": "; ".join(notes),
+        "loadMin": None, "loadMax": None, "command": members[0]["command"] or None if members else None,
+        "note": "; ".join(notes),
     }
     if values:
         p50, p95 = percentiles(values)
-        line.update(p50=rounded(p50), p95=rounded(p95), min=rounded(min(values)), max=rounded(max(values)))
+        line.update(p50=rounded(p50), p95=rounded(p95), min=rounded(min(values)), max=rounded(max(values)),
+                    loadMin=min(loads), loadMax=max(loads))
     return line
 
 
@@ -392,8 +442,8 @@ def metal_definitions():
 def unmeasured(system):
     run = {key: None for key in FACTS}
     run.update(system=system, files=[], metrics=[
-        {"metric": metric, "samples": 0, "p50": None, "p95": None, "min": None, "max": None, "command": None,
-         "note": "not measured yet"}
+        {"metric": metric, "samples": 0, "p50": None, "p95": None, "min": None, "max": None, "loadMin": None,
+         "loadMax": None, "command": None, "note": "not measured yet"}
         for metric, _, _, _, _ in METRICS
     ], metal=metal_unmeasured("not measured yet") if system == "macOS" else None)
     return run
@@ -425,6 +475,39 @@ def write_json(document, output):
 
 def host_text(arguments):
     return subprocess.run(arguments, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def load():
+    return f"{os.getloadavg()[0]:.2f}"
+
+
+def host_processes():
+    processes = {}
+    for line in host_text(["/bin/ps", "-axo", "pid=,comm="]).splitlines():
+        pid, _, path = line.strip().partition(" ")
+        processes[int(pid)] = path.strip()
+    return processes
+
+
+def cpu_times(pids):
+    # ps exits 1 when one of the processes has ended; the others still print.
+    done = subprocess.run(["/bin/ps", "-o", "pid=,time=", "-p", ",".join(map(str, sorted(pids)))],
+                          capture_output=True, text=True)
+    times = {}
+    for line in done.stdout.splitlines():
+        pid, _, clock = line.strip().partition(" ")
+        times[int(pid)] = cpu_seconds(clock.strip())
+    return times
+
+
+def footprints(pids):
+    arguments = ["/usr/bin/footprint", "--noCategories", "-f", "bytes"]
+    for pid in sorted(pids):
+        arguments += ["-p", str(pid)]
+    found = re.findall(r"phys_footprint: ([0-9]+) B", host_text(arguments))
+    if len(found) != len(pids):
+        raise Failure(f"footprint read {len(found)} of the processes {sorted(pids)}")
+    return sum(int(value) for value in found)
 
 
 def sysctl(name):
@@ -466,14 +549,16 @@ def macos_facts():
             "build": host_text(["/usr/bin/sw_vers", "-buildVersion"])}
 
 
-def osmates_facts(app, configuration):
+# --commit names the commit of an app built elsewhere, such as a release.
+def osmates_facts(app, configuration, commit):
     with open(Path(app) / "Contents/Info.plist", "rb") as file:
         info = plistlib.load(file)
     git = ["git", "-C", str(ROOT)]
     try:
-        commit = host_text(git + ["rev-parse", "--short", "HEAD"])
-        if host_text(git + ["status", "--porcelain", "--untracked-files=no"]):
-            commit += "+changes"
+        if not commit:
+            commit = host_text(git + ["rev-parse", "--short", "HEAD"])
+            if host_text(git + ["status", "--porcelain", "--untracked-files=no"]):
+                commit += "+changes"
     except (OSError, subprocess.CalledProcessError):
         commit = "outside a checkout"
     return {"version": info["CFBundleShortVersionString"], "build": info["CFBundleVersion"],
@@ -492,7 +577,7 @@ class Bench:
         self.clone = "bench-" + re.sub(r"[^a-z0-9]+", "-", options.run.lower()).strip("-")
         self.system = None
         self.guest = ""
-        mac, macos, build = mac_facts(), macos_facts(), osmates_facts(options.app, options.configuration)
+        mac, macos, build = mac_facts(), macos_facts(), osmates_facts(options.app, options.configuration, options.commit)
         name = f"{mac['name']} ({mac['model']})" if mac["name"] else mac["model"]
         self.text = {
             "mac": f"{name}, {mac['chip']}, {mac['memoryGiB']} GiB",
@@ -507,12 +592,15 @@ class Bench:
             "counts": {
                 "runs": options.runs, "boots": options.boots, "fio": options.fio_runs,
                 "iperf3": options.iperf3_runs, "screenshots": options.screenshots, "snapshots": options.snapshots,
-                "settleSeconds": options.settle,
+                "settleSeconds": options.settle, "idle": options.idle_samples, "idleSettleSeconds": options.idle_settle,
+                "cpu": options.cpu_runs, "agent": options.agent_runs,
             },
         }
         self.server = None
         self.server_log = None
         self.made_clone = False
+        self.cpus = None
+        self.before_start = set()
         self.failures = []
         with open(self.samples, "w", newline="") as file:
             csv.writer(file, lineterminator="\n").writerow(COLUMNS)
@@ -567,11 +655,13 @@ class Bench:
             raise Failure(f"{shlex.join(argv)} exited {result.get('exitCode')} in the guest: {errors.strip()}")
         return arguments, output
 
-    def record(self, metric, sample, value, arguments, note=""):
-        command = shlex.join(shown(word) for word in ["osmates"] + arguments) if arguments else ""
+    # A sample's command is `osmates` with its arguments, or the command line given.
+    def record(self, metric, sample, value, arguments, note="", command=None):
+        if command is None:
+            command = shlex.join(shown(word) for word in ["osmates"] + arguments) if arguments else ""
         row = [
             self.options.run, self.machine, self.system, self.guest, metric, UNITS[metric], str(sample),
-            "" if value is None else formatted(value), now(), command, self.text["mac"], self.text["macos"],
+            "" if value is None else formatted(value), now(), load(), command, self.text["mac"], self.text["macos"],
             self.text["osmates"], note,
         ]
         with open(self.samples, "a", newline="") as file:
@@ -622,15 +712,22 @@ class Bench:
         self.facts["system"] = self.system
         self.facts["groups"] = groups
         self.facts["machineConfiguration"] = machine_configuration(source["configuration"])
+        self.cpus = source["configuration"]["cpuCount"]
         self.save()
+        if "size" in groups:
+            self.attempt("size", lambda: self.measure_size(source))
         # The Mac's own numbers first, with no machine running.
+        if "cpu" in groups:
+            self.attempt("cpu", self.measure_mac_cpu)
         if "metal" in groups:
             self.attempt("metal", self.measure_mac_metal)
         try:
-            if set(groups) - {"run"}:
+            if set(groups) & CLONE_GROUPS:
                 self.attempt("clone", lambda: self.in_clone(groups))
         finally:
             self.clean_up()
+        if "agent" in groups:
+            self.attempt("agent", self.clones_to_first_command)
         if "run" in groups:
             self.attempt("run", self.first_commands)
 
@@ -650,24 +747,35 @@ class Bench:
         self.osmates(["vm", "clone", self.machine, self.clone, "--egress", "open", "--owner-pid", str(os.getpid())])
         self.made_clone = True
         boots = self.options.boots if "boot" in groups else 1
+        display = None
         for sample in range(1, boots + 1):
             arguments = ["vm", "start", self.clone, "--wait", "agent", "--no-window"]
-            seconds = self.timed(arguments)
+            self.before_start = set(host_processes())
+            started = time.monotonic()
+            self.osmates(arguments)
+            seconds = time.monotonic() - started
             if sample == 1:
-                agent = self.info(self.clone).get("agent", {})
-                self.guest = agent.get("guest", {}).get("operatingSystem", "")
+                info = self.info(self.clone)
+                self.guest = info.get("agent", {}).get("guest", {}).get("operatingSystem", "")
                 self.facts["guest"] = self.guest
                 self.save()
+                display = info.get("configuration", {}).get("display")
             if "boot" in groups:
                 self.record("boot-to-agent", sample, seconds, arguments)
+                if display:
+                    self.measure_desktop(sample, started)
+                else:
+                    self.record("boot-to-desktop", sample, None, [], f"not measured: {self.machine} has no display")
             if sample < boots:
                 self.osmates(["vm", "stop", self.clone])
                 self.wait_for_state(self.clone, "stopped", self.options.stop_limit)
-        if set(groups) & {"metal", "fio", "iperf3", "screenshot", "snapshot"} and self.options.settle:
+        if set(groups) & CLONE_GROUPS - {"boot"} and self.options.settle:
             self.say(f"Waiting {self.options.settle} seconds for the guest to settle after its boot.")
             time.sleep(self.options.settle)
         for group, measure in (
+            ("idle", self.measure_idle),
             ("metal", self.measure_guest_metal),
+            ("cpu", self.measure_guest_cpu),
             ("fio", self.measure_disk),
             ("iperf3", self.measure_network),
             ("screenshot", self.measure_screenshots),
@@ -693,14 +801,126 @@ class Bench:
         if not self.made_clone:
             return
         self.made_clone = False
-        self.osmates(["vm", "stop", self.clone, "--force"], check=False)
-        # A clean-up that fails says so, and leaves the run's own failure as the one reported.
+        self.remove(self.clone)
+
+    # A clean-up that fails says so, and leaves the run's own failure as the one reported.
+    def remove(self, clone):
+        self.osmates(["vm", "stop", clone, "--force"], check=False)
         try:
-            self.wait_for_state(self.clone, "stopped", 120)
+            self.wait_for_state(clone, "stopped", 120)
         except Failure as failure:
             print(f"benchmark: {failure}", file=sys.stderr)
-        if self.osmates(["vm", "delete", self.clone], check=False).returncode != 0:
-            print(f"benchmark: delete {self.clone} with osmates vm delete {self.clone}", file=sys.stderr)
+        if self.osmates(["vm", "delete", clone], check=False).returncode != 0:
+            print(f"benchmark: delete {clone} with osmates vm delete {clone}", file=sys.stderr)
+
+    # Runs the first program until it prints, every --desktop-poll seconds, and gives the seconds since started.
+    def until_it_runs(self, arguments, started, what):
+        while True:
+            done = self.osmates(arguments, timeout=120, check=False)
+            if done.returncode == 0 and MARKER in done.stdout:
+                return time.monotonic() - started
+            if time.monotonic() - started > self.options.desktop_limit:
+                raise Failure(f"no program ran {what} within {self.options.desktop_limit} seconds: "
+                              f"{done.stderr.strip()}")
+            time.sleep(self.options.desktop_poll)
+
+    # Windows signs in by itself only at its first start, so the run types the password as a person would with
+    # `osmates vm sign-in`; macOS and the Linux desktops sign in by themselves. A desktop that never comes leaves the
+    # sample without a value and fails the run, but the other groups still measure.
+    def measure_desktop(self, sample, started):
+        arguments = ["vm", "exec", self.clone, "--desktop", "--"] + FIRST[self.system]
+        sign_in = ["vm", "sign-in", self.clone] if self.system == "windows" else []
+        try:
+            if sign_in:
+                self.osmates(sign_in, timeout=300)
+            seconds = self.until_it_runs(arguments, started, f"on {self.clone}'s desktop")
+        except Failure as failure:
+            self.record("boot-to-desktop", sample, None, [], f"not measured: {failure}")
+            self.failures.append(f"boot: {failure}")
+            self.facts["failures"] = self.failures
+            self.save()
+            return
+        command = " && ".join(shlex.join(["osmates"] + step) for step in (sign_in, arguments) if step)
+        self.record("boot-to-desktop", sample, seconds, None, command=command)
+
+    def clones_to_first_command(self):
+        for sample in range(1, self.options.agent_runs + 1):
+            clone = f"{self.clone}-{sample}"
+            steps = [
+                ["vm", "clone", self.machine, clone, "--owner-pid", str(os.getpid())],
+                ["vm", "start", clone, "--no-window"],
+                ["vm", "exec", clone, "--"] + FIRST[self.system],
+            ]
+            started = time.monotonic()
+            try:
+                for step in steps[:-1]:
+                    self.osmates(step)
+                seconds = self.until_it_runs(steps[-1], started, f"in {clone}")
+            finally:
+                self.remove(clone)
+            command = " && ".join(shlex.join(["osmates"] + step) for step in steps)
+            self.record("clone-to-exec", sample, seconds, None, command=command)
+
+    def measure_size(self, source):
+        allocated = source.get("space", {}).get("bundle", {}).get("allocated")
+        if allocated is None:
+            raise Failure(f"osmates vm info {self.machine} gives no space.bundle.allocated")
+        self.record("disk-allocated", 1, allocated / 1e9, ["vm", "info", self.machine, "--json"])
+
+    def seven_zip_runs(self, run, prefix):
+        for sample in range(1, self.options.cpu_runs + 1):
+            for metric, threads in (("7zip-1-thread", 1), ("7zip-guest-cpus", self.cpus)):
+                value, version, arguments, command = run(f"-mmt{threads}")
+                self.facts["tools"][f"{prefix}7zip" if prefix else "7zip"] = version
+                self.record(f"{prefix}-{metric}" if prefix else metric, sample, value, arguments, command=command)
+        self.save()
+
+    def measure_mac_cpu(self):
+        program = self.tools() / "macos" / "7zz"
+        if not program.is_file():
+            raise Failure(f"no 7zz for macOS at {program}: make fetches it")
+
+        def run(threads):
+            command = self.log([str(program), "b", threads])
+            try:
+                done = subprocess.run([str(program), "b", threads], capture_output=True, text=True, timeout=1800)
+            except subprocess.TimeoutExpired:
+                raise Failure(f"{command} did not end within 1800 seconds")
+            if done.returncode != 0:
+                raise Failure(f"{command} exited {done.returncode}: {done.stderr.strip()}")
+            return *seven_zip_result(done.stdout), None, command
+
+        self.seven_zip_runs(run, "mac")
+
+    def seven_zip_program(self):
+        if self.system == "windows":
+            _, present = self.guest_command(
+                ["powershell.exe", "-NoProfile", "-Command", f"Test-Path '{WINDOWS_7ZIP}'"])
+            if present.strip() != "True":
+                installer = self.tools() / "windows" / SEVEN_ZIP_INSTALLER
+                if not installer.is_file():
+                    raise Failure(f"no 7-Zip installer at {installer}: make fetches it")
+                self.osmates(["vm", "copy", str(installer), f"{self.clone}:C:\\Users\\Public\\"])
+                self.guest_command([f"C:\\Users\\Public\\{installer.name}", "/S"])
+            return WINDOWS_7ZIP
+        if self.system == "macOS":
+            return self.macos_tool("7zz")
+        local = self.tools() / "linux" / "7zz"
+        if not local.is_file():
+            raise Failure(f"no 7zz for Linux at {local}: make fetches it")
+        target = f"{LINUX_TOOLS}-7zz"
+        self.osmates(["vm", "copy", str(local), f"{self.clone}:{target}"])
+        self.guest_command(["/bin/chmod", "755", target])
+        return target
+
+    def measure_guest_cpu(self):
+        program = self.seven_zip_program()
+
+        def run(threads):
+            arguments, output = self.guest_command([program, "b", threads], timeout=1800)
+            return *seven_zip_result(output), arguments, None
+
+        self.seven_zip_runs(run, "")
 
     def tools(self):
         return Path(self.options.guest_tools)
@@ -857,6 +1077,36 @@ class Bench:
         self.save()
         self.stop_server()
 
+    # The processes that started with the clone's last start: OSMates' worker and helpers, and Apple's process.
+    def machine_processes(self):
+        found = {pid: path for pid, path in host_processes().items() if pid not in self.before_start
+                 and (WORKER_BUNDLE in path or path.endswith(VIRTUALIZATION_PROCESS))}
+        if not found:
+            raise Failure(f"no process of {self.clone} runs on the Mac")
+        return found
+
+    def measure_idle(self):
+        self.say(f"Waiting {self.options.idle_settle} seconds more for the guest to go idle.")
+        time.sleep(self.options.idle_settle)
+        processes = self.machine_processes()
+        before, then = cpu_times(processes), time.monotonic()
+        for sample in range(1, self.options.idle_samples + 1):
+            time.sleep(self.options.idle_interval)
+            processes = self.machine_processes()
+            note = "processes: " + ", ".join(sorted({Path(path).name for path in processes.values()}))
+            pids = ",".join(map(str, sorted(processes)))
+            self.log(["ps", "-o", "pid=,time=", "-p", pids])
+            after, now_ = cpu_times(processes), time.monotonic()
+            # A process that started or ended in the interval counts from its next one.
+            used = sum(after[pid] - before[pid] for pid in after.keys() & before.keys())
+            self.record("idle-cpu", sample, used / max(now_ - then, 1e-3) * 100, None, note,
+                        command=f"ps -o pid=,time= -p {pids}")
+            before, then = after, now_
+            command = shlex.join(["footprint", "--noCategories", "-f", "bytes"]
+                                 + [word for pid in sorted(processes) for word in ("-p", str(pid))])
+            self.log(shlex.split(command))
+            self.record("idle-memory", sample, footprints(processes) / (1 << 30), None, note, command=command)
+
     def measure_screenshots(self):
         if not self.info(self.clone).get("configuration", {}).get("display"):
             self.record("screenshot", 0, None, [], f"not measured: {self.machine} has no display")
@@ -945,6 +1195,7 @@ def main(arguments):
     run.add_argument("--app", required=True)
     run.add_argument("--machine", required=True)
     run.add_argument("--configuration", default="Release")
+    run.add_argument("--commit")
     run.add_argument("--invocation")
     run.add_argument("--run", default=datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
     run.add_argument("--output")
@@ -952,11 +1203,18 @@ def main(arguments):
     run.add_argument("--runs", type=int, default=20)
     run.add_argument("--boots", type=int, default=5)
     run.add_argument("--settle", type=int, default=60)
+    run.add_argument("--idle-settle", type=int, default=240)
+    run.add_argument("--idle-samples", type=int, default=10)
+    run.add_argument("--idle-interval", type=float, default=15)
     run.add_argument("--fio-runs", type=int, default=3)
     run.add_argument("--iperf3-runs", type=int, default=3)
     run.add_argument("--iperf3-seconds", type=int, default=10)
     run.add_argument("--iperf3-port", type=int, default=5201)
     run.add_argument("--screenshots", type=int, default=20)
+    run.add_argument("--cpu-runs", type=int, default=5)
+    run.add_argument("--agent-runs", type=int, default=5)
+    run.add_argument("--desktop-poll", type=float, default=1)
+    run.add_argument("--desktop-limit", type=int, default=600)
     run.add_argument("--snapshots", type=int, default=5)
     run.add_argument("--guest-tools", default=str(ROOT / ".cache/test-tools/bench"))
     run.add_argument("--iperf3")

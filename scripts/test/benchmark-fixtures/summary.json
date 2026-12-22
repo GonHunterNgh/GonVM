@@ -14,10 +14,64 @@
       "method": "The same runs, until `osmates run` exits with the clone deleted."
     },
     {
+      "metric": "clone-to-exec",
+      "label": "Clone to first command",
+      "unit": "s",
+      "method": "`osmates vm clone`, `osmates vm start` of the clone and `osmates vm exec` of the program in it, tried every second, from the clone to the program's output. Each sample is a new clone, deleted after it."
+    },
+    {
       "metric": "boot-to-agent",
       "label": "Boot to agent",
       "unit": "s",
       "method": "`osmates vm start --wait agent` on a stopped clone, until the guest agent first answers."
+    },
+    {
+      "metric": "boot-to-desktop",
+      "label": "Boot to desktop",
+      "unit": "s",
+      "method": "The same starts, until `osmates vm exec --desktop` first runs a program as the user signed in at the screen, tried every second. On Windows, `osmates vm sign-in` types the account's password at the login screen first."
+    },
+    {
+      "metric": "idle-cpu",
+      "label": "CPU while idle",
+      "unit": "% of a core",
+      "method": "The CPU time the machine's processes took on the Mac, five minutes after its boot with nothing open: OSMates' worker and its helpers, and Apple's Virtualization process on that engine."
+    },
+    {
+      "metric": "idle-memory",
+      "label": "Memory while idle",
+      "unit": "GiB",
+      "method": "The physical footprint of those processes then, the guest's memory included, from `footprint`."
+    },
+    {
+      "metric": "disk-allocated",
+      "label": "Size on disk",
+      "unit": "GB",
+      "method": "The space the measured machine takes on the Mac's disk, its bundle's allocated bytes from `osmates vm info`."
+    },
+    {
+      "metric": "7zip-1-thread",
+      "label": "7-Zip, 1 thread",
+      "unit": "MIPS",
+      "method": "The total rating of 7-Zip 26.06's `b -mmt1` in the guest, compression and decompression."
+    },
+    {
+      "metric": "7zip-guest-cpus",
+      "label": "7-Zip, a thread per CPU",
+      "unit": "MIPS",
+      "method": "The same with `-mmt<n>`, n the guest's CPU count."
+    },
+    {
+      "metric": "mac-7zip-1-thread",
+      "label": "7-Zip on the Mac, 1 thread",
+      "unit": "MIPS",
+      "method": "`7zz b -mmt1` on the Mac, before the clone starts."
+    },
+    {
+      "metric": "mac-7zip-guest-cpus",
+      "label": "7-Zip on the Mac, a thread per guest CPU",
+      "unit": "MIPS",
+      "method": "`7zz b -mmt<n>` on the Mac, n the guest's CPU count, before the clone starts."
     },
     {
       "metric": "fio-sequential-read",
@@ -133,7 +187,7 @@
       "files": [
         {
           "name": "samples.csv",
-          "sha256": "0dbf374b2147d75e85e8f57f5fddb6b7cdea957f1a94b834efefc0dce93c55a1"
+          "sha256": "b69fd02862afe0003de778998b29bcb556444a0f512d65b7437ecbe8eafaf1d7"
         },
         {
           "name": "commands.txt",
@@ -148,6 +202,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -158,6 +214,20 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "clone-to-exec",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -168,8 +238,106 @@
           "p95": 52.12,
           "min": 46.9,
           "max": 52.3,
+          "loadMin": 3.1,
+          "loadMax": 5.2,
           "command": "osmates vm start bench-20261110t150000z --wait agent --no-window",
           "note": ""
+        },
+        {
+          "metric": "boot-to-desktop",
+          "samples": 10,
+          "p50": 55.725,
+          "p95": 58.865,
+          "min": 53.5,
+          "max": 59.0,
+          "loadMin": 3.1,
+          "loadMax": 5.2,
+          "command": "osmates vm sign-in bench-20261110t150000z && osmates vm exec bench-20261110t150000z --desktop -- cmd.exe /c 'echo osmates-bench'",
+          "note": ""
+        },
+        {
+          "metric": "idle-cpu",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "idle-memory",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "disk-allocated",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "7zip-1-thread",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "7zip-guest-cpus",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "mac-7zip-1-thread",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "mac-7zip-guest-cpus",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
         },
         {
           "metric": "fio-sequential-read",
@@ -178,6 +346,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -188,6 +358,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -198,6 +370,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -208,6 +382,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -218,6 +394,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: no iperf3.exe in .cache/test-tools/bench/windows-iperf3; ESnet ships no Windows build"
         },
@@ -228,6 +406,8 @@
           "p95": 0.411,
           "min": 0.398,
           "max": 0.412,
+          "loadMin": 4.5,
+          "loadMax": 4.85,
           "command": "osmates vm screenshot bench-20261110t150000z -o screenshot.png",
           "note": ""
         },
@@ -238,6 +418,8 @@
           "p95": 2.468,
           "min": 2.468,
           "max": 2.468,
+          "loadMin": 5.2,
+          "loadMax": 5.2,
           "command": "osmates snapshot create bench-20261110t150000z --name bench-disk-1",
           "note": ""
         },
@@ -248,6 +430,8 @@
           "p95": 9.875,
           "min": 9.875,
           "max": 9.875,
+          "loadMin": 3.1,
+          "loadMax": 3.1,
           "command": "osmates snapshot create bench-20261110t150000z --name bench-memory-1 --memory",
           "note": ""
         },
@@ -258,6 +442,8 @@
           "p95": 6.25,
           "min": 6.25,
           "max": 6.25,
+          "loadMin": 3.45,
+          "loadMax": 3.45,
           "command": "osmates snapshot revert bench-20261110t150000z bench-memory-1",
           "note": ""
         }
@@ -307,7 +493,7 @@
       "files": [
         {
           "name": "samples.csv",
-          "sha256": "1cbbb610700dd1d731888265c74339f7e74c62b465ed73f5105b21c9263ae661"
+          "sha256": "923b910277f9c6888908bf89cdd439b669b941a7ffb1cdf5c5ce55dc156eeaa1"
         },
         {
           "name": "commands.txt",
@@ -322,6 +508,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -332,6 +520,20 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "clone-to-exec",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -342,6 +544,104 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "boot-to-desktop",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "idle-cpu",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "idle-memory",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "disk-allocated",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "7zip-1-thread",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "7zip-guest-cpus",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "mac-7zip-1-thread",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "mac-7zip-guest-cpus",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -352,6 +652,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -362,6 +664,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -372,6 +676,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -382,6 +688,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -392,6 +700,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -402,6 +712,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -412,6 +724,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -422,6 +736,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -432,6 +748,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         }
@@ -605,7 +923,7 @@
       "files": [
         {
           "name": "samples.csv",
-          "sha256": "e451d1e64566c65a246402fb9d80f85c52509961af456a24d3aee63d545491e2"
+          "sha256": "6ac95b0c0bb72dd507825ca3bdd821612c361b13ff16b125cabb9322a7a2e97e"
         },
         {
           "name": "commands.txt",
@@ -624,6 +942,8 @@
           "p95": 4.472,
           "min": 3.861,
           "max": 5.63,
+          "loadMin": 3.1,
+          "loadMax": 5.2,
           "command": "osmates run bench-debian -- /bin/echo osmates-bench",
           "note": ""
         },
@@ -634,8 +954,22 @@
           "p95": 5.989,
           "min": 5.377,
           "max": 7.104,
+          "loadMin": 3.1,
+          "loadMax": 5.2,
           "command": "osmates run bench-debian -- /bin/echo osmates-bench",
           "note": ""
+        },
+        {
+          "metric": "clone-to-exec",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
         },
         {
           "metric": "boot-to-agent",
@@ -644,8 +978,106 @@
           "p95": 6.305,
           "min": 5.902,
           "max": 6.33,
+          "loadMin": 3.1,
+          "loadMax": 4.5,
           "command": "osmates vm start bench-20261110t120000z --wait agent --no-window",
           "note": ""
+        },
+        {
+          "metric": "boot-to-desktop",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: bench-debian has no display"
+        },
+        {
+          "metric": "idle-cpu",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "idle-memory",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "disk-allocated",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "7zip-1-thread",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "7zip-guest-cpus",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "mac-7zip-1-thread",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
+        },
+        {
+          "metric": "mac-7zip-guest-cpus",
+          "samples": 0,
+          "p50": null,
+          "p95": null,
+          "min": null,
+          "max": null,
+          "loadMin": null,
+          "loadMax": null,
+          "command": null,
+          "note": "not measured: left out of this run with --only"
         },
         {
           "metric": "fio-sequential-read",
@@ -654,6 +1086,8 @@
           "p95": 4168.152,
           "min": 4123.457,
           "max": 4170.002,
+          "loadMin": 3.1,
+          "loadMax": 5.2,
           "command": "osmates vm exec bench-20261110t120000z --json --env BENCH_FILE=/var/tmp/osmates-bench.dat --env BENCH_ENGINE=libaio --env BENCH_THREAD=0 -- fio --section=sequential-read --output-format=json /var/tmp/benchmark.fio",
           "note": ""
         },
@@ -664,6 +1098,8 @@
           "p95": 2226.876,
           "min": 2101.25,
           "max": 2230.0,
+          "loadMin": 3.45,
+          "loadMax": 4.15,
           "command": "osmates vm exec bench-20261110t120000z --json --env BENCH_FILE=/var/tmp/osmates-bench.dat --env BENCH_ENGINE=libaio --env BENCH_THREAD=0 -- fio --section=sequential-write --output-format=json /var/tmp/benchmark.fio",
           "note": ""
         },
@@ -674,6 +1110,8 @@
           "p95": 83546.675,
           "min": 82770.0,
           "max": 83585.25,
+          "loadMin": 4.5,
+          "loadMax": 5.2,
           "command": "osmates vm exec bench-20261110t120000z --json --env BENCH_FILE=/var/tmp/osmates-bench.dat --env BENCH_ENGINE=libaio --env BENCH_THREAD=0 -- fio --section=random-read --output-format=json /var/tmp/benchmark.fio",
           "note": ""
         },
@@ -684,6 +1122,8 @@
           "p95": 40998.5,
           "min": 39871.0,
           "max": 41002.75,
+          "loadMin": 3.1,
+          "loadMax": 3.8,
           "command": "osmates vm exec bench-20261110t120000z --json --env BENCH_FILE=/var/tmp/osmates-bench.dat --env BENCH_ENGINE=libaio --env BENCH_THREAD=0 -- fio --section=random-write --output-format=json /var/tmp/benchmark.fio",
           "note": ""
         },
@@ -694,6 +1134,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -704,6 +1146,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -714,6 +1158,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -724,6 +1170,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         },
@@ -734,6 +1182,8 @@
           "p95": null,
           "min": null,
           "max": null,
+          "loadMin": null,
+          "loadMax": null,
           "command": null,
           "note": "not measured: left out of this run with --only"
         }

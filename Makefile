@@ -339,6 +339,11 @@ $(FIO_MSI): scripts/test/fetch-test-tools.sh
 $(BENCH_TOOLS)/macos/iperf3: scripts/test/fetch-test-tools.sh
 	scripts/test/fetch-test-tools.sh $(TEST_TOOLS) bench
 
+## 7-Zip 26.06 for macOS, Linux and Windows on Arm, whose `b` command the benchmark runs on the Mac and in the guest;
+## for the tests only (ADR-0171).
+$(BENCH_TOOLS)/macos/7zz: scripts/test/fetch-test-tools.sh
+	scripts/test/fetch-test-tools.sh $(TEST_TOOLS) 7zip
+
 ## alsa-utils and its libraries for the Ubuntu engine guest's sound test, for the tests only (ADR-0099).
 $(ALSA_DEBS)/fetched: scripts/test/fetch-test-tools.sh
 	scripts/test/fetch-test-tools.sh $(TEST_TOOLS) alsa
@@ -389,7 +394,7 @@ windows-base macos-base uitest contract: $(TEST_GUEST)/Image
 windows-base soak soak-week: $(LIBTPMS) $(VIRGL)
 soak: $(TEST_GUEST)/Image $(WINDOWS_UPDATE)/build.txt
 soak-week: $(TEST_GUEST)/Image
-benchmark: $(BENCH_TOOLS)/macos/iperf3 $(FIO_MSI) $(METAL_PROBE)
+benchmark: $(BENCH_TOOLS)/macos/iperf3 $(BENCH_TOOLS)/macos/7zz $(FIO_MSI) $(METAL_PROBE)
 
 ## Registers the LaunchAgent for the run and unregisters it afterwards.
 integration-locked: build agent-variant $(STATE_PROBE)

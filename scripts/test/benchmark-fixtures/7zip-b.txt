@@ -1,0 +1,23 @@
+
+7-Zip (z) 26.06 (arm64) : Copyright (c) 1999-2026 Igor Pavlov : 2026-11-06
+ 64-bit arm_v:8.5-A locale=en_US.UTF-8 Threads:4 OPEN_MAX:1048576, ASM
+
+ mt4
+Compiler:  CLANG 21.0.0 : CRYPTO SHA2 AES CRC32 UNALIGNED
+Linux : 6.12.57+deb13-arm64 : #1 SMP PREEMPT_DYNAMIC Debian 6.12.57-1 (2025-11-05) : aarch64
+PageSize:4KB
+
+RAM size:    3916 MB,  # CPU hardware threads:   4
+RAM usage:    889 MB,  # Benchmark threads:      4
+
+                       Compressing  |                  Decompressing
+Dict     Speed Usage    R/U Rating  |      Speed Usage    R/U Rating
+         KiB/s     %   MIPS   MIPS  |      KiB/s     %   MIPS   MIPS
+
+22:      34158   387   8575  33228  |     480158   397   8915  35401
+23:      33545   389   8784  34179  |     475993   398   8746  34777
+24:      32137   392   8812  34555  |     468214   398   8650  34371
+25:      29261   390   8566  33409  |     457826   398   8524  33914
+----------------------------------  | ------------------------------
+Avr:     32275   390   8684  33843  |     470548   398   8709  34616
+Tot:             394   8696  34229

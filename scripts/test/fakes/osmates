@@ -4,11 +4,15 @@ set -euo pipefail
 # Answers benchmark.py's commands from scripts/test/benchmark-fixtures and keeps each call in FAKE_OSMATES_FOLDER.
 # FAKE_SYSTEM is the source's system, FAKE_RUNNING names a running machine, FAKE_NO_TOOLS leaves fio and iperf3 out of
 # a Linux guest, FAKE_GATEWAY is the guest's default gateway, FAKE_FAIL names a command that fails, FAKE_SILENT_RUN
-# has `run` print nothing, FAKE_METAL_GUEST is the file the guest's Metal probe prints, and FAKE_NO_DISPLAY makes
-# a machine without a display.
+# has `run` print nothing, FAKE_METAL_GUEST is the file the guest's Metal probe prints, FAKE_NO_DISPLAY makes
+# a machine without a display, FAKE_SIGN_IN is the number of `vm exec --desktop` calls refused before someone signs
+# in, and FAKE_APPLE_VIRTUALIZATION starts Apple's process beside the worker. The machine's processes are sleep under
+# the names ps shows for them, until the machine stops.
 
 folder="${FAKE_OSMATES_FOLDER:?set FAKE_OSMATES_FOLDER}"
 fixtures="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../benchmark-fixtures" && pwd)"
+app="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+virtualization=/System/Library/Frameworks/Virtualization.framework/Versions/A/XPCServices/com.apple.Virtualization.VirtualMachine.xpc/Contents/MacOS/com.apple.Virtualization.VirtualMachine
 source_machine="${FAKE_SOURCE:-debian}"
 system="${FAKE_SYSTEM:-linux}"
 gateway="${FAKE_GATEWAY:-127.0.0.1}"
@@ -53,6 +57,8 @@ guest() {
         else
             answer 0 ""
         fi
+    elif [[ "$arguments" == *" b -mmt"* ]]; then
+        answer 0 "$(cat "$fixtures/7zip-b.txt")"
     elif [[ "$arguments" == *" --client "* ]]; then
         fail_if iperf3
         answer 0 "$(cat "$fixtures/iperf3-client.json")"
@@ -95,6 +101,7 @@ case "$1 ${2:-}" in
     echo "\"source\":{\"image\":\"debian-13\",\"version\":\"13.2\",\"digest\":\"sha512:4f1c\","
     echo "\"location\":\"https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-arm64.qcow2\"}},"
     echo "\"agent\":{\"guest\":{\"operatingSystem\":\"${FAKE_GUEST:-Debian GNU/Linux 13 (trixie)}\"}},"
+    echo "\"space\":{\"bundle\":{\"allocated\":13554655232,\"logical\":68853708645},\"snapshots\":[]},"
     echo "\"snapshots\":[],\"agentNeverAnswered\":false}"
     ;;
 "vm clone")
@@ -104,10 +111,20 @@ case "$1 ${2:-}" in
 "vm start")
     state_of "$3" >/dev/null
     echo running >"$folder/state-$3"
+    (exec -a "$app/Contents/Helpers/OSMatesWorker.app/Contents/MacOS/OSMatesWorker" sleep 600) >/dev/null 2>&1 &
+    echo $! >>"$folder/processes-$3"
+    if [[ -n "${FAKE_APPLE_VIRTUALIZATION:-}" ]]; then
+        (exec -a "$virtualization" sleep 600) >/dev/null 2>&1 &
+        echo $! >>"$folder/processes-$3"
+    fi
     ;;
 "vm stop")
     state_of "$3" >/dev/null
     echo stopped >"$folder/state-$3"
+    if [[ -f "$folder/processes-$3" ]]; then
+        kill $(cat "$folder/processes-$3") 2>/dev/null || true
+        rm "$folder/processes-$3"
+    fi
     ;;
 "vm delete")
     rm "$folder/state-$3"
@@ -115,8 +132,25 @@ case "$1 ${2:-}" in
     ;;
 "vm exec")
     fail_if exec
-    while [[ "$1" != "--" ]]; do shift; done
+    json=""
+    desktop=""
+    while [[ "$1" != "--" ]]; do
+        [[ "$1" != "--json" ]] || json=1
+        [[ "$1" != "--desktop" ]] || desktop=1
+        shift
+    done
     shift
+    if [[ -n "$desktop" ]]; then
+        echo x >>"$folder/desktop-tries"
+        if [[ "$(wc -l <"$folder/desktop-tries")" -le "${FAKE_SIGN_IN:-0}" ]]; then
+            echo "osmates: no one is signed in at the screen" >&2
+            exit 125
+        fi
+    fi
+    if [[ -z "$json" ]]; then
+        [[ "$*" != *osmates-bench* ]] || echo osmates-bench
+        exit 0
+    fi
     guest "$@"
     ;;
 "vm screenshot")
@@ -127,6 +161,9 @@ case "$1 ${2:-}" in
     fail_if run
     [[ -n "${FAKE_SILENT_RUN:-}" ]] || echo osmates-bench
     sleep 0.2
+    ;;
+"vm sign-in")
+    fail_if sign-in
     ;;
 "vm copy" | "snapshot create" | "snapshot revert" | "snapshot delete") ;;
 *)
