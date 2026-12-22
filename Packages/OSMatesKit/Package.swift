@@ -54,12 +54,12 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../OSMatesCore"),
-        .package(url: "https://github.com/apple/swift-nio.git", exact: "2.104.0"),
+        .package(url: "https://github.com/apple/swift-nio.git", exact: "2.106.0"),
         .package(url: "https://github.com/apple/swift-nio-transport-services.git", exact: "1.28.0"),
-        // X509 pulls swift-crypto's _CryptoExtras, which builds BoringSSL (ADR-0151).
-        .package(url: "https://github.com/apple/swift-certificates.git", exact: "1.9.0"),
-        .package(url: "https://github.com/apple/swift-asn1.git", exact: "1.7.4"),
-        .package(url: "https://github.com/apple/swift-crypto.git", exact: "3.15.1"),
+        // X509 pulls swift-crypto's CryptoExtras, which builds BoringSSL (ADR-0151).
+        .package(url: "https://github.com/apple/swift-certificates.git", exact: "1.22.0"),
+        .package(url: "https://github.com/apple/swift-asn1.git", exact: "1.7.6"),
+        .package(url: "https://github.com/apple/swift-crypto.git", exact: "5.2.0"),
     ],
     targets: [
         .target(name: "OSMatesEgress", dependencies: [core]),
@@ -182,7 +182,10 @@ let package = Package(
         .testTarget(name: "OSMatesProcessTests", dependencies: [core, "OSMatesExpectations"]),
         .testTarget(
             name: "OSMatesImagesTests",
-            dependencies: [core, "OSMatesImages", "OSMatesExpectations", "OSMatesTesting", "OSMatesUnpackerProbe"],
+            dependencies: [
+                core, "OSMatesImages", "OSMatesExpectations", "OSMatesTesting", "OSMatesUnpackerProbe",
+                .product(name: "SwiftASN1", package: "swift-asn1"),
+            ],
             resources: [.copy("Fixtures")]),
         .testTarget(
             name: "OSMatesHypervisorTests",

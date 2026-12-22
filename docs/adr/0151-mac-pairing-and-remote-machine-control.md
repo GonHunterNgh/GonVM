@@ -21,7 +21,7 @@ date: 2026-11-04
   allowlist; a run in `open` mode reaches the Mac's other addresses.
 - Network.framework's TLS server can require a client certificate and check it in a verify block, but has no optional
   one (SecProtocolOptions.h). Security makes no certificate; swift-certificates does, and takes in swift-crypto's
-  `_CryptoExtras`, which builds BoringSSL. Keychain groups, the data protection keychain and the Secure Enclave need a
+  `CryptoExtras`, which builds BoringSSL. Keychain groups, the data protection keychain and the Secure Enclave need a
   provisioning profile in an app-like bundle (TN3137), which builds from source don't have.
 - Accepting TCP needs no Local Network access; browsing Bonjour and connecting out to the local network do, and a
   LaunchAgent's are asked of the app it names in AssociatedBundleIdentifiers (TN3179).
@@ -244,8 +244,8 @@ date: 2026-11-04
     device protocol's routes and the keychain identities, with NIOWebSocket, X509, SwiftASN1 and Crypto; only
     `osmates-remoted` links it. `DeviceMCPSessions` is in `OSMatesMCP`, the relay of `--mac` in `OSMatesClients`, the
     line socket in `OSMatesPlatform`, which the helper's composition root hands `DeviceDialing` as a `LineChannel`,
-    the rules in Domain and Application. swift-certificates 1.9.0, swift-asn1 1.7.4
-    and swift-crypto 3.15.1 are pinned; X509 still takes in `_CryptoExtras`, so BoringSSL at the commit swift-crypto
+    the rules in Domain and Application. swift-certificates 1.22.0, swift-asn1 1.7.6
+    and swift-crypto 5.2.0 are pinned; X509 still takes in `CryptoExtras`, so BoringSSL at the commit swift-crypto
     vendors is a component of its own. `make release` checks that the app, `osmatesd`, the worker and `osmates` carry
     none of NIOWebSocket, X509, SwiftASN1 or BoringSSL, and that no Release binary carries `OSMATES_REMOTE_TEST_`.
     A Debug helper reads `OSMATES_REMOTE_TEST_OUTGOING_IDENTITY` and `OSMATES_REMOTE_TEST_OUTGOING_NAME`, which give
@@ -296,7 +296,7 @@ date: 2026-11-04
 
 - 2026-11-09, [ADR-0160](0160-proxy-credentials.md): point 12. `osmatesd` links swift-certificates and swift-asn1 for
   the credential authority's certificates and revocation list, so it carries X509, SwiftASN1 and, through
-  `_CryptoExtras`, BoringSSL; its TLS stays Network's and Security's. `make release` checks that the app, the worker
+  `CryptoExtras`, BoringSSL; its TLS stays Network's and Security's. `make release` checks that the app, the worker
   and `osmates` carry none of them, and that only `osmates-remoted` carries SwiftNIO.
 - This decision builds on [ADR-0101](0101-recording-and-exporting-agent-sessions.md) and [ADR-0130](0130-api-versioning-and-published-json-schemas.md).
 - This decision changes points 1, 3, 6, 8, 9, 11 and 12 of [ADR-0150](0150-local-mcp-over-authenticated-http.md):
