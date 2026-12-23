@@ -909,14 +909,15 @@ SWIFT_EOF
             "$WORKER/Contents/Resources/vulkan/icd.d/kosmickrisp_icd.json"; do
             if [ -e "$stale" ]; then rm -f "$stale"; WORKER_DIRTY=1; fi
         done
-        # Sandboxed RenderServer.app (App Sandbox + per-machine slots, launched by osmatesd per ADR-0254/0255)
-        RS_APP="$BUNDLE/Contents/Helpers/RenderServer.app"
-        RS_META="$(file_meta Packages/OSMatesKit/Frameworks/RenderServer/virgl_render_server):$(file_meta Packages/OSMatesKit/Frameworks/libdxmt-native.xcframework/macos-arm64/libdxmt-native.dylib):$(file_meta Packages/OSMatesKit/Frameworks/libvulkan.xcframework/macos-arm64/libvulkan.1.dylib):$(file_meta Packages/OSMatesKit/Frameworks/libvulkan_kosmickrisp.xcframework/macos-arm64/libvulkan_kosmickrisp.dylib):$(file_meta Packages/OSMatesKit/Frameworks/RenderServer/kosmickrisp_icd.json):$(file_meta scripts/build/embed-render-server.sh):$(file_meta Configs/RenderServer/Slot.c)"
+        # Sandboxed RenderServer.app inside OSMatesWorker.app/Contents/Helpers (launched by osmatesd per ADR-0254/0255)
+        rm -rf "$BUNDLE/Contents/Helpers/RenderServer.app"
+        RS_APP="$WORKER/Contents/Helpers/RenderServer.app"
+        RS_META="$(stat -f '%m:%z' Packages/OSMatesKit/Frameworks/RenderServer/virgl_render_server Packages/OSMatesKit/Frameworks/libdxmt-native.xcframework/macos-arm64/libdxmt-native.dylib Packages/OSMatesKit/Frameworks/libvulkan.xcframework/macos-arm64/libvulkan.1.dylib Packages/OSMatesKit/Frameworks/libvulkan_kosmickrisp.xcframework/macos-arm64/libvulkan_kosmickrisp.dylib Packages/OSMatesKit/Frameworks/RenderServer/kosmickrisp_icd.json scripts/build/embed-render-server.sh Configs/RenderServer/Slot.c | tr '\n' ':')"
         if [ ! -d "$RS_APP" ] || ! stamp_matches "$STAMPS/render-server.meta" "$RS_META"; then
-            echo "local-dev-build: embedding sandboxed RenderServer.app..."
+            echo "local-dev-build: embedding sandboxed RenderServer.app into OSMatesWorker.app..."
             sh scripts/build/embed-render-server.sh Packages/OSMatesKit/Frameworks "$RS_APP"
             printf '%s\n' "$RS_META" > "$STAMPS/render-server.meta"
-            BUNDLE_DIRTY=1
+            WORKER_DIRTY=1
         fi
 
         # LaunchAgents
