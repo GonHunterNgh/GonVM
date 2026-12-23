@@ -117,12 +117,18 @@ patches, or a fork's source is not GitHub's archive of its commit. `WindowsDrive
 
 ## License policy
 
-The build fails, in CI too, when code linked into anything OSMates ships is under anything but MIT, Apache-2.0,
-BSD-2-Clause, BSD-3-Clause, BSD-2-Clause-Patent, ISC, Zlib, Unicode-3.0, NCSA, BSL-1.0, Apache-2.0 WITH LLVM-exception,
-Apache-2.0 WITH Swift-exception, `LicenseRef-libtpms-TCG`, `LicenseRef-mingw-w64-runtime`,
-`LicenseRef-Unicode-ConvertUTF`, or LGPL-2.1-or-later WITH GCC-exception-2.0 or GCC-exception-2.0-note, the exceptions
-under which glibc's start files may be linked without restriction. OR passes when one side does, AND when both do. A crate of the agent comes in through
-`Cargo.lock`, so a new dependency needs no manifest here, only an allowed license and a license file in its package.
+The build fails, in CI too, when code linked into anything OSMates ships is under anything but:
+
+- MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, BSD-2-Clause-Patent, ISC, Zlib, Unicode-3.0, NCSA or BSL-1.0;
+- Apache-2.0 WITH LLVM-exception or Apache-2.0 WITH Swift-exception;
+- `LicenseRef-libtpms-TCG`, `LicenseRef-mingw-w64-runtime` or `LicenseRef-Unicode-ConvertUTF`;
+- LGPL-2.1-or-later WITH GCC-exception-2.0 or GCC-exception-2.0-note, under which glibc's start files may be linked
+  without restriction;
+- GPL-3.0-or-later WITH Bison-exception-2.2, under which the parser Bison generates may ship under any terms, as
+  Mesa's SPIR-V parser does in KosmicKrisp.
+
+OR passes when one side does, AND when both do. A crate of the agent comes in through `Cargo.lock`, so a new dependency
+needs no manifest here, only an allowed license and a license file in its package.
 
 Two copyleft licenses pass only for what OSMates keeps apart from its own code:
 
