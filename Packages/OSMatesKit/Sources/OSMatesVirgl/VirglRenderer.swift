@@ -2,7 +2,9 @@ import CVirgl
 import Darwin
 import Foundation
 import Metal
+import OSMatesApplication
 import OSMatesGPU
+import OSMatesPlatform
 import OSMatesVirglBridge
 import os
 
@@ -68,8 +70,9 @@ public final class VirglRenderer: GPURenderer {
 
     public var fenceSignaled: ((UInt32) -> Void)?
     public var contextFenceSignaled: ((_ context: UInt32, _ ring: UInt8, _ fence: UInt64) -> Void)?
-    public private(set) var lastError: String?
-    public private(set) var logLines = 0
+    // vrend's fence thread logs too.
+    private let logged = OSAllocatedUnfairLock(initialState: (lastError: String?.none, lines: 0))
+    public var lastError: String? { logged.withLock { $0.lastError } }
     public private(set) var host = ""
     public private(set) var metalDevice: (any MTLDevice)?
     // Blobs the guest maps; one of an exported shared memory object is the worker's own mapping of it.
@@ -84,17 +87,30 @@ public final class VirglRenderer: GPURenderer {
     // Blobs ANGLE could not take in place, which the device copies from then on.
     private var unshowable: Set<UInt32> = []
     private var renderServer: RenderServer?
+    // Let go once used, as it may hold a copy of the server's socket.
+    private var launch: RenderServerLaunch?
+    private let contextMemory: UInt64
+    private let contextFiles: Int
     // A renderer that failed before it claimed the process's one renderer leaves the running one alone as it goes.
     private var holdsClaim = false
     // The process Venus runs in, which virglrenderer asks for as it starts.
     public private(set) var renderServerProcess: RenderServerProcess?
+    // The newest renderer's, as one lives in a process at a time.
+    private static let renderServerProcess = OSAllocatedUnfairLock<RenderServerProcess?>(initialState: nil)
 
     // ANGLE goes in before libepoxy looks for EGL by name, which ends the process when it finds none. `sharesImages`
-    // keeps the textures a guest shares in shared memory that its Vulkan contexts import (ADR-0193 point 11).
+    // keeps the textures a guest shares in shared memory that its Vulkan contexts import (ADR-0193 point 11). The
+    // render server, which `launch` starts, has contexts that together hold `contextMemory` bytes and `contextFiles`
+    // open files at most.
     public init(
         libraries folder: URL, renderServer: RenderServer? = nil, sharesImages: Bool = false,
+        launch: @escaping RenderServerLaunch = { try $0.launch() },
+        contextMemory: UInt64 = RenderServer.contextMemory(guest: 0), contextFiles: Int = RenderServer.contextFiles,
         context: Limits = .context, total: Limits = .total, shader: ShaderLimits = .mesa
     ) throws {
+        self.launch = launch
+        self.contextMemory = contextMemory
+        self.contextFiles = contextFiles
         for name in Self.libraries {
             guard dlopen(folder.appending(path: name).path, RTLD_NOW | RTLD_LOCAL) != nil else {
                 throw VirglRendererError.libraryMissing(name, dlerror().map { String(cString: $0) } ?? "unknown")
@@ -107,7 +123,7 @@ public final class VirglRenderer: GPURenderer {
         guard claimed else { throw VirglRendererError.alreadyRunning }
         holdsClaim = true
         if let renderServer, let reason = renderServer.unavailability() {
-            Self.logger.notice("Venus is off: \(reason, privacy: .public)")
+            Self.logger.error("Venus and Direct3D are off: \(reason, privacy: .public)")
         } else {
             self.renderServer = renderServer
         }
@@ -148,7 +164,9 @@ public final class VirglRenderer: GPURenderer {
             total_sub_contexts: UInt32(clamping: total.subContexts), context_objects: UInt32(clamping: context.objects),
             total_objects: UInt32(clamping: total.objects), context_shader_bytes: UInt64(clamping: context.shaderBytes),
             total_shader_bytes: UInt64(clamping: total.shaderBytes),
-            shader_text_bytes: UInt32(clamping: shader.textBytes), shader_tokens: UInt32(clamping: shader.tokens))
+            shader_text_bytes: UInt32(clamping: shader.textBytes), shader_tokens: UInt32(clamping: shader.tokens),
+            // Shared memory is refused before the watch would end a context over it.
+            context_memory_bytes: contextMemory / 8 * 7)
         guard virgl_renderer_set_limits(&limits) == 0 else {
             osm_virgl_stop()
             Self.isRunning.withLock { $0 = false }
@@ -184,14 +202,28 @@ public final class VirglRenderer: GPURenderer {
         Self.isRunning.withLock { $0 = false }
     }
 
+    public var endProcesses: @Sendable () -> Void {
+        { [renderServerProcess] in renderServerProcess?.stop() }
+    }
+
+    // For a worker about to exit, whose contexts could outlive it: from any thread, without the renderer's.
+    public static func endRenderServer() {
+        renderServerProcess.withLock { $0 }?.stop()
+    }
+
     private func launchRenderServer() -> Int32 {
-        guard let renderServer, renderServerProcess == nil else { return -1 }
+        guard let renderServer, let launch else { return -1 }
+        self.launch = nil
         do {
-            let (process, socket) = try RenderServerProcess.launch(renderServer)
+            let launched = try launch(renderServer)
+            let process = RenderServerProcess(
+                launched.identifier, contextMemory: contextMemory, contextFiles: contextFiles)
             renderServerProcess = process
-            return socket
+            Self.renderServerProcess.withLock { $0 = process }
+            // virglrenderer closes the one it takes.
+            return fcntl(launched.socket.fileDescriptor, F_DUPFD_CLOEXEC, 0)
         } catch {
-            Self.logger.error("Venus is off: \(String(describing: error), privacy: .public)")
+            Self.logger.error("Venus and Direct3D are off: \(String(describing: error), privacy: .public)")
             return -1
         }
     }
@@ -203,14 +235,17 @@ public final class VirglRenderer: GPURenderer {
     private func log(_ level: Int, _ message: String) {
         let line = message.trimmingCharacters(in: .whitespacesAndNewlines)
         if level >= Int(VIRGL_LOG_LEVEL_ERROR.rawValue) {
-            lastError = line
+            logged.withLock { $0.lastError = line }
         }
         guard level >= Int(VIRGL_LOG_LEVEL_WARNING.rawValue) else {
             Self.logger.debug("virglrenderer: \(line, privacy: .public)")
             return
         }
-        logLines += 1
-        guard logLines <= Self.loggedLines else { return }
+        let lines = logged.withLock { state in
+            state.lines += 1
+            return state.lines
+        }
+        guard lines <= Self.loggedLines else { return }
         if level >= Int(VIRGL_LOG_LEVEL_ERROR.rawValue) {
             Self.logger.error("virglrenderer: \(line, privacy: .public)")
         } else {
@@ -220,7 +255,7 @@ public final class VirglRenderer: GPURenderer {
 
     // What the renderer says of a call starts with it.
     private func attempt(_ call: () -> Int32) -> Bool {
-        lastError = nil
+        logged.withLock { $0.lastError = nil }
         return call() == 0
     }
 
@@ -293,7 +328,7 @@ public final class VirglRenderer: GPURenderer {
 
     public func createContext(_ id: UInt32, name: Data, capset: UInt32) -> Bool {
         let terminated = [UInt8](name) + [0]
-        return attempt {
+        let created = attempt {
             terminated.withUnsafeBufferPointer { bytes in
                 bytes.withMemoryRebound(to: CChar.self) {
                     capset == 0
@@ -302,6 +337,10 @@ public final class VirglRenderer: GPURenderer {
                 }
             }
         }
+        let inServer = capset == GPUProtocol.Capset.venus || capset == GPUProtocol.Capset.direct3D
+        guard created, inServer, let renderServerProcess, !renderServerProcess.holdContexts() else { return created }
+        virgl_renderer_context_destroy(id)
+        return false
     }
 
     public func destroyContext(_ id: UInt32) {
@@ -603,7 +642,8 @@ public final class VirglRenderer: GPURenderer {
 
     private func noted(_ result: Int32) -> Bool {
         guard result == 0 else {
-            lastError = String(cString: osm_virgl_failure())
+            let failure = String(cString: osm_virgl_failure())
+            logged.withLock { $0.lastError = failure }
             return false
         }
         return true

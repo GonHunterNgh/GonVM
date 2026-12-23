@@ -401,6 +401,7 @@ minimum_of() {
 }
 floor_in() {
     for plist in "$minimum/Contents/Info.plist" "$minimum/Contents/Helpers/OSMatesWorker.app/Contents/Info.plist" \
+        "$minimum/Contents/Helpers/OSMatesWorker.app/Contents/Helpers/RenderServer.app/Contents/Info.plist" \
         "$minimum/Contents/Helpers/OSMates App.app/Contents/Info.plist"; do
         mkdir -p "$(dirname "$plist")"
         plutil -create xml1 "$plist"
@@ -439,6 +440,10 @@ plutil -replace LSMinimumSystemVersion -string 27.0 "$minimum/Contents/Helpers/O
 refuses "LSMinimumSystemVersion is '27.0', not '$floor'" "" "" minimum_of
 floor_in "$floor"
 takes "" "" minimum_of
+plutil -replace LSMinimumSystemVersion -string 26.0 \
+    "$minimum/Contents/Helpers/OSMatesWorker.app/Contents/Helpers/RenderServer.app/Contents/Info.plist"
+refuses "RenderServer.app/Contents/Info.plist's LSMinimumSystemVersion is '26.0', not '$floor'" "" "" minimum_of
+floor_in "$floor"
 plutil -replace LSMinimumSystemVersion -string 27.0 "$minimum/Contents/Helpers/OSMates App.app/Contents/Info.plist"
 refuses "OSMates App.app/Contents/Info.plist's LSMinimumSystemVersion is '27.0', not '$floor'" "" "" minimum_of
 plutil -remove LSMinimumSystemVersion "$minimum/Contents/Helpers/OSMates App.app/Contents/Info.plist"
@@ -913,6 +918,35 @@ for team in '$(DEVELOPMENT_TEAM)' "" ABCDE12345; do
 done
 plutil -remove OSMatesTeam "$launcher_info"
 refuses "OSMates App.app/Contents/Info.plist has no OSMatesTeam" "" "" launched
+
+# check_render_server reads each program's entitlements from $WORK/<program>.json, here the committed files' that
+# embed-render-server.sh signs them with.
+confined() {
+    entitlements_of() { cat "$WORK/$(basename "$1").json" 2>/dev/null; }
+    check_render_server "$WORK/Any.app"
+}
+plutil -convert json -o "$WORK/virgl_render_server.json" "$ROOT/Configs/RenderServer/Server.entitlements"
+for ((slot = 1; slot <= 16; slot++)); do
+    plutil -convert json -o "$WORK/slot-$slot.json" "$ROOT/Configs/RenderServer/Slot.entitlements"
+done
+takes "" "" confined
+for program in virgl_render_server slot-1 slot-16; do
+    mv "$WORK/$program.json" "$WORK/committed.json"
+    refuses "$program has no entitlements, so macOS would not confine it" "" "" confined
+    for change in 'del(."com.apple.security.app-sandbox")' '. + {"com.apple.security.network.client": true}' \
+        '. + {"com.apple.security.get-task-allow": true}'; do
+        jq "$change" "$WORK/committed.json" >"$WORK/$program.json"
+        refuses "$program claims " "" "" confined
+    done
+    mv "$WORK/committed.json" "$WORK/$program.json"
+done
+cp "$WORK/virgl_render_server.json" "$WORK/server.json"
+cp "$WORK/slot-1.json" "$WORK/virgl_render_server.json"
+refuses "virgl_render_server claims {\"com.apple.security.app-sandbox\":true}, not" "" "" confined
+cp "$WORK/server.json" "$WORK/virgl_render_server.json"
+cp "$WORK/server.json" "$WORK/slot-7.json"
+refuses "slot-7 claims {\"com.apple.security.app-sandbox\":true,\"com.apple.security.inherit\":true}, not" "" "" confined
+cp "$WORK/slot-1.json" "$WORK/slot-7.json"
 plutil -insert OSMatesTeam -string D7HJ5TFYCU "$launcher_info"
 takes "" "" launched
 
@@ -1521,5 +1555,5 @@ if [[ $failures -gt 0 ]]; then
 fi
 echo "release.sh's tags, feed and downloads, its edition, date and soak records, the programs' slices and shared" \
     "framework, the worker's and the official app's profiles, the launcher template's team and entitlements, the" \
-    "notes' links and known issues, make tag, check-tag, the dSYMs, publish.sh and the disk image's background: all" \
-    "cases passed."
+    "render server's sandbox, the notes' links and known issues, make tag, check-tag, the dSYMs, publish.sh and the" \
+    "disk image's background: all cases passed."

@@ -356,7 +356,9 @@ final class VirglDevice {
         }
     }
 
-    var isWaitingForFences: Bool { hasUnwatchedFences }
+    // A crashed context's fence fd stays silent until virgl_renderer_poll() notices EOF, so keep backoff polling active
+    // while any fence is pending (0% CPU when idle, <=16 ms backoff while waiting).
+    var isWaitingForFences: Bool { !pending.isEmpty || !ringPending.isEmpty }
 
     var scanout: GPUScanout? { scanouts[0] }
 
@@ -528,39 +530,33 @@ final class VirglDevice {
                 counters.fencesCreated += 1
                 vrendWork = false
                 lastGLFence = lastFence
-                entry = Pending(fence: lastFence, reply: reply, header: header, deliver: deliver)
-                pending.append(entry)
             } else {
                 rendererFailed("a fence", context: nil)
-                entry = unfenced(header, deliver: deliver)
             }
+            entry = Pending(fence: lastGLFence, reply: reply, header: header, deliver: deliver)
+            pending.append(entry)
         case .ring(let ring):
-            if contexts[ring.context] == nil {
-                entry = unfenced(header, deliver: deliver)
-            } else if renderer.createContextFence(header.fence, context: ring.context, ring: ring.index) {
-                counters.fencesCreated += 1
-                entry = Pending(
-                    ring: RingFence(ring: ring, fence: header.fence), reply: reply, header: header, deliver: deliver)
-                ringPending.append(entry)
-            } else {
-                rendererFailed("a fence on ring \(ring.index)", context: nil)
-                entry = unfenced(header, deliver: deliver)
-            }
+            entry = Pending(
+                ring: ringFence(header.fence, on: ring), reply: reply, header: header, deliver: deliver)
+            ringPending.append(entry)
         case .invalid:
-            entry = unfenced(header, deliver: deliver)
+            entry = Pending(reply: reply, header: header, deliver: deliver)
+            ringPending.append(entry)
         }
         flush()
         return entry
     }
 
-    // Its work may still run: the reply does not claim the fence, and goes after those before it.
-    private func unfenced(_ header: GPURequest.Header, deliver: @escaping @Sendable (Data) -> Void) -> Pending {
-        var header = header
-        header.flags &= ~(GPUProtocol.fenceFlag | GPUProtocol.ringFlag)
-        let reply = GPUReply.header(GPUResponse.unspecified, for: header)
-        let entry = Pending(reply: reply, header: header, deliver: deliver)
-        pending.append(entry)
-        return entry
+    // Where the renderer makes none, the one still waiting before it on the ring: the guest waits for every fence it
+    // numbered, and takes one as the end of those before it.
+    private func ringFence(_ fence: UInt64, on ring: Ring) -> RingFence? {
+        guard contexts[ring.context] != nil else { return nil }
+        if renderer.createContextFence(fence, context: ring.context, ring: ring.index) {
+            counters.fencesCreated += 1
+            return RingFence(ring: ring, fence: fence)
+        }
+        rendererFailed("a fence on ring \(ring.index)", context: nil)
+        return ringPending.last { $0.ring?.ring == ring && !$0.isSignaled }?.ring
     }
 
     func poll() {

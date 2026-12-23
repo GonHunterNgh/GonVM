@@ -352,6 +352,9 @@ let releases = releaseFeed.map { feed in
         source: AppReleaseCheckSource(app: application, feed: feed), editions: editions, running: version,
         macOS: macOS.version, log: { releaseLogger.notice("\($0, privacy: .public)") })
 }
+let renderServers = BundledRenderServerLauncher(
+    workerApplication: workerApplication,
+    slots: URL.applicationSupportDirectory.appending(path: "OSMates/RenderServerSlots.json"))
 let supervisor = VirtualMachineSupervisor(
     networks: networks,
     launcher: WorkspaceWorkerLauncher(workerApplication: workerApplication),
@@ -376,7 +379,8 @@ let supervisor = VirtualMachineSupervisor(
     editions: editions,
     policy: policy,
     networkRecords: FileNetworkRecordStore(),
-    releases: releases
+    releases: releases,
+    renderServers: renderServers
 )
 // A recording copies its machine's egress log lines from the folder the workers write them to (ADR-0101 point 17).
 let recorder = SessionRecorder(
@@ -684,6 +688,7 @@ do {
         )
     }
     logger.info("osmatesd is listening on its programs' Mach services")
+    Task.detached(priority: .utility) { renderServers.prepare() }
     withExtendedLifetime((listener, termination, launcherService)) {
         dispatchMain()
     }

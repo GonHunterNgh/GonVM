@@ -894,6 +894,9 @@ struct Router: Sendable {
             case .admitCredentialFlow(let sourcePort, let host, let worker, let id):
                 try await coordinator.admitCredentialFlow(sourcePort: sourcePort, host: host, worker: worker, for: id)
                 return (.done, nil)
+            case .startRenderServer(let worker, let id):
+                let launched = try await coordinator.startRenderServer(worker: worker, for: id)
+                return (.renderServer(launched.identifier), try MessageEnvelope.attachment(for: launched.socket))
             case .remoteViewEnded(let view, let end, let worker, let id):
                 try await coordinator.remoteViewEnded(view, end, worker: worker, for: id)
                 return (.done, nil)

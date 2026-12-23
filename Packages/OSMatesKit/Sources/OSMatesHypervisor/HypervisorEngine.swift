@@ -253,9 +253,10 @@ public struct HypervisorEngine: VirtualMachineEngine {
         }
     }
 
-    // The accelerated GPU's renderer, which the worker makes on the GPU's thread (ADR-0193). With `sharesImages`, the
-    // textures the guest shares lie in shared memory its Vulkan contexts import (ADR-0193 point 11).
-    public typealias GPURendererMaker = @Sendable (_ sharesImages: Bool) throws -> any GPURenderer
+    // The accelerated GPU's renderer, which what it returns makes on the GPU's thread (ADR-0193). With `sharesImages`,
+    // the textures the guest shares lie in shared memory its Vulkan contexts import (ADR-0193 point 11).
+    public typealias GPURendererMaker =
+        @Sendable (_ sharesImages: Bool, _ guestMemory: UInt64) async throws -> @Sendable () throws -> any GPURenderer
 
     // The security key's CTAPHID side for a machine whose key is on, with the sealed passkeys at the URL; it throws
     // when they cannot be opened (ADR-0199).

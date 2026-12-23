@@ -2,11 +2,11 @@ import Darwin
 import Foundation
 import Metal
 import OSMatesTesting
-import OSMatesVirgl
 import Synchronization
 import Testing
 
 @testable import OSMatesGPU
+@testable import OSMatesVirgl
 
 // Thread sync: vrend's sync thread and the render server make a descriptor readable on a fence, which wakes the
 // renderer's thread at once instead of at its next poll. A guest's driver resets the GPU as it starts, after which
@@ -68,8 +68,6 @@ extension VirglRendererTests {
     }
 }
 
-// A fence the GPU never reaches: vrend's own context waits on a Metal event that nothing signals until the reset is
-// over. The reset gives that fence up instead of waiting for it, and vrend's next fence signals.
 // A fence the GPU can't reach: vrend's own context waits on a Metal event that nothing signals until the test is over,
 // and vrend's fence thread waits on a fence behind it. The renderer's end, as a stop or a reset of the device, stops
 // that thread, which gives the fence up within a second; it waited until Metal gave up on the command buffer, seconds
@@ -85,24 +83,29 @@ extension VirglRendererTests {
         var failure: (any Error)?
         let released = Mutex(false)
         let ended = DispatchSemaphore(value: 0)
+
+        // On a thread of its own, as EGL binds a context to its thread.
+        func run(_ body: @escaping @Sendable (Stuck) throws -> Void) throws {
+            let thread = Thread { [self] in
+                defer { ended.signal() }
+                do {
+                    try body(self)
+                } catch {
+                    failure = error
+                }
+            }
+            thread.start()
+            ended.wait()
+            if let failure {
+                throw failure
+            }
+        }
     }
 
     @Test func letsGoOfAFenceThatNeverSignals() throws {
         let folder = try #require(ANGLELibraries.folder)
         let stuck = Stuck()
-        let thread = Thread {
-            defer { stuck.ended.signal() }
-            do {
-                try Self.endStuck(folder: folder, stuck)
-            } catch {
-                stuck.failure = error
-            }
-        }
-        thread.start()
-        stuck.ended.wait()
-        if let failure = stuck.failure {
-            throw failure
-        }
+        try stuck.run { try Self.endStuck(folder: folder, $0) }
         #expect(stuck.waits, "fence 2 waits on the event")
         #expect(!stuck.released.withLock { $0 }, "the watchdog let the GPU go")
         // The fence thread waits a second at a time.
@@ -140,19 +143,7 @@ extension VirglRendererTests {
     @Test func letsGLCallsThroughWhileTheFenceThreadWaits() throws {
         let folder = try #require(ANGLELibraries.folder)
         let stuck = Stuck()
-        let thread = Thread {
-            defer { stuck.ended.signal() }
-            do {
-                try Self.callBesideStuck(folder: folder, stuck)
-            } catch {
-                stuck.failure = error
-            }
-        }
-        thread.start()
-        stuck.ended.wait()
-        if let failure = stuck.failure {
-            throw failure
-        }
+        try stuck.run { try Self.callBesideStuck(folder: folder, $0) }
         #expect(stuck.waits, "fence 2 waits on the event")
         #expect(!stuck.released.withLock { $0 }, "the watchdog let the GPU go")
         // A wait in glClientWaitSync holds ANGLE's share group lock, which every GL call takes.
@@ -182,6 +173,98 @@ extension VirglRendererTests {
         watchdog.cancel()
         event.signaledValue = 1
         renderer = nil
+    }
+
+    // A desktop's last frame at a log-out: its fence, then the end of another context, whose own fence waits behind it
+    // every other time.
+    @Test func answersEveryFenceAsContextsComeAndGo() throws {
+        let folder = try #require(ANGLELibraries.folder)
+        let gpu = VirglGPU(width: 1280, height: 800, edid: nil)
+        try gpu.start { try VirglRenderer(libraries: folder) }
+        defer { gpu.stop() }
+        gpu.driverReady(features: .offered)
+        let ram = TestRAM()
+        typealias S = VirglStream
+        let frame =
+            S.command(1, 8, [1, 8, 1, 0, 0]) + S.command(5, 0, [1, 0, 1])
+            + S.command(7, 0, [1 << 2] + S.floats(1, 0, 0, 1) + [0, 0, 0]) + S.command(3, 8, [1])
+        for request in [
+            R.contextCreate(1), R.create3D(8, bind: 1 << 1 | 1 << 3 | 1 << 18, width: 1280, height: 800),
+            R.request(R.header(0x0202, context: 1) + R.words(8, 0)),
+        ] {
+            #expect(R.type(of: try send(gpu, request, ram: ram)) == 0x1100)
+        }
+        for round: UInt64 in 0..<300 {
+            #expect(R.type(of: try send(gpu, R.contextCreate(2, contextInit: 2), ram: ram)) == 0x1100)
+            let answered = DispatchSemaphore(value: 0)
+            var requests = [R.submit(1, frame, fence: round * 3 + 1)]
+            if round % 2 == 1 {
+                requests += [
+                    R.submit(1, frame, fence: round * 3 + 2), R.submit(2, [], fence: round * 3 + 3, ring: 0),
+                ]
+            }
+            for request in requests {
+                gpu.execute(request, on: .control) { _ in answered.signal() }
+            }
+            #expect(R.type(of: try send(gpu, R.request(R.header(0x0201, context: 2)), ram: ram)) == 0x1100)
+            for _ in requests {
+                try #require(answered.wait(timeout: .now() + 2) == .success, "round \(round)")
+            }
+        }
+        #expect(gpu.counters.rendererErrors == 0 && gpu.counters.lostContexts == 0)
+    }
+
+    // EGL refuses the sync, in libepoxy's entry for its function: vrend finishes the fence's work and signals it.
+    @Test func signalsAFenceItHasNoSyncFor() throws {
+        let folder = try #require(ANGLELibraries.folder)
+        let ownImage = UnsafeMutableRawPointer(bitPattern: -3)  // RTLD_SELF, a cast Swift does not import
+        let symbol = try #require(dlsym(ownImage, "epoxy_eglCreateSyncKHR"))
+        let stuck = Stuck()
+        let address = UInt(bitPattern: symbol)
+        try stuck.run { stuck in
+            let renderer = try VirglRenderer(libraries: folder)
+            renderer.fenceSignaled = { stuck.signalled.append($0) }
+            guard let own = renderer.fenceDescriptor(ofContext: nil),
+                let entry = UnsafeMutablePointer<UnsafeMutableRawPointer?>(bitPattern: address)
+            else { return }
+            let refuses: @convention(c) (UnsafeMutableRawPointer?, UInt32, UnsafePointer<Int32>?) -> UnsafeRawPointer? =
+                { _, _, _ in nil }
+            let creates = entry.pointee
+            entry.pointee = unsafeBitCast(refuses, to: UnsafeMutableRawPointer.self)
+            stuck.waits = renderer.createFence(1)
+            entry.pointee = creates
+            _ = Self.readable(own)
+            renderer.poll()
+        }
+        #expect(stuck.waits && stuck.signalled == [1])
+    }
+
+    // A context's process that stopped holds its fence; once it ended, that fence and any later one are answered.
+    @Test(.enabled(if: VenusBundle.server != nil)) func answersTheFencesOfAContextWhoseProcessEnded() throws {
+        let folder = try #require(ANGLELibraries.folder)
+        let server = try #require(VenusBundle.server)
+        let made = Made()
+        let gpu = VirglGPU(width: 1280, height: 800, edid: nil, hostVisible: true)
+        try gpu.start {
+            let renderer = try VirglRenderer(libraries: folder, renderServer: server)
+            made.process = renderer.renderServerProcess
+            return renderer
+        }
+        defer { gpu.stop() }
+        gpu.driverReady(features: .offered)
+        gpu.attach(sharedMemory: FakeGPUSharedMemory(size: 1 << 20))
+        let ram = TestRAM()
+        #expect(R.type(of: try send(gpu, R.contextCreate(1, contextInit: 4), ram: ram)) == 0x1100)
+        let context = try #require(made.process?.contextProcesses.first)
+        var stopped: StoppedProcess? = try StoppedProcess(context)
+        let answered = DispatchSemaphore(value: 0)
+        gpu.execute(R.submit(1, [], fence: 1, ring: 0), on: .control) { _ in answered.signal() }
+        #expect(answered.wait(timeout: .now() + 0.5) == .timedOut, "the process holds it")
+        withExtendedLifetime(stopped) {}
+        stopped = nil
+        #expect(answered.wait(timeout: .now() + 5) == .success, "its end")
+        let later = try send(gpu, R.submit(1, [], fence: 2, ring: 0), ram: ram)
+        #expect(R.fence(of: later) == 2)
     }
 
     // The event fence 2 waits behind, or nil where the renderer could not get there.

@@ -302,7 +302,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         )
         // Read at each start and restore, as the 3D driver reads its rate when it starts (ADR-0252).
         let screenRate = accelerated && spec.guestSystem == .windows ? await fastestScreenRate?() : nil
-        let graphics = Self.acceleratedGraphics(
+        let graphics = await Self.acceleratedGraphics(
             for: spec, accelerated: accelerated, displays: displays.count, connected: connectedDisplays.count,
             screenRate: screenRate, limits: limits, linearTextures: linearTextures, makeRenderer: makeGPURenderer,
             performanceProfile: performanceProfile)
@@ -930,6 +930,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         timerWake?.stop()
         gate.stop()
         tpm?.stop()
+        gpu?.endProcesses()
         VirtualCPU.kick(cpus)
     }
 

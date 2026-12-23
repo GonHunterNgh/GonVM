@@ -71,15 +71,15 @@ import Testing
     @Test func exitsOnceTheMachineHasStopped() async throws {
         let (exits, terminations, timers) = (Exits(), Exits(), Timers())
         let handler = TerminationSignal(
-            SIGWINCH, bound: .seconds(30), terminate: { terminations.record(0) }, exit: { exits.record($0) },
-            after: timers.start)
+            SIGWINCH, bound: .seconds(30), first: { terminations.record(1) }, terminate: { terminations.record(0) },
+            exit: { exits.record($0) }, after: timers.start)
 
         kill(getpid(), SIGWINCH)
         kill(getpid(), SIGWINCH)
         try await eventually(timeout: .seconds(30)) { !exits.all.isEmpty }
         timers.fire()
 
-        #expect(terminations.all.count == 1)
+        #expect(terminations.all == [1, 0], "once, what goes first before the machine")
         #expect(timers.delays == [.seconds(30)])
         #expect(exits.all == [EXIT_SUCCESS], "the bound after the exit does nothing")
         withExtendedLifetime(handler) {}

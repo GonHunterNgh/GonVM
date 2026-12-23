@@ -895,21 +895,29 @@ SWIFT_EOF
             BUNDLE_DIRTY=1
         fi
 
-        # Worker GPU/Vulkan runtime libraries (stage + sign only when changed)
+        # Worker ANGLE runtime libraries (OpenGL ES on Metal)
         if stage_static_signed_bin Packages/OSMatesKit/Frameworks/libEGL.xcframework/macos-arm64/libEGL.dylib \
             "$WORKER/Contents/Frameworks/libEGL.dylib" worker-libEGL; then WORKER_DIRTY=1; fi
         if stage_static_signed_bin Packages/OSMatesKit/Frameworks/libGLESv2.xcframework/macos-arm64/libGLESv2.dylib \
             "$WORKER/Contents/Frameworks/libGLESv2.dylib" worker-libGLESv2; then WORKER_DIRTY=1; fi
-        if stage_static_signed_bin Packages/OSMatesKit/Frameworks/libdxmt-native.xcframework/macos-arm64/libdxmt-native.dylib \
-            "$WORKER/Contents/Frameworks/libdxmt-native.dylib" worker-libdxmt; then WORKER_DIRTY=1; fi
-        if stage_static_signed_bin Packages/OSMatesKit/Frameworks/libvulkan.xcframework/macos-arm64/libvulkan.1.dylib \
-            "$WORKER/Contents/Frameworks/libvulkan.1.dylib" worker-libvulkan; then WORKER_DIRTY=1; fi
-        if stage_static_signed_bin Packages/OSMatesKit/Frameworks/libvulkan_kosmickrisp.xcframework/macos-arm64/libvulkan_kosmickrisp.dylib \
-            "$WORKER/Contents/Frameworks/libvulkan_kosmickrisp.dylib" worker-kosmickrisp; then WORKER_DIRTY=1; fi
-        if stage_static_signed_bin Packages/OSMatesKit/Frameworks/RenderServer/virgl_render_server \
-            "$WORKER/Contents/Helpers/virgl_render_server" worker-virgl; then WORKER_DIRTY=1; fi
-        if copy_if_different Packages/OSMatesKit/Frameworks/RenderServer/kosmickrisp_icd.json \
-            "$WORKER/Contents/Resources/vulkan/icd.d/kosmickrisp_icd.json"; then WORKER_DIRTY=1; fi
+        # Remove obsolete unsandboxed flat GPU server/drivers from worker (now inside Helpers/RenderServer.app).
+        for stale in \
+            "$WORKER/Contents/Frameworks/libdxmt-native.dylib" \
+            "$WORKER/Contents/Frameworks/libvulkan.1.dylib" \
+            "$WORKER/Contents/Frameworks/libvulkan_kosmickrisp.dylib" \
+            "$WORKER/Contents/Helpers/virgl_render_server" \
+            "$WORKER/Contents/Resources/vulkan/icd.d/kosmickrisp_icd.json"; do
+            if [ -e "$stale" ]; then rm -f "$stale"; WORKER_DIRTY=1; fi
+        done
+        # Sandboxed RenderServer.app (App Sandbox + per-machine slots, launched by osmatesd per ADR-0254/0255)
+        RS_APP="$BUNDLE/Contents/Helpers/RenderServer.app"
+        RS_META="$(file_meta Packages/OSMatesKit/Frameworks/RenderServer/virgl_render_server):$(file_meta Packages/OSMatesKit/Frameworks/libdxmt-native.xcframework/macos-arm64/libdxmt-native.dylib):$(file_meta Packages/OSMatesKit/Frameworks/libvulkan.xcframework/macos-arm64/libvulkan.1.dylib):$(file_meta Packages/OSMatesKit/Frameworks/libvulkan_kosmickrisp.xcframework/macos-arm64/libvulkan_kosmickrisp.dylib):$(file_meta Packages/OSMatesKit/Frameworks/RenderServer/kosmickrisp_icd.json):$(file_meta scripts/build/embed-render-server.sh):$(file_meta Configs/RenderServer/Slot.c)"
+        if [ ! -d "$RS_APP" ] || ! stamp_matches "$STAMPS/render-server.meta" "$RS_META"; then
+            echo "local-dev-build: embedding sandboxed RenderServer.app..."
+            sh scripts/build/embed-render-server.sh Packages/OSMatesKit/Frameworks "$RS_APP"
+            printf '%s\n' "$RS_META" > "$STAMPS/render-server.meta"
+            BUNDLE_DIRTY=1
+        fi
 
         # LaunchAgents
         if copy_if_different OSMatesDaemon/com.osmates.OSMates.Daemon.plist \

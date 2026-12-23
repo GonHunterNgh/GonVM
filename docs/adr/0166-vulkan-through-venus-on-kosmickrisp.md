@@ -63,7 +63,7 @@ date: 2026-11-10
    1.1.3 as virglrenderer's subproject, built by `make virgl` from pinned sources, each with its `ThirdParty` folder
    ([ADR-0087](0087-open-source-notices-and-sbom.md)). The driver links nothing but macOS: LLVM, SPIRV-LLVM-Translator
    and SPIRV-Tools compile its own shaders in a first stage and stay out of it, and it has no shader cache on disk. Its
-   manifest names the library by file name, which the loader opens in the server's rpath, the bundle's Frameworks.
+   manifest names the library by its path from the manifest's folder, in the bundle's Frameworks.
    !1685 is carried as patch 0007, unchanged, with its author. !1688 and !1696 are not carried, nor any Mesa patch.
 4. **What the device offers.** `VENUS` after `VIRGL` and `VIRGL2` when the renderer runs Venus and the device has the
    host-visible region. A Venus context is made only for a driver that took `RESOURCE_BLOB` and `CONTEXT_INIT`, and

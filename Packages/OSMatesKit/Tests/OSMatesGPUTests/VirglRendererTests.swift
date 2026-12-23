@@ -1,10 +1,10 @@
 import Foundation
 import Metal
 import OSMatesTesting
-import OSMatesVirgl
 import Testing
 
 @testable import OSMatesGPU
+@testable import OSMatesVirgl
 
 // Needs `make virgl`'s libraries; one renderer lives in a process at a time.
 @Suite(.serialized, .timeLimit(.minutes(1)), .enabled(if: ANGLELibraries.folder != nil))
@@ -620,6 +620,46 @@ struct VirglRendererTests {
         #expect(counters.rendererErrors == 0 && counters.flushes == 1)
     }
 
+    // A program that opens a GPU context and draws nothing, as GTK does with Cairo, between two frames of the desktop's.
+    @Test func drawsOnAfterAnotherContextIsMade() async throws {
+        let folder = try #require(ANGLELibraries.folder)
+        let gpu = VirglGPU(width: 64, height: 48, edid: nil)
+        try gpu.start { try VirglRenderer(libraries: folder) }
+        defer { gpu.stop() }
+        let ram = TestRAM()
+        typealias S = VirglStream
+        func clear(_ red: Float, _ green: Float, _ blue: Float) -> [UInt32] {
+            S.command(7, 0, [1 << 2] + S.floats(red, green, blue, 1) + [0, 0, 0])
+        }
+        func shown() async throws -> [UInt8] {
+            let flush = R.request(R.header(0x0104) + R.words(0, 0, 64, 48, 8, 0))
+            #expect(R.type(of: try send(gpu, flush, ram: ram)) == 0x1100)
+            return [UInt8](try #require(await gpu.read(width: 64, height: 48)).bytes.prefix(3))
+        }
+
+        let frame = S.command(1, 8, [1, 8, 1, 0, 0]) + S.command(5, 0, [1, 0, 1]) + clear(1, 0, 0)
+        for request in [
+            R.contextCreate(1), R.create3D(8, bind: 1 << 1 | 1 << 3 | 1 << 18, width: 64, height: 48),
+            R.request(R.header(0x0202, context: 1) + R.words(8, 0)), R.submit(1, frame),
+            R.request(R.header(0x0103) + R.words(0, 0, 64, 48, 0, 8)),
+        ] {
+            #expect(R.type(of: try send(gpu, request, ram: ram)) == 0x1100)
+        }
+        #expect(try await shown() == [0, 0, 255], "red, in B8G8R8A8")
+
+        #expect(R.type(of: try send(gpu, R.contextCreate(2), ram: ram)) == 0x1100)
+        #expect(R.type(of: try send(gpu, R.submit(1, clear(0, 1, 0)), ram: ram)) == 0x1100)
+        #expect(try await shown() == [0, 255, 0], "the frame after it")
+        #expect(R.type(of: try send(gpu, R.request(R.header(0x0201, context: 2)), ram: ram)) == 0x1100)
+        #expect(R.type(of: try send(gpu, R.submit(1, clear(0, 0, 1)), ram: ram)) == 0x1100)
+        #expect(try await shown() == [255, 0, 0], "the frame after the other context went")
+
+        // Another program's driver starts: vrend probes framebuffers for the set.
+        #expect(R.type(of: try send(gpu, R.request(R.header(0x0109) + R.words(2, 0)), ram: ram)) == 0x1103)
+        #expect(R.type(of: try send(gpu, R.submit(1, clear(1, 1, 0)), ram: ram)) == 0x1100)
+        #expect(try await shown() == [0, 255, 255], "the frame after a capability set")
+    }
+
     // ADR-0193: a scanout of a guest blob, B8G8R8X8 and R8G8B8X8, drawn from its copy at its size and into a drawable.
     @Test func drawsAScanoutOfABlobFromItsCopy() async throws {
         let folder = try #require(ANGLELibraries.folder)
@@ -726,7 +766,7 @@ struct VirglRendererTests {
         let fenced = try send(gpu, R.submit(1, [], fence: 1 << 40, ring: 0), ram: ram)
         #expect(R.type(of: fenced) == 0x1100 && R.fence(of: fenced) == 1 << 40)
         let ring1 = try send(gpu, R.submit(1, [], fence: (1 << 40) + 1, ring: 1), ram: ram)
-        #expect(R.type(of: ring1) == 0x1200 && R.fence(of: ring1) == nil, "vrend has ring 0 alone")
+        #expect(R.type(of: ring1) == 0x1100 && R.fence(of: ring1) == (1 << 40) + 1, "vrend has ring 0 alone")
 
         let guest = R.createBlob(3, memory: 1, flags: 1, blob: 0, size: 16384, entries: [(TestRAM.base, 16384)])
         #expect(R.type(of: try send(gpu, guest, ram: ram)) == 0x1100)
@@ -776,14 +816,21 @@ struct VirglRendererTests {
         #expect(counters.rendererErrors == 0 && counters.fencesCompleted == 1 && counters.serverContexts == 0)
 
         gpu.stop()
-        #expect(kill(pid, 0) == -1 && errno == ESRCH, "the server is gone")
+        #expect(RenderServerTests.waitUntil { RenderServerTests.isGone(pid) }, "the server is gone")
     }
 
     // A server that does not start fails virglrenderer's start with Venus, and OpenGL goes on alone.
-    @Test func goesOnWithoutVenusWhenTheServerCannotStart() throws {
+    @Test(.enabled(if: KosmicKrispFeatureTests.hasMetal4)) func goesOnWithoutVenusWhenTheServerCannotStart() throws {
         let folder = try #require(ANGLELibraries.folder)
-        let server = try StandIn.server(script: "exit 0")
-        try Data("not a program".utf8).write(to: server.executable)
+        let bundle = FileManager.default.temporaryDirectory.appending(path: "osmates-no-server-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: bundle) }
+        let server = try RenderServerBundle.make(in: bundle)
+        // The signed slot with a library's Mach-O file type, MH_DYLIB for MH_EXECUTE, which starts no process.
+        let program = try FileHandle(forWritingTo: server.slots[0])
+        try program.seek(toOffset: 12)
+        try program.write(contentsOf: [6])
+        try program.close()
+        try #require(server.unavailability() == nil)
         let made = Made()
         let gpu = VirglGPU(width: 1280, height: 800, edid: nil, hostVisible: true)
         try gpu.start {
@@ -802,9 +849,9 @@ struct VirglRendererTests {
 
     // A server that ends after it started takes Venus with it: a Venus context is refused, OpenGL goes on. The renderer
     // starts no server on a GPU without Metal 4.
-    @Test(.enabled(if: KosmicKrispFeatureTests.hasMetal4)) func refusesVenusContextsOnceTheServerEnded() throws {
+    @Test(.enabled(if: VenusBundle.server != nil)) func refusesVenusContextsOnceTheServerEnded() throws {
         let folder = try #require(ANGLELibraries.folder)
-        let server = try StandIn.server(script: "exit 0")
+        let server = try #require(VenusBundle.server)
         let made = Made()
         let gpu = VirglGPU(width: 1280, height: 800, edid: nil, hostVisible: true)
         try gpu.start {
@@ -816,12 +863,45 @@ struct VirglRendererTests {
         gpu.driverReady(features: .offered)
         gpu.attach(sharedMemory: FakeGPUSharedMemory(size: 1 << 20))
         let process = try #require(made.process)
+        kill(process.pid, SIGKILL)
         #expect(RenderServerTests.waitUntil { process.hasEnded })
         let ram = TestRAM()
         #expect(gpu.capsets == [1, 2, 4], "the capability sets are the device's from its start")
         #expect(R.type(of: try send(gpu, R.contextCreate(1, contextInit: 4), ram: ram)) == 0x1200)
         #expect(R.type(of: try send(gpu, R.contextCreate(2, contextInit: 2), ram: ram)) == 0x1100)
         #expect(gpu.counters.serverContexts == 0 && gpu.counters.contexts == 1)
+    }
+
+    // A context a guest took over stops answering once it ended its own server: the renderer's thread waits for it, and
+    // the machine's end doesn't.
+    @Test(.enabled(if: VenusBundle.server != nil)) func endsAContextThatDoesNotAnswer() throws {
+        let folder = try #require(ANGLELibraries.folder)
+        let server = try #require(VenusBundle.server)
+        let made = Made()
+        let gpu = VirglGPU(width: 1280, height: 800, edid: nil, hostVisible: true)
+        try gpu.start {
+            let renderer = try VirglRenderer(libraries: folder, renderServer: server)
+            made.process = renderer.renderServerProcess
+            return renderer
+        }
+        defer { gpu.stop() }
+        gpu.driverReady(features: .offered)
+        let process = try #require(made.process)
+        let ram = TestRAM()
+        #expect(R.type(of: try send(gpu, R.contextCreate(1, contextInit: 4), ram: ram)) == 0x1100)
+        let context = try #require(process.contextProcesses.first)
+        kill(process.pid, SIGKILL)
+        #expect(RenderServerTests.waitUntil { RenderServerTests.isGone(process.pid) })
+        // Only now: macOS ends the stopped processes of a group that loses its leader's parent.
+        let stopped = try StoppedProcess(context)
+        defer { withExtendedLifetime(stopped) {} }
+        let answered = DispatchSemaphore(value: 0)
+        let blob = R.createBlob(1, flags: 1, blob: 0, size: 16384, context: 1)
+        gpu.execute(blob, on: .control) { _ in answered.signal() }
+        #expect(answered.wait(timeout: .now() + 1) == .timedOut, "the renderer waits for the context")
+        VirglRenderer.endRenderServer()
+        #expect(answered.wait(timeout: .now() + 20) == .success, "its end is the answer")
+        #expect(RenderServerTests.waitUntil { RenderServerTests.isGone(context) })
     }
 
     @Test func refusesASecondRendererAndMissingLibraries() throws {
@@ -877,37 +957,6 @@ final class Made: @unchecked Sendable {
     var pid: pid_t?
     var venus: Bool?
     var process: RenderServerProcess?
-}
-
-// The render server, the loader and the driver of `make virgl` as the worker's bundle lays them out.
-enum VenusBundle {
-    static let server: RenderServer? = {
-        let frameworks = ANGLELibraries.frameworks
-        let bundle = FileManager.default.temporaryDirectory.appending(path: "osmates-venus-\(getpid())")
-        let server = RenderServer.inBundle(bundle)
-        let files = [
-            (frameworks.appending(path: "RenderServer/virgl_render_server"), server.executable),
-            (frameworks.appending(path: "RenderServer/kosmickrisp_icd.json"), server.driverManifest),
-            (
-                frameworks.appending(path: "libvulkan.xcframework/macos-arm64/libvulkan.1.dylib"),
-                bundle.appending(path: "Contents/Frameworks/libvulkan.1.dylib")
-            ),
-            (
-                frameworks.appending(path: "libvulkan_kosmickrisp.xcframework/macos-arm64/libvulkan_kosmickrisp.dylib"),
-                bundle.appending(path: "Contents/Frameworks/libvulkan_kosmickrisp.dylib")
-            ),
-        ]
-        do {
-            for (source, copy) in files where !FileManager.default.fileExists(atPath: copy.path) {
-                try FileManager.default.createDirectory(
-                    at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try FileManager.default.copyItem(at: source, to: copy)
-            }
-            return server.unavailability() == nil ? server : nil
-        } catch {
-            return nil
-        }
-    }()
 }
 
 // ANGLE's libraries side by side, as a bundle has them: libEGL opens libGLESv2 from its own folder.

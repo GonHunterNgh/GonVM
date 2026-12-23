@@ -1,6 +1,6 @@
 # Vulkan Loader
 
-The Khronos Vulkan loader, `libvulkan.1.dylib`, which virglrenderer's render server opens by name to load KosmicKrisp.
+The Khronos Vulkan loader, `libvulkan.1.dylib`, which virglrenderer's render server opens to load KosmicKrisp.
 `scripts/build/build-virgl.sh` downloads the release `component.json` names, checks its SHA-256, builds it with CMake
 against the Vulkan headers of the same release, whose tag and SHA-256 the script names as they put no code into it, and
 signs it ad hoc into `libvulkan.xcframework`. The worker starts the render server with `VK_DRIVER_FILES` naming the
