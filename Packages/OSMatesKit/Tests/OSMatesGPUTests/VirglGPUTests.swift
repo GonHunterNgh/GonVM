@@ -99,6 +99,23 @@ import Testing
         #expect(gpu.counters == GPUCounters())
     }
 
+    // A context that doesn't answer holds the renderer's thread until its process ends.
+    @Test func endsTheRenderersProcessesBeforeItWaitsForTheThread() throws {
+        let renderer = FakeGPURenderer()
+        let (waiting, ended) = (DispatchSemaphore(value: 0), DispatchSemaphore(value: 0))
+        let answered = Mutex(false)
+        renderer.endProcesses = { ended.signal() }
+        renderer.resetting = {
+            waiting.signal()
+            answered.withLock { $0 = ended.wait(timeout: .now() + 30) == .success }
+        }
+        let gpu = try started(renderer)
+        DispatchQueue.global().async { gpu.reset() }
+        #expect(waiting.wait(timeout: .now() + 30) == .success)
+        gpu.stop()
+        #expect(answered.withLock { $0 })
+    }
+
     // The region answers inside its call, as the framework could on another thread: the answer still comes back on
     // the renderer's thread after the request that asked, and the request behind it waits.
     @Test func answersAMapOnTheRenderersThread() throws {

@@ -49,7 +49,8 @@ extension DaemonRequest {
             .surveyImport, .writePreparationDisc, .offeredChecksum, .storageEstimate, .events, .job, .jobOutput,
             .listJobs, .checkIn, .rejoin, .report,
             .reportProgress, .reportStep, .reportSetUp, .record, .guestAsks, .credentialRoutes, .admitCredentialFlow,
-            .launcherApps, .launcherIcon, .openLauncher, .openAgentSession, .machineAccess, .approvals,
+            .startRenderServer, .launcherApps, .launcherIcon, .openLauncher, .openAgentSession, .machineAccess,
+            .approvals,
             .waitForApproval,
             .permissions, .bringBackStatus, .auditRecords, .auditMachines, .verifyAudit, .auditExportSchedule,
             .recordings, .recordingIndex, .daemonLog, .notices, .handleNotice, .remoteHello, .remoteHelperState,
@@ -108,7 +109,8 @@ extension DaemonRequest {
             .waitForGuestAgent(let id, _), .thumbnail(let id), .checkIn(let id, _), .report(_, let id),
             .reportProgress(_, let id), .reportStep(_, _, let id), .reportSetUp(_, _, let id), .record(_, let id),
             .guestAsks(_, _, let id), .credentialRoutes(_, _, let id), .admitCredentialFlow(_, _, _, let id),
-            .remoteViewEnded(_, _, _, let id), .launcherApps(let id, _, _), .launcherIcon(let id, _, _),
+            .startRenderServer(_, let id), .remoteViewEnded(_, _, _, let id), .launcherApps(let id, _, _),
+            .launcherIcon(let id, _, _),
             .openLauncher(let id, _):
             AuditMachine(id: id)
         case .rejoin(let assignment, _, _): AuditMachine(id: assignment.spec.id, name: assignment.spec.name)
@@ -306,8 +308,8 @@ extension DaemonRequest {
             .resourceLimits, .events, .job,
             .jobOutput, .listJobs,
             .checkIn, .rejoin, .report, .reportProgress, .reportStep, .reportSetUp, .record, .guestAsks,
-            .credentialRoutes, .admitCredentialFlow, .launcherApps, .launcherIcon, .openLauncher, .openAgentSession,
-            .machineAccess, .releaseControl, .approvals, .waitForApproval, .permissions,
+            .credentialRoutes, .admitCredentialFlow, .startRenderServer, .launcherApps, .launcherIcon, .openLauncher,
+            .openAgentSession, .machineAccess, .releaseControl, .approvals, .waitForApproval, .permissions,
             .bringBackStatus,
             .auditRecords, .auditMachines, .verifyAudit, .auditExportSchedule, .recordings, .recordingIndex, .daemonLog,
             .status, .notices,

@@ -315,6 +315,10 @@ public final class FakeWorkerCoordinator: WorkerCoordinator, ForeignWorkerLink {
         return credentialRoutesAnswer.withLock { $0 }
     }
 
+    public func startRenderServer(worker: Int32, for id: VirtualMachineID) async throws -> LaunchedRenderServer {
+        throw ServiceError.invalidInput("The fake starts no render server.")
+    }
+
     public func admitCredentialFlow(sourcePort: UInt16, host: CredentialHost, worker: Int32, for id: VirtualMachineID)
         async throws
     {

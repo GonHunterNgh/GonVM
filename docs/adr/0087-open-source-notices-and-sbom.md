@@ -83,7 +83,8 @@ title in the Window menu through its scene command, which `commandsRemoved()` re
    crates against `cargo tree`, which shares no code with the reader.
 5. **License policy.** Code linked into anything OSMates ships is under MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause,
    BSD-2-Clause-Patent, ISC, Zlib, Unicode-3.0, NCSA, BSL-1.0, Apache-2.0 WITH LLVM-exception, Apache-2.0 WITH
-   Swift-exception, or the reviewed `LicenseRef-libtpms-TCG`, `LicenseRef-mingw-w64-runtime` and
+   Swift-exception, GPL-3.0-or-later WITH Bison-exception-2.2 (a parser Bison generates, which may ship under any
+   terms), or the reviewed `LicenseRef-libtpms-TCG`, `LicenseRef-mingw-w64-runtime` and
    `LicenseRef-Unicode-ConvertUTF`. OR passes when one side does, AND when both do. Two copyleft licenses pass only for
    what OSMates keeps apart from its own code:
    - `LGPL-2.1-or-later` only for a dynamic library that OSMates loads at run time and links into nothing of its own
@@ -259,3 +260,6 @@ title in the Window menu through its scene command, which `commandsRemoved()` re
 - Point 5 is rewritten in place on 2026-12-07: DXMT keeps the Metal selectors its fork calls outside the SDK's
   headers, the one exception to [ADR-0002](0002-public-apis-only.md), as it ships to every Windows machine with 3D
   ([ADR-0193](0193-accelerated-gpu-on-the-engine.md)'s Windows amendment).
+- Point 5 is rewritten in place on 2026-12-22: GPL-3.0-or-later WITH Bison-exception-2.2 is allowed, because
+  KosmicKrisp carries the SPIR-V inline-assembly parser Bison generates for Mesa, whose exception lets it ship under
+  Mesa's own terms.

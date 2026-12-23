@@ -1,11 +1,11 @@
 {
   "name": "DXMT",
   "supplier": "Organization: TablePro",
-  "version": "96409b751c10003859bd6aae8b0ddcc57d37908a",
+  "version": "1c1fc276270e3c1c1b714db8a9e20965a1c3ce6f",
   "homepage": "https://github.com/3Shain/dxmt",
   "source": {
-    "url": "https://github.com/osmates/dxmt/archive/96409b751c10003859bd6aae8b0ddcc57d37908a.tar.gz",
-    "sha256": "51d7d43094700bdf724dc0dddd8f6a01249a9fdaa46905c7d7e00d27a1168d7a"
+    "url": "https://github.com/osmates/dxmt/archive/1c1fc276270e3c1c1b714db8a9e20965a1c3ce6f.tar.gz",
+    "sha256": "3fa8830d189eb8f05b0857c1926183dc9d84815eaf0349e19a1ff276ed982ea7"
   },
   "fork": {
     "repository": "https://github.com/osmates/dxmt",
@@ -14,7 +14,7 @@
       "supplier": "Person: Feifan He",
       "repository": "https://github.com/3Shain/dxmt",
       "branch": "main",
-      "commit": "ca4f7fb1865e8b5bf4e09026ed1763898b2e6709",
+      "commit": "f9bff574266e135291e00099de2268738b1f72ce",
       "purl": "pkg:github/3shain/dxmt"
     }
   },

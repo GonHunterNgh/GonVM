@@ -39,6 +39,8 @@ public protocol WorkerCoordinator: Sendable {
     // flow to `host`.
     func admitCredentialFlow(sourcePort: UInt16, host: CredentialHost, worker: Int32, for id: VirtualMachineID)
         async throws
+    // Starts the render server of a run with 3D, which ends with `worker` at the latest (ADR-0254).
+    func startRenderServer(worker: Int32, for id: VirtualMachineID) async throws -> LaunchedRenderServer
     // A view osmatesd opened ended in the machine's current worker `worker`, and why (ADR-0174).
     func remoteViewEnded(_ view: UUID, _ end: RemoteViewEnd, worker: Int32, for id: VirtualMachineID) async throws
 }

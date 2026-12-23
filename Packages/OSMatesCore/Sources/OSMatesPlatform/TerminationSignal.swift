@@ -11,7 +11,8 @@ public final class TerminationSignal {
     private let source: any DispatchSourceSignal
 
     public init(
-        _ number: Int32 = SIGTERM, bound: Duration, terminate: @escaping @Sendable () async -> Void,
+        _ number: Int32 = SIGTERM, bound: Duration, first: @escaping @Sendable () -> Void = {},
+        terminate: @escaping @Sendable () async -> Void,
         exit: @escaping @Sendable (Int32) -> Void = TerminationSignal.exit,
         after: @escaping Timer = TerminationSignal.after
     ) {
@@ -27,6 +28,7 @@ public final class TerminationSignal {
         source.setEventHandler { @Sendable in
             guard handling.isFirst() else { return }
             after(bound) { exitOnce(EXIT_FAILURE) }
+            first()
             Task {
                 await terminate()
                 queue.async { exitOnce(EXIT_SUCCESS) }

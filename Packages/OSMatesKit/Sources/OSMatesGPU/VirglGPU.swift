@@ -37,6 +37,7 @@ public final class VirglGPU: @unchecked Sendable {
         var displayRead: (@Sendable () -> Void)?
         var displayChange: (@Sendable (_ scanout: Int, GPUDisplayChange) -> Void)?
         var cursorShape: (@Sendable (_ scanout: Int, GPUCursorShape?) -> Void)?
+        var endProcesses: (@Sendable () -> Void)?
     }
 
     // The scanout's preferred size, which GET_DISPLAY_INFO tells, and its EDID, if any.
@@ -101,6 +102,7 @@ public final class VirglGPU: @unchecked Sendable {
                 device.schedule = { [thread] job in thread.async(job) }
                 device.watch = { [thread] descriptor in thread.watch(descriptor) }
                 self.device = device
+                handlers.withLock { $0.endProcesses = renderer.endProcesses }
                 metalDevice = renderer.metalDevice
                 capsets = device.capsets
                 return nil
@@ -187,6 +189,12 @@ public final class VirglGPU: @unchecked Sendable {
         thread.sync { [self] in device?.reset() }
     }
 
+    // As the machine is turned off: a context of the render server that doesn't answer holds the renderer's thread, and
+    // what waits for that thread, until its process ends. The guest's work there fails from now on.
+    public func endProcesses() {
+        handlers.withLock { $0.endProcesses }?()
+    }
+
     // Ends the renderer and its thread once the machine stopped, without waiting for the host.
     public func stop() {
         let wasRunning = isRunning.withLock { running in
@@ -194,6 +202,7 @@ public final class VirglGPU: @unchecked Sendable {
             return running
         }
         guard wasRunning else { return }
+        endProcesses()
         thread.sync { [self] in
             device?.stop()
             device = nil

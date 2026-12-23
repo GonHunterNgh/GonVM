@@ -138,8 +138,7 @@ static virgl_renderer_gl_context create_context(void *cookie, int scanout, struc
     (void)scanout;
     if (param->major_ver > 3 || (param->major_ver == 3 && param->minor_ver > 0))
         return NULL;
-    EGLContext share = param->shared ? eglGetCurrentContext() : EGL_NO_CONTEXT;
-    EGLContext context = make_context(share);
+    EGLContext context = make_context(param->shared ? share_root : EGL_NO_CONTEXT);
     if (context == EGL_NO_CONTEXT) {
         say(VIRGL_LOG_LEVEL_ERROR, "eglCreateContext %d.%d failed: 0x%x", param->major_ver, param->minor_ver,
             eglGetError());
@@ -487,13 +486,19 @@ static int use_view(EGLContext *previous)
     bool made = false;
     if (view_context == EGL_NO_CONTEXT) {
         view_context = make_context(share_root);
-        if (view_context == EGL_NO_CONTEXT)
-            return fail(-21, "no context for the display: 0x%x", eglGetError());
+        if (view_context == EGL_NO_CONTEXT) {
+            fail(-21, "no context for the display: 0x%x", eglGetError());
+            eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, *previous);
+            return -21;
+        }
         view_root = share_root;
         made = true;
     }
-    if (!eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, view_context))
-        return fail(-22, "the display's context did not become current: 0x%x", eglGetError());
+    if (!eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, view_context)) {
+        fail(-22, "the display's context did not become current: 0x%x", eglGetError());
+        eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, *previous);
+        return -22;
+    }
     if (made && !make_view_objects()) {
         eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, *previous);
         end_view();

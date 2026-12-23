@@ -86,7 +86,8 @@ public final class VirtualizationEngine: VirtualMachineEngine {
         ) -> any ViewSource
 
     // Made by the worker's composition root from the libraries its bundle embeds; runs on the GPU's thread.
-    public typealias GPURendererMaker = @Sendable () throws -> any GPURenderer
+    public typealias GPURendererMaker =
+        @Sendable (_ guestMemory: UInt64) async throws -> @Sendable () throws -> any GPURenderer
 
     // FUSEServer.checkFolder, which the worker's composition root hands in (ADR-0082).
     public typealias ShareFolderCheck =
@@ -219,7 +220,7 @@ public final class VirtualizationEngine: VirtualMachineEngine {
         var built = spec
         built.frameworkSound = runSound?.thisRun
         var drives = try await FrameworkDrives.make(for: spec, discs: discs, images: discImages)
-        var accelerated = acceleratedGPU(for: spec, macOS: macOS)
+        var accelerated = await acceleratedGPU(for: spec, macOS: macOS)
         let configuration: VZVirtualMachineConfiguration
         do {
             let builder = VirtualMachineConfigurationBuilder(macGuestTools: macGuestTools)
@@ -303,7 +304,9 @@ public final class VirtualizationEngine: VirtualMachineEngine {
 
     // Nil for the framework's display: a Mac without custom virtio devices, a renderer that did not start, or a restore
     // of memory saved with that device.
-    private func acceleratedGPU(for spec: VirtualMachineSpec, macOS: HostMacOS) -> (any AcceleratedDisplay)? {
+    private func acceleratedGPU(for spec: VirtualMachineSpec, macOS: HostMacOS) async
+        -> (any AcceleratedDisplay)?
+    {
         guard spec.hasAcceleratedGraphics, let display = spec.display else { return nil }
         guard macOS.has(.linuxGraphicsOnVirtualization), #available(macOS 27.0, *) else {
             Self.logger.notice(
@@ -324,7 +327,8 @@ public final class VirtualizationEngine: VirtualMachineEngine {
         do {
             return try AcceleratedGPU(
                 display: display, scanouts: spec.scanouts, connected: spec.displays,
-                highDynamicRange: spec.highDynamicRange == true, renderer: makeGPURenderer)
+                highDynamicRange: spec.highDynamicRange == true,
+                renderer: try await makeGPURenderer(spec.memorySize))
         } catch {
             Self.logger.error(
                 "\(spec.name, privacy: .public) runs on the framework's display: \(String(describing: error), privacy: .public)"

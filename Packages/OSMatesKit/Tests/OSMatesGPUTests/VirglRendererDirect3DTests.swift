@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import OSMatesPlatform
 import OSMatesTesting
 import OSMatesVirgl
 import Testing
@@ -15,11 +16,9 @@ extension VirglRendererTests {
 
     @Test(.enabled(if: VenusBundle.server != nil)) func runsDirect3DContextsInTheRenderServer() throws {
         let folder = try #require(ANGLELibraries.folder)
-        let venus = try #require(VenusBundle.server)
-        let server = RenderServer(
-            executable: venus.executable, driverManifest: venus.driverManifest,
-            direct3D: venus.executable.deletingLastPathComponent().deletingLastPathComponent()
-                .appending(path: "Frameworks/\(RenderServer.direct3DLibrary)"))
+        let server = try #require(
+            VenusBundle.server(
+                direct3D: FileManager.default.temporaryDirectory.appending(path: "no-direct3d-12-here")))
         let made = Made()
         let gpu = VirglGPU(
             width: 1280, height: 800, edid: nil, limits: .windows, hostVisible: true, direct3D: true)
@@ -49,7 +48,7 @@ extension VirglRendererTests {
             )
         }
         #expect(wire == 2, "the wire format the signed package's user-mode driver takes")
-        #expect(capabilities == Self.dxmtCapabilities, "the bundle's path has no library to export Direct3D 12")
+        #expect(capabilities == Self.dxmtCapabilities, "no library there exports Direct3D 12")
 
         #expect(R.type(of: try send(gpu, R.contextCreate(1, name: "dwm.exe", contextInit: 7), ram: ram)) == 0x1100)
         #expect(R.type(of: try send(gpu, R.contextCreate(2, contextInit: 2), ram: ram)) == 0x1100)
@@ -72,7 +71,7 @@ extension VirglRendererTests {
         #expect(counters.rendererErrors == 0 && counters.serverContexts == 0 && counters.peakServerContexts == 1)
         let pid = try #require(made.pid)
         gpu.stop()
-        #expect(kill(pid, 0) == -1 && errno == ESRCH, "the server is gone")
+        #expect(RenderServerTests.waitUntil { RenderServerTests.isGone(pid) }, "the server is gone")
     }
 
     // The capability word of the Direct3D set a Windows guest's device reads, from a renderer on `server`.
@@ -93,14 +92,13 @@ extension VirglRendererTests {
     // Direct3D 12 and DXIL where the backend exports D3D12CreateDevice, which the renderer reads from the library's
     // exports without loading it.
     @Test(.enabled(if: VenusBundle.server != nil)) func offersDirect3D12WhereTheBackendHasIt() throws {
-        let venus = try #require(VenusBundle.server)
         let folder = FileManager.default.temporaryDirectory.appending(path: "osmates-d3d12-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         func backend(exporting symbol: String) throws -> RenderServer {
             let library = folder.appending(path: "\(symbol).dylib")
             try ExportingLibrary.write(exporting: symbol, to: library)
-            return RenderServer(executable: venus.executable, driverManifest: venus.driverManifest, direct3D: library)
+            return try #require(VenusBundle.server(direct3D: library))
         }
         let both = Self.dxmtCapabilities | GPUProtocol.Capset.direct3D12 | GPUProtocol.Capset.dxil
 
@@ -113,17 +111,14 @@ extension VirglRendererTests {
     // `make dxmt`'s library has Direct3D 12, which every build's set offers.
     @Test(.enabled(if: VenusBundle.server != nil && DXMTLibrary.path != nil)) func offersDXMTsDirect3D12() throws {
         let venus = try #require(VenusBundle.server)
-        let server = RenderServer(
-            executable: venus.executable, driverManifest: venus.driverManifest,
-            direct3D: URL(filePath: try #require(DXMTLibrary.path)))
-        #expect(try direct3DCapabilities(server) == 0xF7)
+        #expect(venus.direct3D?.lastPathComponent == RenderServer.direct3DLibrary)
+        #expect(try direct3DCapabilities(venus) == 0xF7)
     }
 
     // A bundle without DXMT offers no Direct3D, and a Windows guest's driver gets Venus alone.
     @Test(.enabled(if: VenusBundle.server != nil)) func offersNoDirect3DWithoutDXMT() throws {
         let folder = try #require(ANGLELibraries.folder)
-        let server = try #require(VenusBundle.server)
-        #expect(server.direct3D == nil)
+        let server = try #require(VenusBundle.server(direct3D: nil))
         let gpu = VirglGPU(
             width: 1280, height: 800, edid: nil, limits: .windows, hostVisible: true, direct3D: true)
         try gpu.start { try VirglRenderer(libraries: folder, renderServer: server) }
@@ -138,11 +133,9 @@ extension VirglRendererTests {
     // the next its memory, zeroed, and the guest's mapping of it stays. A shareable blob's memory goes as before.
     @Test(.enabled(if: VenusBundle.server != nil)) func givesADestroyedBlobsMemoryZeroedToTheNextOfItsSize() throws {
         let folder = try #require(ANGLELibraries.folder)
-        let venus = try #require(VenusBundle.server)
-        let server = RenderServer(
-            executable: venus.executable, driverManifest: venus.driverManifest,
-            direct3D: venus.executable.deletingLastPathComponent().deletingLastPathComponent()
-                .appending(path: "Frameworks/\(RenderServer.direct3DLibrary)"))
+        let server = try #require(
+            VenusBundle.server(
+                direct3D: FileManager.default.temporaryDirectory.appending(path: "no-direct3d-12-here")))
         let gpu = VirglGPU(
             width: 1280, height: 800, edid: nil, limits: .windows, hostVisible: true, direct3D: true)
         try gpu.start { try VirglRenderer(libraries: folder, renderServer: server) }

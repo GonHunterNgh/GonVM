@@ -26,7 +26,7 @@ extension HypervisorMachine {
         screenRate: Int? = nil, limits: HypervisorLimits,
         linearTextures: (any LinearTextureSupport)?, makeRenderer: HypervisorEngine.GPURendererMaker?,
         performanceProfile: PerformanceProfile = .standard
-    ) -> EngineGraphics? {
+    ) async -> EngineGraphics? {
         guard accelerated, spec.hasVirtioGPU, let display = spec.display, displays > 0 else { return nil }
         let name = spec.name
         guard let makeRenderer else {
@@ -76,7 +76,7 @@ extension HypervisorMachine {
             graphicsLogger.notice("\(name, privacy: .public) keeps the images its 3D driver shares in shared memory")
         }
         do {
-            try gpu.start { try makeRenderer(sharesImages) }
+            try gpu.start(renderer: try await makeRenderer(sharesImages, spec.memorySize))
         } catch {
             graphicsLogger.error(
                 "\(name, privacy: .public) runs on the 2D GPU: \(String(describing: error), privacy: .public)")

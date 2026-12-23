@@ -112,6 +112,8 @@ public final class FakeGPURenderer: GPURenderer, @unchecked Sendable {
     public var lastError: String? { "the fake renderer refused" }
     // Runs as a reset starts, before the fake forgets anything; used on the device's thread alone.
     public var resetting: (() -> Void)?
+    // Set before the GPU starts; a real renderer's calls wait for processes that this ends.
+    public var endProcesses: @Sendable () -> Void = {}
 
     public let metalDevice: (any MTLDevice)? = MTLCreateSystemDefaultDevice()
 

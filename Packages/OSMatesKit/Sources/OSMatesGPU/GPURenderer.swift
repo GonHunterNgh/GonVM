@@ -79,6 +79,8 @@ public protocol GPURenderer: AnyObject {
     func fenceDescriptor(ofContext id: UInt32?) -> Int32?
     // Destroys every context and resource, and drops the scanouts' copies.
     func reset()
+    // Ends the renderer's processes outside the worker, from any thread: a call that waits for one then returns.
+    var endProcesses: @Sendable () -> Void { get }
 
     // The Metal device the renderer draws with, which a presented texture and its event belong to.
     var metalDevice: (any MTLDevice)? { get }
@@ -98,6 +100,7 @@ extension GPURenderer {
         false
     }
     public func fenceDescriptor(ofContext id: UInt32?) -> Int32? { nil }
+    public var endProcesses: @Sendable () -> Void { {} }
 }
 
 // A blob's host memory as the renderer maps it in the worker.

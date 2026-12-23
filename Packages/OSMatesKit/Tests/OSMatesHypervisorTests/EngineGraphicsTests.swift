@@ -23,20 +23,20 @@ import os
             display: DisplaySpec(width: 1280, height: 800), guestSystem: system, basicDisplay: basicDisplay)
     }
 
-    static let venus: HypervisorEngine.GPURendererMaker = { _ in
+    static let venus: HypervisorEngine.GPURendererMaker = { _, _ in
         let renderer = FakeGPURenderer()
         renderer.update { $0.capsets[4] = (0, 160) }
-        return renderer
+        return { renderer }
     }
 
     // A render server whose bundle carries DXMT fills Direct3D's set too.
-    static let direct3D: HypervisorEngine.GPURendererMaker = { _ in
+    static let direct3D: HypervisorEngine.GPURendererMaker = { _, _ in
         let renderer = FakeGPURenderer()
         renderer.update {
             $0.capsets[4] = (0, 160)
             $0.capsets[7] = (2, 8)
         }
-        return renderer
+        return { renderer }
     }
 
     static func graphics(
@@ -44,33 +44,33 @@ import os
         limits: HypervisorLimits = HypervisorLimitsTests.mac,
         linearTextures: (any LinearTextureSupport)? = FakeLinearTextureSupport(),
         makeRenderer: HypervisorEngine.GPURendererMaker? = venus
-    ) -> EngineGraphics? {
-        HypervisorMachine.acceleratedGraphics(
+    ) async -> EngineGraphics? {
+        await HypervisorMachine.acceleratedGraphics(
             for: spec, accelerated: accelerated, displays: displays, limits: limits,
             linearTextures: linearTextures, makeRenderer: makeRenderer)
     }
 
-    @Test func keepsThe2DGPUWithout3D() {
-        #expect(Self.graphics(accelerated: false) == nil)
+    @Test func keepsThe2DGPUWithout3D() async {
+        #expect(await Self.graphics(accelerated: false) == nil)
     }
 
-    @Test func keepsThe2DGPUOnTheBasicDisplayOrWithoutARenderer() {
-        #expect(Self.graphics(Self.spec(basicDisplay: true)) == nil)
-        #expect(Self.graphics(makeRenderer: nil) == nil)
-        #expect(Self.graphics(makeRenderer: { _ in throw Failed() }) == nil, "a renderer that does not start")
+    @Test func keepsThe2DGPUOnTheBasicDisplayOrWithoutARenderer() async {
+        #expect(await Self.graphics(Self.spec(basicDisplay: true)) == nil)
+        #expect(await Self.graphics(makeRenderer: nil) == nil)
+        #expect(await Self.graphics(makeRenderer: { _, _ in throw Failed() }) == nil, "a renderer that does not start")
         var headless = Self.spec()
         headless.display = nil
-        #expect(Self.graphics(headless) == nil)
+        #expect(await Self.graphics(headless) == nil)
     }
 
     // Only a Debug build's Windows clone with its developer's own 3D driver has the renderer keep the images that
     // driver shares in shared memory; a run of the signed driver and a Linux guest keep the renderer as it was
     // (ADR-0193 point 11).
-    @Test func sharesImagesForAWindowsCloneWithItsOwnDriverAlone() throws {
+    @Test func sharesImagesForAWindowsCloneWithItsOwnDriverAlone() async throws {
         let asked = OSAllocatedUnfairLock<[Bool]>(initialState: [])
-        let recording: HypervisorEngine.GPURendererMaker = { sharesImages in
+        let recording: HypervisorEngine.GPURendererMaker = { sharesImages, memory in
             asked.withLock { $0.append(sharesImages) }
-            return try Self.direct3D(sharesImages)
+            return try await Self.direct3D(sharesImages, memory)
         }
         var own = Self.spec(system: .windows)
         var linux = Self.spec()
@@ -79,7 +79,7 @@ import os
             linux.ownGraphicsDriver = true
         #endif
         for spec in [Self.spec(system: .windows), own, linux] {
-            let graphics = try #require(Self.graphics(spec, makeRenderer: recording))
+            let graphics = try #require(await Self.graphics(spec, makeRenderer: recording))
             graphics.gpu.stop()
         }
         #if DEBUG
@@ -89,20 +89,34 @@ import os
         #endif
     }
 
+    // What the render server's contexts may hold depends on the guest's memory (ADR-0254).
+    @Test func tellsTheRendererTheGuestsMemory() async throws {
+        let asked = OSAllocatedUnfairLock<[UInt64]>(initialState: [])
+        let graphics = try #require(
+            await Self.graphics(
+                Self.spec(memory: 6 << 30),
+                makeRenderer: { @Sendable sharesImages, memory in
+                    asked.withLock { $0.append(memory) }
+                    return try await Self.venus(sharesImages, memory)
+                }))
+        graphics.gpu.stop()
+        #expect(asked.withLock { $0 } == [6 << 30])
+    }
+
     // The window after RAM, which the Mac's guest addresses hold, and Venus with it.
-    @Test func startsTheRendererWithTheHostVisibleRegion() throws {
-        let graphics = try #require(Self.graphics(displays: 2))
+    @Test func startsTheRendererWithTheHostVisibleRegion() async throws {
+        let graphics = try #require(await Self.graphics(displays: 2))
         defer { graphics.gpu.stop() }
         #expect(graphics.highWindow == MemoryMap.highPCIMemory(memorySize: 4 << 30))
         #expect(graphics.gpu.capsets == [1, 2, 4] && graphics.gpu.scanoutCount == 2)
     }
 
     // A Mac whose guest addresses stop short of the window runs the GPU without the region, and without Venus.
-    @Test func leavesTheRegionOutWhereTheAddressesStopShort() throws {
+    @Test func leavesTheRegionOutWhereTheAddressesStopShort() async throws {
         let small = HypervisorLimits(
             maximumCPUCount: 64, redistributorRegionSize: 256 * (128 << 10), defaultAddressBits: 33,
             maximumAddressBits: 33)
-        let graphics = try #require(Self.graphics(limits: small))
+        let graphics = try #require(await Self.graphics(limits: small))
         defer { graphics.gpu.stop() }
         #expect(graphics.highWindow == nil && graphics.gpu.capsets == [1, 2])
     }
@@ -110,24 +124,24 @@ import os
     // A 3D driver without BLOB_ALIGNMENT places the GPU's memory on its own 4 KiB pages: Windows' always, so its VM maps
     // the guest's addresses in pages of that size, and a Linux guest's before 7.2, which its machine records. Any other
     // Linux VM, and one without the region, keeps the Mac's 16 KiB.
-    @Test func gives4KiBPagesToWindowsAndToALinuxGuestWhoseDriverNeedsThem() throws {
-        let linux = try #require(Self.graphics(makeRenderer: Self.direct3D))
+    @Test func gives4KiBPagesToWindowsAndToALinuxGuestWhoseDriverNeedsThem() async throws {
+        let linux = try #require(await Self.graphics(makeRenderer: Self.direct3D))
         linux.gpu.stop()
         #expect(linux.granule == .sixteenKiB && linux.granule.bytes == 16384 && linux.gpu.limits == .standard)
         #expect(!linux.gpu.capsets.contains(GPUProtocol.Capset.direct3D))
         var needs = Self.spec()
         needs.fourKiBPages = true
-        let small = try #require(Self.graphics(needs))
+        let small = try #require(await Self.graphics(needs))
         small.gpu.stop()
         #expect(small.granule == .fourKiB && small.granule.bytes == 4096 && small.gpu.capsets == [1, 2, 4])
-        let windows = try #require(Self.graphics(Self.spec(system: .windows), makeRenderer: Self.direct3D))
+        let windows = try #require(await Self.graphics(Self.spec(system: .windows), makeRenderer: Self.direct3D))
         windows.gpu.stop()
         #expect(windows.granule == .fourKiB && windows.gpu.limits == .windows)
         #expect(windows.gpu.capsets.contains(GPUProtocol.Capset.direct3D))
         let limits = HypervisorLimits(
             maximumCPUCount: 64, redistributorRegionSize: 256 * (128 << 10), defaultAddressBits: 33,
             maximumAddressBits: 33)
-        let regionless = try #require(Self.graphics(needs, limits: limits))
+        let regionless = try #require(await Self.graphics(needs, limits: limits))
         regionless.gpu.stop()
         #expect(regionless.highWindow == nil && regionless.granule == .sixteenKiB)
     }
@@ -135,43 +149,45 @@ import os
     // The Windows 3D driver's desktop has no Direct3D device without capability set 7, and Windows then stops the GPU,
     // so a Windows guest keeps the 2D GPU and viogpudo where the set is missing: without DXMT, or without the region it
     // needs on a Mac whose guest addresses stop short of the window.
-    @Test func keepsWindowsOnThe2DGPUWithoutDirect3D() {
-        #expect(Self.graphics(Self.spec(system: .windows), makeRenderer: Self.venus) == nil)
+    @Test func keepsWindowsOnThe2DGPUWithoutDirect3D() async {
+        #expect(await Self.graphics(Self.spec(system: .windows), makeRenderer: Self.venus) == nil)
         let small = HypervisorLimits(
             maximumCPUCount: 64, redistributorRegionSize: 256 * (128 << 10), defaultAddressBits: 33,
             maximumAddressBits: 33)
-        #expect(Self.graphics(Self.spec(system: .windows), limits: small, makeRenderer: Self.direct3D) == nil)
+        #expect(await Self.graphics(Self.spec(system: .windows), limits: small, makeRenderer: Self.direct3D) == nil)
     }
 
     // The Windows 3D driver aligns its surfaces' rows to 16 bytes, so a Mac whose Metal aligns a linear texture of
     // their formats to any other keeps such a guest on the 2D GPU, as does an engine that cannot ask. A Linux guest
     // asks Venus for each image's layout.
-    @Test(arguments: [64, 8]) func refusesWindowsWhereLinearRowsDoNotAlignTo16Bytes(_ bytes: Int) throws {
+    @Test(arguments: [64, 8]) func refusesWindowsWhereLinearRowsDoNotAlignTo16Bytes(_ bytes: Int) async throws {
         let other = FakeLinearTextureSupport(aligning: "R16G16B16A16 float", to: bytes)
-        #expect(Self.graphics(Self.spec(system: .windows), linearTextures: other, makeRenderer: Self.direct3D) == nil)
-        #expect(Self.graphics(Self.spec(system: .windows), linearTextures: nil, makeRenderer: Self.direct3D) == nil)
+        #expect(
+            await Self.graphics(Self.spec(system: .windows), linearTextures: other, makeRenderer: Self.direct3D) == nil)
+        #expect(
+            await Self.graphics(Self.spec(system: .windows), linearTextures: nil, makeRenderer: Self.direct3D) == nil)
         #expect(
             AcceleratedGraphicsError.windowsSurfaces(other.alignments)
                 == .windowsSurfaceRows(LinearTextureAlignment(format: "R16G16B16A16 float", bytes: bytes)))
 
         let windows = try #require(
-            Self.graphics(Self.spec(system: .windows), makeRenderer: Self.direct3D), "16 bytes for every format")
+            await Self.graphics(Self.spec(system: .windows), makeRenderer: Self.direct3D), "16 bytes for every format")
         windows.gpu.stop()
         let unknown = try #require(
-            Self.graphics(
+            await Self.graphics(
                 Self.spec(system: .windows), linearTextures: FakeLinearTextureSupport(alignments: []),
                 makeRenderer: Self.direct3D),
             "no Metal GPU")
         unknown.gpu.stop()
-        let linux = try #require(Self.graphics(linearTextures: other))
+        let linux = try #require(await Self.graphics(linearTextures: other))
         linux.gpu.stop()
-        let unasked = try #require(Self.graphics(linearTextures: nil))
+        let unasked = try #require(await Self.graphics(linearTextures: nil))
         unasked.gpu.stop()
     }
 
-    @Test func appliesPerformanceProfileToGPULimits() throws {
+    @Test func appliesPerformanceProfileToGPULimits() async throws {
         let linuxLight = try #require(
-            HypervisorMachine.acceleratedGraphics(
+            await HypervisorMachine.acceleratedGraphics(
                 for: Self.spec(), accelerated: true, displays: 1, limits: HypervisorLimitsTests.mac,
                 linearTextures: FakeLinearTextureSupport(), makeRenderer: Self.venus,
                 performanceProfile: .debugLight))
@@ -180,7 +196,7 @@ import os
         #expect(linuxLight.gpu.limits.resourceBytes == 512 << 20 && linuxLight.gpu.limits.serverContexts == 16)
 
         let windowsLight = try #require(
-            HypervisorMachine.acceleratedGraphics(
+            await HypervisorMachine.acceleratedGraphics(
                 for: Self.spec(system: .windows), accelerated: true, displays: 1, limits: HypervisorLimitsTests.mac,
                 linearTextures: FakeLinearTextureSupport(), makeRenderer: Self.direct3D,
                 performanceProfile: .debugLight))

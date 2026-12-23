@@ -158,18 +158,18 @@ date: 2026-11-09
   `maximumAllowedSharedMemoryRegionCount` allows one. The capability sets are those the renderer fills: `VIRGL`, and
   `VIRGL2` when vrend has a version of it. A context names one with `context_init`; any other value is refused. A fence
   with a ring index is the context's, made with `virgl_renderer_context_create_fence`, mergeable, and its reply goes
-  when that ring signals it; other fences stay on the device's timeline in the guest's order. `CREATE_BLOB` takes guest
-  memory, host memory a context made, or both; host memory counts in the resources' bytes. `MAP_BLOB` maps the blob's
-  host memory at the guest's offset: a shared memory object the renderer exports, mapped by the worker, or else what
-  `virgl_renderer_resource_map` gives. The reply waits for the framework's map, and later control requests wait for it.
-  An unmap, an unref of a mapped blob and a reset unmap first; the renderer lets the memory go only once the region no
-  longer shows it, and a reset holds the next driver's requests till then. A stop does not wait, as the guest runs no
-  more. An offset or size off the Mac's 16 KiB pages is refused with `ERR_INVALID_PARAMETER`: Linux before 7.2 places
-  blobs on its own 4 KiB pages, and such a map fails cleanly in the guest. `GPULimits` bounds the bytes
-  mapped at once, 2 GiB, half the region, which leaves the guest's allocator room. `SET_SCANOUT_BLOB` is refused with
-  `ERR_UNSPEC`, as the display draws a resource's texture. Mesa's virgl driver now makes its context with `VIRGL2`
-  through `CONTEXT_INIT`, the same vrend context as before, and ANGLE gives vrend no buffer storage, so the OpenGL path
-  maps nothing. Vulkan through Venus stays left out.
+  when that ring signals it, or with the ring's fence before it where the renderer makes none; other fences stay on the
+  device's timeline in the guest's order. `CREATE_BLOB` takes guest memory, host memory a context made, or both; host
+  memory counts in the resources' bytes. `MAP_BLOB` maps the blob's host memory at the guest's offset: a shared memory
+  object the renderer exports, mapped by the worker, or else what `virgl_renderer_resource_map` gives. The reply waits
+  for the framework's map, and later control requests wait for it. An unmap, an unref of a mapped blob and a reset unmap
+  first; the renderer lets the memory go only once the region no longer shows it, and a reset holds the next driver's
+  requests till then. A stop does not wait, as the guest runs no more. An offset or size off the Mac's 16 KiB pages is
+  refused with `ERR_INVALID_PARAMETER`: Linux before 7.2 places blobs on its own 4 KiB pages, and such a map fails
+  cleanly in the guest. `GPULimits` bounds the bytes mapped at once, 2 GiB, half the region, which leaves the guest's
+  allocator room. `SET_SCANOUT_BLOB` is refused with `ERR_UNSPEC`, as the display draws a resource's texture. Mesa's
+  virgl driver now makes its context with `VIRGL2` through `CONTEXT_INIT`, the same vrend context as before, and ANGLE
+  gives vrend no buffer storage, so the OpenGL path maps nothing. Vulkan through Venus stays left out.
 - Points 2, 3 and 7 are amended on 2026-11-10 by [ADR-0166](0166-vulkan-through-venus-on-kosmickrisp.md): Vulkan is no
   longer left out. When the renderer runs Venus, in virglrenderer's render server, a process of its own that the
   worker starts, and the device has the host-visible region, the device also offers the capability set `VENUS`, after

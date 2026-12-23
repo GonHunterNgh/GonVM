@@ -337,10 +337,12 @@ import Testing
         #expect(winFsp.sourceArchive?.name == "winfsp-2.2-source.tar.gz")
     }
 
-    // GPLv3 asks for the source of what OSMates hands on under it, which each release puts beside its disk image.
+    // GPLv3 asks for the source of what OSMates hands on under it, which each release puts beside its disk image, but
+    // Mesa's Bison parser, which its exception lets ship under any terms.
     @Test func everyGPLComponentHasItsSourceBesideTheRelease() throws {
         let copyleft = try Self.manifests().filter {
-            $0.license.description.contains("GPL") && !$0.license.description.contains("LGPL")
+            let terms = $0.license.description.replacing("GPL-3.0-or-later WITH Bison-exception-2.2", with: "")
+            return terms.contains("GPL") && !terms.contains("LGPL")
         }
         #expect(copyleft.map(\.id) == ["winfsp"])
         for manifest in copyleft {

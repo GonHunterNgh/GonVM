@@ -15,6 +15,7 @@ import Testing
     let processes = FakeProcessMonitor()
     let identities = FakeCodeIdentity()
     let files = FakeHostFileSystem()
+    let renderServers = FakeRenderServerLauncher()
     let library: MachineLibrary
     let access: AgentAccess
     let supervisor: VirtualMachineSupervisor
@@ -29,7 +30,7 @@ import Testing
         supervisor = VirtualMachineSupervisor(
             networks: FakeNetworkProvider(), launcher: FakeWorkerLauncher(), library: library,
             hostNetwork: FakeHostNetwork(), processes: processes,
-            access: access, processIdentifier: 1, version: "1")
+            access: access, processIdentifier: 1, version: "1", renderServers: renderServers)
         queue = JobQueue(service: supervisor, output: FakeJobOutputStore(), host: files)
     }
 
@@ -78,6 +79,29 @@ import Testing
         return peer
     }
 
+    // The server ends with the worker's copies of its socket, so osmatesd keeps none (ADR-0254).
+    @Test func handsAWorkerItsRenderServersOnlySocket() async throws {
+        let machine = try await supervisor.createMachine(
+            MachineRequest(name: "dev", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30))
+        _ = try await supervisor.startMachine(named: "dev")
+        let worker = FakeWorkerLauncher.firstWorker
+        _ = try await supervisor.checkIn(machine.id, worker: worker, control: FakeMachineControl())
+        let peer = peer(.worker)
+        func start() async throws -> (DaemonReply, FileHandle) {
+            let (reply, attachment) = await router.respond(
+                to: .success((.startRenderServer(worker: worker, machine: machine.id), nil)), from: peer,
+                isFirst: peer.receive())
+            return (reply, try MessageEnvelope.socket(from: attachment))
+        }
+        let (reply, socket) = try await start()
+        #expect(reply == .renderServer(RenderServerIdentifier(process: 1001, startedAt: 1)))
+        let server = try #require(renderServers.sockets.first)
+        try socket.write(contentsOf: Data("init".utf8))
+        #expect(try server.read(upToCount: 4) == Data("init".utf8))
+        try socket.close()
+        #expect(try server.read(upToCount: 1)?.isEmpty != false, "the worker's was the last copy")
+    }
+
     static func refusal(_ reply: DaemonReply) -> ServiceError? {
         if case .failure(let error) = reply { error } else { nil }
     }
@@ -92,6 +116,7 @@ import Testing
             .credentialRoutes(gateway: try #require(IPAddress("fd00::1")), worker: 7, machine: VirtualMachineID()),
             .admitCredentialFlow(
                 sourcePort: 1, host: CredentialHost(name: "api.github.com"), worker: 7, machine: VirtualMachineID()),
+            .startRenderServer(worker: 7, machine: VirtualMachineID()),
             .launcherApps(machine: VirtualMachineID(), apps: [], digest: "d"),
             .launcherIcon(machine: VirtualMachineID(), icon: "i", pixels: Data()),
             .openLauncher(machine: VirtualMachineID(), app: "a"),

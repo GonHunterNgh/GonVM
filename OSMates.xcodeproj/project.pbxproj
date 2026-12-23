@@ -59,11 +59,6 @@
 		1C0000000000000000000005 /* OSMates App.app in Embed Helpers */ = {isa = PBXBuildFile; fileRef = 140000000000000000000031 /* OSMates App.app */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		130000000000000000000011 /* libEGL.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 130000000000000000000001 /* libEGL.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		130000000000000000000012 /* libGLESv2.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 130000000000000000000002 /* libGLESv2.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
-		130000000000000000000013 /* libvulkan.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 130000000000000000000004 /* libvulkan.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
-		130000000000000000000014 /* libvulkan_kosmickrisp.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 130000000000000000000005 /* libvulkan_kosmickrisp.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
-		130000000000000000000017 /* libdxmt-native.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 130000000000000000000008 /* libdxmt-native.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
-		130000000000000000000015 /* virgl_render_server in Embed Render Server */ = {isa = PBXBuildFile; fileRef = 130000000000000000000006 /* virgl_render_server */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
-		130000000000000000000016 /* kosmickrisp_icd.json in Embed Vulkan Driver Manifest */ = {isa = PBXBuildFile; fileRef = 130000000000000000000007 /* kosmickrisp_icd.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -164,33 +159,8 @@
 			files = (
 				130000000000000000000011 /* libEGL.xcframework in Embed Frameworks */,
 				130000000000000000000012 /* libGLESv2.xcframework in Embed Frameworks */,
-				130000000000000000000013 /* libvulkan.xcframework in Embed Frameworks */,
-				130000000000000000000014 /* libvulkan_kosmickrisp.xcframework in Embed Frameworks */,
-				130000000000000000000017 /* libdxmt-native.xcframework in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		0D0000000000000000000025 /* Embed Render Server */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = Contents/Helpers;
-			dstSubfolderSpec = 1;
-			files = (
-				130000000000000000000015 /* virgl_render_server in Embed Render Server */,
-			);
-			name = "Embed Render Server";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		0D0000000000000000000026 /* Embed Vulkan Driver Manifest */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = vulkan/icd.d;
-			dstSubfolderSpec = 7;
-			files = (
-				130000000000000000000016 /* kosmickrisp_icd.json in Embed Vulkan Driver Manifest */,
-			);
-			name = "Embed Vulkan Driver Manifest";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		0C0000000000000000000025 /* Embed LaunchAgents */ = {
@@ -562,7 +532,6 @@
 				0D0000000000000000000023 /* Resources */,
 				0D0000000000000000000024 /* Embed Frameworks */,
 				0D0000000000000000000025 /* Embed Render Server */,
-				0D0000000000000000000026 /* Embed Vulkan Driver Manifest */,
 			);
 			buildRules = (
 			);
@@ -915,6 +884,35 @@
 			shellPath = /bin/sh;
 			shellScript = "\"$SRCROOT/scripts/build/engine-revision.sh\" --write \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\" \"$SRCROOT\"\n";
 		};
+		0D0000000000000000000025 /* Embed Render Server */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/scripts/build/embed-render-server.sh",
+				"$(SRCROOT)/Configs/RenderServer/Info.plist",
+				"$(SRCROOT)/Configs/RenderServer/Server.entitlements",
+				"$(SRCROOT)/Configs/RenderServer/Slot.entitlements",
+				"$(SRCROOT)/Configs/RenderServer/Slot.c",
+				"$(SRCROOT)/Packages/OSMatesKit/Frameworks/RenderServer/virgl_render_server",
+				"$(SRCROOT)/Packages/OSMatesKit/Frameworks/RenderServer/kosmickrisp_icd.json",
+				"$(SRCROOT)/Packages/OSMatesKit/Frameworks/libvulkan.xcframework/macos-arm64/libvulkan.1.dylib",
+				"$(SRCROOT)/Packages/OSMatesKit/Frameworks/libvulkan_kosmickrisp.xcframework/macos-arm64/libvulkan_kosmickrisp.dylib",
+				"$(SRCROOT)/Packages/OSMatesKit/Frameworks/libdxmt-native.xcframework/macos-arm64/libdxmt-native.dylib",
+			);
+			name = "Embed Render Server";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Helpers/RenderServer.app",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SCRIPT_INPUT_FILE_0\" \"$SRCROOT/Packages/OSMatesKit/Frameworks\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -1181,6 +1179,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_ENHANCED_SECURITY = YES;
 				ENABLE_POINTER_AUTHENTICATION = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = OSMatesWorker/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = OSMates;
@@ -1213,6 +1212,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_ENHANCED_SECURITY = YES;
 				ENABLE_POINTER_AUTHENTICATION = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = OSMatesWorker/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = OSMates;

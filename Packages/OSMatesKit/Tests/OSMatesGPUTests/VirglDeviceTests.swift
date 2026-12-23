@@ -496,7 +496,7 @@ import Testing
         #expect(replies.withLock { $0.map(R.fence) } == [1, 2, 3])
     }
 
-    // A fenced request that fails, or comes undecoded, still waits for the fences before it.
+    // A fenced request that fails, comes undecoded or gets no fence of the renderer's waits for the fences before it.
     @Test func refusalsKeepTheirPlaceAmongFences() {
         let device = makeDevice()
         send(device, R.contextCreate(1))
@@ -511,8 +511,11 @@ import Testing
         #expect(replies.withLock { $0.isEmpty })
         renderer.signal(3)
         let delivered = replies.withLock { $0 }
-        #expect(delivered.map(R.fence) == [1, 2, 3, nil], "the last claims no fence the renderer did not make")
-        #expect(delivered.map(R.type) == [0x1100, 0x1203, 0x1200, 0x1200])
+        #expect(delivered.map(R.fence) == [1, 2, 3, 4])
+        #expect(delivered.map(R.type) == [0x1100, 0x1203, 0x1200, 0x1100])
+        send(device, R.submit(1, [0], fence: 5))
+        #expect(replies.withLock { $0.map(R.fence) } == [1, 2, 3, 4, 5], "nothing before it")
+        #expect(!device.isWaitingForFences)
     }
 
     // MARK: - Reset
@@ -637,7 +640,7 @@ import Testing
         send(watched, R.contextCreate(1))
         send(watched, R.submit(1, [0], fence: 2))
         #expect(watched.counters.pendingFences == 1)
-        #expect(!watched.hasUnwatchedFences && !watched.isWaitingForFences)
+        #expect(!watched.hasUnwatchedFences && watched.isWaitingForFences)
         renderer.signal(2)
         #expect(watched.counters.pendingFences == 0)
     }

@@ -99,7 +99,7 @@ let package = Package(
         .target(
             name: "OSMatesVirglBridge", dependencies: ["CVirgl"],
             cSettings: [.treatWarning("unguarded-availability-new", as: .error)]),
-        .target(name: "OSMatesVirgl", dependencies: ["OSMatesGPU", "OSMatesVirglBridge"]),
+        .target(name: "OSMatesVirgl", dependencies: [core, "OSMatesGPU", "OSMatesVirglBridge"]),
         // Foundation Models' on-device model and its tools, behind the MachineDrafter port (ADR-0201).
         .target(name: "OSMatesLanguageModel", dependencies: [core]),
         .target(name: "OSMatesPresentation", dependencies: [core, "OSMatesSBOM"]),
