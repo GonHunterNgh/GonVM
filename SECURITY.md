@@ -36,9 +36,9 @@ We fix vulnerabilities in the latest release on each channel, and on `main`. Dur
 - `osmates-remoted`, the helper behind Remote
 - the SDKs and integrations in `sdk/` and `integrations/`
 
-The guest is untrusted. If code in a machine reaches your Mac beyond what OSMates gives that machine, such as the
+The guest is untrusted. If code in a machine reaches your Mac beyond what GonVM gives that machine, such as the
 shared folders you picked, that's a vulnerability. [`docs/threat-model.md`](docs/threat-model.md) says where untrusted
 input comes in and what each process runs as.
 
-A bug in macOS or one of Apple's frameworks goes to Apple. A bug in a component OSMates carries, such as EDK2 or
+A bug in macOS or one of Apple's frameworks goes to Apple. A bug in a component GonVM carries, such as EDK2 or
 Sparkle, goes to its project. Tell us as well, so we can ship the fix.

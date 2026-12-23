@@ -380,7 +380,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         let dmg = folder.appending(path: "OSMates-0.1.0.dmg")
         try Data("a disk image".utf8).write(to: dmg)
-        let source = folder.appending(path: "winfsp-2.1-source.tar.gz")
+        let source = folder.appending(path: "winfsp-2.2-source.tar.gz")
         try Data("WinFsp's source".utf8).write(to: source)
         var winFsp = try #require(try Self.inputs().manifests.first { $0.id == "winfsp" })
         winFsp.sourceArchive?.sha256 = SHA256.hash(data: Data("WinFsp's source".utf8)).map {
@@ -404,11 +404,11 @@ import Testing
         #expect(Self.related(release, OSMatesElement.diskImage, .contains) == [OSMatesElement.app])
         #expect(Self.related(release, "SPDXRef-Component-winfsp", .distributionArtifact) == ["SPDXRef-Source-winfsp"])
         let archive = try #require(release.package("SPDXRef-Source-winfsp"))
-        #expect(archive.packageFileName == "winfsp-2.1-source.tar.gz")
+        #expect(archive.packageFileName == "winfsp-2.2-source.tar.gz")
         #expect(
             archive.downloadLocation
-                == "https://github.com/osmates/osmates/releases/download/v0.1.0-beta.1/winfsp-2.1-source.tar.gz")
-        #expect(archive.comment?.contains("ddca7bd5481857a65ba552f643b8776fd070836f") == true)
+                == "https://github.com/osmates/osmates/releases/download/v0.1.0-beta.1/winfsp-2.2-source.tar.gz")
+        #expect(archive.comment?.contains("ada6de157df4fa99f5a866b6ac7af66918d6d838") == true)
         #expect(release.documentNamespace != bundle.documentNamespace)
         #expect(release.creationInfo.created == Self.created.addingTimeInterval(60))
         #expect(release.files.allSatisfy { $0.fileName.hasPrefix("./OSMates.app/Contents/Resources/Acknowledgments/") })
@@ -420,7 +420,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         let dmg = folder.appending(path: "OSMates-0.1.0.dmg")
         try Data("a disk image".utf8).write(to: dmg)
-        let source = folder.appending(path: "winfsp-2.1-source.tar.gz")
+        let source = folder.appending(path: "winfsp-2.2-source.tar.gz")
         try Data("other bytes".utf8).write(to: source)
         let winFsp = try #require(try Self.inputs().manifests.first { $0.id == "winfsp" })
 

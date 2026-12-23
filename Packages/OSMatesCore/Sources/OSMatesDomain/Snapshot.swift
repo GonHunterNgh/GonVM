@@ -85,7 +85,7 @@ public struct SnapshotRecord: Codable, Hashable, Sendable, Identifiable {
         named("Before ", agent.title, at: date)
     }
 
-    // Before Windows drivers virtio-win 0.1.302 and WinFsp 2.1, 2026-11-02 09:14 (ADR-0114)
+    // Before Windows drivers virtio-win 0.1.302 and WinFsp 2.2, 2026-11-02 09:14 (ADR-0114)
     public static func driversName(for set: String, at date: Date) -> String {
         named("Before Windows drivers ", set, at: date)
     }

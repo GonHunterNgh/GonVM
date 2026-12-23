@@ -97,9 +97,9 @@ public struct WindowsInstaller: Hashable, Sendable {
     public var files: [String: String]
 
     public static let winFsp = WindowsInstaller(
-        folder: "winfsp", installer: "winfsp-2.1.25156.msi",
+        folder: "winfsp", installer: "winfsp-2.2.26323.msi",
         files: [
-            "winfsp-2.1.25156.msi": "073a70e00f77423e34bed98b86e600def93393ba5822204fac57a29324db9f7a",
+            "winfsp-2.2.26323.msi": "36ce01f9eedbbe6842b7fb4bedc79d7d4f71983e8aceb6877b46a07b331c7e19",
             "License.txt": "68ae2fa9d8e6110ebdc9a236beecf118e279f8a26530daf09c9e682c231f7879",
         ])
 }

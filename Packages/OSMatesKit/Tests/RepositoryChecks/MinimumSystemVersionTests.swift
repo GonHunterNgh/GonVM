@@ -57,14 +57,20 @@ import Testing
         for script in ["scripts/build/build-virgl.sh", "scripts/build/build-libtpms.sh"] {
             #expect(try text(script).contains("\nDEPLOYMENT_TARGET=\(target)\n"), "\(script)")
         }
+        let renderServer = try text("Configs/RenderServer/Info.plist")
+        #expect(renderServer.contains("<key>LSMinimumSystemVersion</key>\n\t<string>\(target)</string>"))
     }
 
-    // The app's two Info.plist files, which is all check_minimum_macos reads.
+    // The app's Info.plist files, which is all check_minimum_macos reads; the render server's is the worker's.
     static func app(minimum: String?, workerMinimum: String?) throws -> URL {
         let folder = try ReleaseNotesTests.folder()
         for (path, value) in [
             ("OSMates.app/Contents", minimum),
             ("OSMates.app/Contents/Helpers/OSMatesWorker.app/Contents", workerMinimum),
+            (
+                "OSMates.app/Contents/Helpers/OSMatesWorker.app/Contents/Helpers/RenderServer.app/Contents",
+                workerMinimum
+            ),
         ] {
             let contents = folder.appending(path: path)
             try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)

@@ -135,6 +135,26 @@ import Testing
         #expect(space.bundle.allocated >= space.snapshotsTotal.allocated + stagedPart)
     }
 
+    // A snapshot that clones the disk adds next to nothing on the Mac, though du counts the clone's blocks again: its
+    // exclusive part says what it adds, and the machine's own files what the rest takes.
+    @Test func aClonedSnapshotAddsOnlyWhatItDoesNotShare() throws {
+        let disk = folder.appending(path: "disk.img")
+        try Self.sparse(disk, size: 1 << 30, writes: (0..<8).map { Int64($0) * (40 << 20) })
+        let bundle = MachineBundle(url: folder)
+        let id = UUID()
+        let snapshot = bundle.snapshot(id).url
+        try FileManager.default.createDirectory(at: snapshot, withIntermediateDirectories: true)
+        #expect(copyfile(disk.path, snapshot.appending(path: "disk.img").path, nil, copyfile_flags_t(COPYFILE_CLONE)) == 0)
+
+        let space = try #require(BundleSpace.measure(folder))
+
+        let part = try #require(space.snapshot(id)).allocated
+        #expect(part >= 8 << 20, "du counts the clone's blocks")
+        let exclusive = try #require(space.snapshotsExclusive)
+        #expect(exclusive < 1 << 20, "the clone shares its blocks: \(exclusive)")
+        #expect(space.outsideSnapshots >= 8 << 20 && space.outsideSnapshots < space.bundle.allocated)
+    }
+
     // A file a running machine replaces, or a snapshot's folder its commit renames, goes during the walk; the folder
     // itself gone, or anything else unreadable, leaves the figure unknown.
     @Test func skipsAnEntryThatWentAway() {

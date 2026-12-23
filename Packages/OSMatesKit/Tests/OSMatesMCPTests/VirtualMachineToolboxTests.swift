@@ -268,6 +268,18 @@ import Testing
         #expect(!assignment.opensWindow)
     }
 
+    // Every other machine tool names its machine "vm", so vm_start takes it as well as "name".
+    @Test func startsAMachineNamedByVM() async throws {
+        let machine = try await harness.supervisor.createMachine(
+            MachineRequest(name: "dev", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30))
+        let result = try await harness.callTool("vm_start", ["vm": "dev", "wait_seconds": 0])
+        #expect(result["isError"] != true, "\(text(result))")
+        #expect(await harness.launcher.untilLaunches(1))
+
+        let assignment = try await harness.supervisor.checkIn(machine.id, worker: 9, control: control)
+        #expect(!assignment.opensWindow)
+    }
+
     @Test func startsWithWindowOpenWhenRequestedAndRevealsAlreadyRunningVM() async throws {
         var request = MachineRequest(name: "dev", image: "debian-13", cpuCount: 2, memorySize: 2 << 30, diskSize: 8 << 30)
         request.display = DisplaySpec(width: 1024, height: 768)
@@ -427,6 +439,30 @@ import Testing
         #expect(result["isError"] == true)
         #expect(text(result) == "Action 3 of 3 failed: \"teleport\" is not a supported action. Nothing was performed.")
         #expect(control.performed.isEmpty)
+    }
+
+    // An action without "action" names what is missing, with an example, instead of quoting an empty name.
+    @Test func anActionWithoutItsNameSaysWhatIsMissing() async throws {
+        try await startMachine()
+
+        let result = try await act([["key": "ctrl+c"]])
+
+        #expect(result["isError"] == true)
+        #expect(
+            text(result)
+                == "Action 1 of 1 failed: Each action needs \"action\", such as {\"action\": \"key\", \"text\": \"ctrl+c\"}. Nothing was performed.",
+            "\(text(result))")
+        #expect(control.performed.isEmpty)
+    }
+
+    // The schema lists "key" beside "text", so a key action takes its combination from either.
+    @Test func aKeyActionTakesItsCombinationFromKey() async throws {
+        try await startMachine()
+
+        let result = try await act([["action": "key", "key": "ctrl+c"]], ["verify": false])
+
+        #expect(result["isError"] != true, "\(text(result))")
+        #expect(control.performed == [.press(Keystroke(.c, modifiers: [.control]))])
     }
 
     // ADR-0066: a call types for at most 30 seconds in all, refused before anything is typed.

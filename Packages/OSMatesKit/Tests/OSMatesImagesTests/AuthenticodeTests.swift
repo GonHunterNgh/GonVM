@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import OSMatesTesting
+import SwiftASN1
 import Testing
 
 @testable import OSMatesDomain
@@ -73,6 +74,51 @@ import Testing
         let length = Int(LittleEndian.read32([UInt8](image[table.lowerBound..<table.lowerBound + 4]), 0))
         image[table.lowerBound + length - 16] ^= 0x01
         #expect(try signers(image) == [])
+    }
+
+    @Test func aSignerWhoseRSAKeyIsUnreadableIsNotOne() throws {
+        let signed = try Self.fixture("signed.efi")
+        let key = try Self.signerKey(of: signed)
+        #expect(try signers(Self.loader(signed, replacingKey: key, with: key)) == ["OSMates Test UEFI CA"])
+        // SEQUENCE { INTEGER 0, INTEGER 0 }
+        let zeros: [UInt8] = [0x30, 0x06, 0x02, 0x01, 0x00, 0x02, 0x01, 0x00]
+        #expect(try signers(Self.loader(signed, replacingKey: key, with: zeros)) == [])
+    }
+
+    static func signerKey(of image: Data) throws -> [UInt8] {
+        let table = try #require(PEImage(image).table)
+        let signed = try SignedData(try #require(Authenticode.entries(in: image[table]).first))
+        let signer = try #require(signed.signers.first)
+        let certificate = try #require(signed.certificates.map(\.certificate).first(where: signer.names))
+        return Array(certificate.publicKey.subjectPublicKeyInfoBytes)
+    }
+
+    // `image` with its signature written again, the bit string of `key` in it holding `other`.
+    static func loader(_ image: Data, replacingKey key: [UInt8], with other: [UInt8]) throws -> Data {
+        func write(_ node: ASN1Node, to serializer: inout DER.Serializer) {
+            switch node.content {
+            case .constructed(let nodes):
+                serializer.appendConstructedNode(identifier: node.identifier) { inner in
+                    for node in nodes { write(node, to: &inner) }
+                }
+            case .primitive(let bytes):
+                serializer.appendPrimitiveNode(identifier: node.identifier) {
+                    $0 += Array(bytes) == [0] + key ? [0] + other : Array(bytes)
+                }
+            }
+        }
+        let pe = try PEImage(image)
+        let table = try #require(pe.table)
+        let signature = try #require(Authenticode.entries(in: image[table]).first)
+        var serializer = DER.Serializer()
+        write(try SignedData.root([UInt8](signature)), to: &serializer)
+        var entry = Data([0x00, 0x02, 0x02, 0x00]) + serializer.serializedBytes
+        entry.append(Data(count: (4 - entry.count % 8 + 8) % 8))
+        let length = withUnsafeBytes(of: UInt32(entry.count + 4).littleEndian) { Data($0) }
+        var made = image[..<table.lowerBound] + length + entry
+        let size = try #require(pe.directory) + 4
+        made.replaceSubrange(size..<size + 4, with: length)
+        return made
     }
 
     @Test func aRevokedLoaderHasNoSigner() throws {

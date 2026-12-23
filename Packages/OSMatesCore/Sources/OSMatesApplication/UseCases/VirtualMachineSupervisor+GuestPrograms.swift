@@ -52,6 +52,27 @@ extension VirtualMachineSupervisor {
         try await broker.admit(sourcePort: sourcePort, host: host, machine: id)
     }
 
+    // The wait holds the identifier alone: the server also ends once the worker's is the last copy of its socket to close.
+    public func startRenderServer(worker: Int32, for id: VirtualMachineID) async throws -> LaunchedRenderServer {
+        guard let record = records[id], record.isWorker(worker), !record.status.state.isFinal else {
+            throw ServiceError.unknownMachine(id)
+        }
+        guard let renderServers else { throw ServiceError.invalidInput("This osmatesd starts no render server.") }
+        // Off the supervisor: a slot another machine had is emptied first (ADR-0255).
+        let launched = try await Task.detached(priority: .userInitiated) { try renderServers.launch(for: id) }.value
+        Task { [launcher, server = launched.identifier] in
+            await launcher.exited(worker)
+            renderServers.end(server)
+        }
+        return launched
+    }
+
+    // Off the supervisor, as emptying a slot runs a program of the render server's.
+    func discardRenderCaches(of id: VirtualMachineID, deleted: Bool) async {
+        guard let renderServers else { return }
+        await Task.detached(priority: .utility) { renderServers.discardCaches(of: id, deleted: deleted) }.value
+    }
+
     // The worker ends a view when its socket closes, its input passes the bounds or the machine stops; a stop ends
     // what osmatesd still counts too, so the trail has each view's end once.
     public func remoteViewEnded(_ view: UUID, _ end: RemoteViewEnd, worker: Int32, for id: VirtualMachineID)

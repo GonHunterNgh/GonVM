@@ -75,6 +75,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     // Dynamic ProcessInfo activity assertion: drops `.latencyCritical` once booted when occluded/hidden and agent-idle.
     private var isRunningMachine = false
     private var isBootingMachine = false
+    private var isStoppingMachine = false
     private var agentIsDriving = false
     private var bootCompletionTask: Task<Void, Never>?
     private var workerActivity: (tier: WorkerActivityTier, token: any NSObjectProtocol)?
@@ -178,11 +179,23 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             guard !fastScreen else { return 120 }
             return await MainActor.run { NSScreen.screens.map(\.maximumFramesPerSecond).max() }
         }
-        let makeGPURenderer: HypervisorEngine.GPURendererMaker = { sharesImages in
+        // osmatesd starts the server: macOS would give one the worker started the worker's privacy grants (ADR-0254).
+        let makeGPURenderer: HypervisorEngine.GPURendererMaker = { sharesImages, guestMemory in
             if rendererFails {
                 throw VirglRendererError.failed("TestFailingGPURenderers names this machine")
             }
-            return try VirglRenderer(libraries: frameworks, renderServer: renderServer, sharesImages: sharesImages)
+            let launched: Result<LaunchedRenderServer, any Error>
+            do {
+                launched = .success(try await coordinator.startRenderServer(worker: getpid(), for: id))
+            } catch {
+                launched = .failure(error)
+            }
+            return {
+                try VirglRenderer(
+                    libraries: frameworks, renderServer: renderServer, sharesImages: sharesImages,
+                    launch: { _ in try launched.get() },
+                    contextMemory: RenderServer.contextMemory(guest: guestMemory))
+            }
         }
         // Windows' and macOS's windows take files dropped on them and drags carried off them alike (ADR-0043).
         let dropFiles: FileDropHandler = { [weak self] files, point in self?.drop(files, at: point) }
@@ -232,7 +245,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             consoleLogs: consoleLogs, reserve: reserve, diskCaching: diskCaching, rootDiskImage: rootDiskImage,
             makeVideo: makeVideo, makeViewSource: makeGuestViews,
             sound: SoundHosts.framework(), discImages: discImages,
-            makeGPURenderer: { try makeGPURenderer(false) },
+            makeGPURenderer: { try await makeGPURenderer(false, $0) },
             openGuestInput: { connection in try await GuestInputConnection.open(over: connection) },
             openGuestDNS: { connection in try await GuestDNSConnection.open(over: connection) },
             fileDrags: (drop: dropFiles, dragOut: dragOut),
@@ -376,13 +389,16 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                 if QuitPolicy.refusesPendingQuit(report) {
                     refusePendingQuit()
                 }
-                let driving = report.control.map { !$0.isPaused } ?? false
+                // An agent that holds the lease but made no call for a minute lets the machine rest.
+                let driving = report.control?.isActivelyDriving ?? false
+                let stopping = report.state == .stopping
                 let becameRunning = report.state == .running && !announcedRunningTier
                 if becameRunning {
                     announcedRunningTier = true
                 }
-                if driving != agentIsDriving || becameRunning {
+                if driving != agentIsDriving || stopping != isStoppingMachine || becameRunning {
                     agentIsDriving = driving
+                    isStoppingMachine = stopping
                     updateWorkerActivity(broadcast: becameRunning)
                 }
             }
@@ -936,7 +952,8 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     private func updateWorkerActivity(broadcast: Bool = false) {
         guard isRunningMachine else { return }
         let desired = WorkerActivityTier.tier(
-            hasVisibleWindow: hasVisibleMachineWindow, agentIsDriving: agentIsDriving, isBooting: isBootingMachine)
+            hasVisibleWindow: hasVisibleMachineWindow, agentIsDriving: agentIsDriving, isBooting: isBootingMachine,
+            isStopping: isStoppingMachine)
         let changed = workerActivity?.tier != desired
         if changed {
             let nextToken = ProcessInfo.processInfo.beginActivity(
@@ -958,6 +975,7 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         bootCompletionTask?.cancel()
         bootCompletionTask = nil
         isBootingMachine = false
+        isStoppingMachine = false
         let wasIdle = workerActivity?.tier == .backgroundIdle
         if let previous = workerActivity?.token {
             ProcessInfo.processInfo.endActivity(previous)
@@ -1253,13 +1271,17 @@ final class WorkerAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     }
 
     // Force Quit sends SIGTERM, which would end the vCPUs with the process: the machine stops as by a forced stop, its
-    // disks written, and osmatesd hears why before the worker exits (ADR-0060).
+    // disks written, and osmatesd hears why before the worker exits (ADR-0060). The render server's contexts go first:
+    // one that doesn't answer would hold up the stop and outlive the worker (ADR-0254).
     private func watchForTermination(of runner: VirtualMachineRunner) {
         let logger = logger
-        terminationSignal = TerminationSignal(bound: VirtualMachineRunner.longestTermination) { @Sendable in
-            logger.notice("The worker was terminated; turning the machine off")
-            await runner.terminate()
-        }
+        terminationSignal = TerminationSignal(
+            bound: VirtualMachineRunner.longestTermination,
+            first: { VirglRenderer.endRenderServer() },
+            terminate: {
+                logger.notice("The worker was terminated; turning the machine off")
+                await runner.terminate()
+            })
     }
 }
 

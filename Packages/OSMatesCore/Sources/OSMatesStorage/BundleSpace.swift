@@ -65,14 +65,20 @@ public enum BundleSpace {
     }
 
     public static func measure(_ folder: URL) -> MachineSpace? {
+        let bundle = MachineBundle(url: folder)
         var totals = Totals(
-            snapshotsFolder: MachineBundle(url: folder).snapshots.lastPathComponent,
-            discsFolder: MachineBundle(url: folder).discs.lastPathComponent)
+            snapshotsFolder: bundle.snapshots.lastPathComponent, discsFolder: bundle.discs.lastPathComponent)
         let walked = walk(folder) { entry, usage in
             totals.add(
                 Int32(entry.pointee.fts_info), level: Int(entry.pointee.fts_level), name: name(of: entry), usage: usage)
         }
-        return walked ? totals.space : nil
+        guard walked else { return nil }
+        // du counts a snapshot's clone of the disk again; what each adds beyond shared blocks is what it frees.
+        var space = totals.space
+        for index in space.snapshots.indices {
+            space.snapshots[index].exclusive = PrivateSize.ofFiles(in: bundle.snapshot(space.snapshots[index].id).url)
+        }
+        return space
     }
 
     // One snapshot's folder.

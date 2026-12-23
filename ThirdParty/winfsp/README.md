@@ -3,15 +3,15 @@
 WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos, <https://github.com/winfsp/winfsp>.
 
 virtio-win's `virtiofs.exe`, which shows a Windows machine's shares as a drive, runs on WinFsp
-([ADR-0043](../../docs/adr/0043-shared-folders.md)). OSMates carries WinFsp's installer from its release 2.1,
+([ADR-0043](../../docs/adr/0043-shared-folders.md)). OSMates carries WinFsp's installer from its release 2.2,
 unchanged, puts it on a Windows machine's answer disc, and the first logon installs it with `msiexec /qn`.
 
-- Taken from: <https://github.com/winfsp/winfsp/releases/download/v2.1/winfsp-2.1.25156.msi>; the release lists the
+- Taken from: <https://github.com/winfsp/winfsp/releases/download/v2.2/winfsp-2.2.26323.msi>; the release lists the
   SHA-256 `component.json` has under `source`. The repository keeps only the license:
   `scripts/build/build-guest-agent.sh` downloads the installer into `.build/winfsp` and stops when its SHA-256 differs.
-- Source of this release: the tag `v2.1`, whose commit `component.json` names under `sourceArchive`. Every release of
+- Source of this release: the tag `v2.2`, whose commit `component.json` names under `sourceArchive`. Every release of
   OSMates puts GitHub's archive of it, checked by the SHA-256 and the commit there, beside its disk image as
-  `winfsp-2.1-source.tar.gz`, as GPLv3 section 6(d) asks for the installer it hands on
+  `winfsp-2.2-source.tar.gz`, as GPLv3 section 6(d) asks for the installer it hands on
   ([ADR-0087](../../docs/adr/0087-open-source-notices-and-sbom.md))
 - License: GPLv3 with WinFsp's exception for free and open source software, in `License.txt`. The exception doesn't
   cover a program distributed with proprietary software, which the official app is once it carries its private part,

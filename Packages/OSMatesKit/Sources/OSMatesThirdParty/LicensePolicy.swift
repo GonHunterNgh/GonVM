@@ -29,6 +29,8 @@ public struct LicensePolicy: Sendable {
             "NCSA", "Apache-2.0 WITH LLVM-exception", "Apache-2.0 WITH Swift-exception", "LicenseRef-libtpms-TCG",
             "LicenseRef-mingw-w64-runtime", "LicenseRef-Unicode-ConvertUTF", "BSL-1.0",
             "LGPL-2.1-or-later WITH GCC-exception-2.0", "LGPL-2.1-or-later WITH GCC-exception-2.0-note",
+            // The parser Bison generates may ship under any terms; KosmicKrisp carries Mesa's SPIR-V one.
+            "GPL-3.0-or-later WITH Bison-exception-2.2",
         ],
         // A dynamic library apart, which OSMates loads and never links, with its notice and its fork's commit as its
         // source: DXMT (ADR-0087 point 5).

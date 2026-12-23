@@ -61,7 +61,7 @@ enum GPUFuzzTargets {
     }
 }
 
-// Replies have headers and their own fences, in order; the renderer sees nothing fatal and lets no memory go that the
+// Replies have headers and their own fences, in the order of each timeline; the renderer sees nothing fatal and lets no memory go that the
 // guest still sees; the counters keep in limits.
 enum VirglFuzz {
     enum Operation: Int, CaseIterable {
@@ -116,7 +116,10 @@ enum VirglFuzz {
                 let number = sequence
                 let header = GPURequest.Header(Data(bytes))
                 let isFenced = bytes.count >= GPURequest.Header.size && header.isFenced
-                let deliver: @Sendable (Data) -> Void = { log.take(number, header, isFenced, $0) }
+                let isOnRing = header.isOnRing && device.features.contains(.contextInit)
+                let timeline: DeliveryLog.Timeline =
+                    isOnRing ? .ring(context: header.context, index: header.ringIndex) : .device
+                let deliver: @Sendable (Data) -> Void = { log.take(number, header, isFenced ? timeline : nil, $0) }
                 do {
                     let decoded = try GPURequest(Data(bytes))
                     var backing: [GPUMemoryRegion]?
@@ -267,19 +270,26 @@ enum VirglFuzz {
 
     // What came back, in order.
     final class DeliveryLog: @unchecked Sendable {
-        // Used on the one thread the target runs on.
-        private var lastFenced = 0
+        enum Timeline: Hashable {
+            case device
+            case ring(context: UInt32, index: UInt8)
+        }
 
-        func take(_ number: Int, _ header: GPURequest.Header, _ isFenced: Bool, _ reply: Data) {
+        // Used on the one thread the target runs on.
+        private var lastFenced: [Timeline: Int] = [:]
+
+        // `timeline` is nil for a request without a fence.
+        func take(_ number: Int, _ header: GPURequest.Header, _ timeline: Timeline?, _ reply: Data) {
             precondition(reply.count >= GPURequest.Header.size, "virtio-gpu-virgl: a reply shorter than a header")
             let replied = GPURequest.Header(reply)
             if replied.isFenced {
                 precondition(
-                    isFenced && replied.fence == header.fence, "virtio-gpu-virgl: a reply claimed another fence")
+                    timeline != nil && replied.fence == header.fence, "virtio-gpu-virgl: a reply claimed another fence")
             }
-            guard isFenced else { return }
-            precondition(number > lastFenced, "virtio-gpu-virgl: fenced replies out of order")
-            lastFenced = number
+            guard let timeline else { return }
+            precondition(replied.isFenced, "virtio-gpu-virgl: a reply left the guest's fence out")
+            precondition(number > lastFenced[timeline, default: 0], "virtio-gpu-virgl: fenced replies out of order")
+            lastFenced[timeline] = number
         }
     }
 

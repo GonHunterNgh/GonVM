@@ -88,6 +88,17 @@ import Testing
         }
     }
 
+    @Test func allowsBisonsParserInKosmicKrisp() throws {
+        try policy.check(
+            Self.document(
+                "MIT AND BSD-3-Clause AND BSD-2-Clause AND BSL-1.0 AND (Apache-2.0 OR CC0-1.0) AND "
+                    + "(GPL-3.0-or-later WITH Bison-exception-2.2)",
+                .dynamicLink))
+        #expect(throws: ThirdPartyError.self) {
+            try policy.check(Self.document("MIT AND GPL-3.0-or-later", .dynamicLink))
+        }
+    }
+
     @Test func allowsLLVMsLegacyAndSupportTerms() throws {
         try policy.check(
             Self.document(

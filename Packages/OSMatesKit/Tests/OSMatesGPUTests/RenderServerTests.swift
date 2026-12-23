@@ -2,9 +2,11 @@ import Darwin
 import Foundation
 import Metal
 import OSLog
+import OSMatesPlatform
 import OSMatesTesting
-import OSMatesVirgl
 import Testing
+
+@testable import OSMatesVirgl
 
 // The render server's process: what crosses into it, its process group and its end.
 @Suite(.timeLimit(.minutes(1)))
@@ -28,15 +30,20 @@ struct RenderServerTests {
     @Test func liesInTheBundle() {
         let server = RenderServer.inBundle(
             URL(filePath: "/Applications/OSMates.app/Contents/Helpers/OSMatesWorker.app"))
-        #expect(server.executable.path.hasSuffix("OSMatesWorker.app/Contents/Helpers/virgl_render_server"))
-        #expect(server.driverManifest.path.hasSuffix("Contents/Resources/vulkan/icd.d/kosmickrisp_icd.json"))
+        let contents = "OSMatesWorker.app/Contents/Helpers/RenderServer.app/Contents"
+        #expect(server.executable.path.hasSuffix("\(contents)/MacOS/virgl_render_server"))
+        #expect(server.slots.count == 16)
+        #expect(server.slots.first?.path.hasSuffix("\(contents)/MacOS/slot-1") == true)
+        #expect(server.slots.last?.path.hasSuffix("\(contents)/MacOS/slot-16") == true)
+        #expect(server.driverManifest.path.hasSuffix("\(contents)/Resources/kosmickrisp_icd.json"))
     }
 
-    // DXMT sits beside the Vulkan loader in the bundle's Frameworks, where the server's rpath finds it by name.
+    // DXMT sits beside the Vulkan loader in the server's Frameworks, where the server's rpath finds it by name.
     @Test func runsDirect3DOnlyWhereTheBundleHasDXMT() throws {
         let bundle = FileManager.default.temporaryDirectory.appending(path: "osmates-dxmt-\(UUID().uuidString)")
         #expect(RenderServer.inBundle(bundle).direct3D == nil)
-        let library = bundle.appending(path: "Contents/Frameworks/libdxmt-native.dylib")
+        let library = bundle.appending(
+            path: "Contents/Helpers/RenderServer.app/Contents/Frameworks/libdxmt-native.dylib")
         try FileManager.default.createDirectory(
             at: library.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data().write(to: library)
@@ -231,21 +238,34 @@ struct RenderServerTests {
     }
 
     @Test func namesWhatKeepsVenusOff() throws {
-        let server = try StandIn.server(script: "exit 0")
-        let missing = RenderServer(executable: server.executable, driverManifest: server.driverManifest)
-        try FileManager.default.removeItem(at: missing.driverManifest)
-        #expect(missing.unavailability() == "the Vulkan driver is missing")
-        let noServer = RenderServer(
-            executable: server.executable.appending(path: "nothing"), driverManifest: server.driverManifest)
-        #expect(noServer.unavailability() == "the render server is missing")
-        let ready = try StandIn.server(script: "exit 0")
-        #expect(ready.unavailability(device: nil) == "the Mac's GPU has no Metal 4")
+        let bundle = FileManager.default.temporaryDirectory.appending(path: "osmates-off-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: bundle) }
+        let server = try RenderServerBundle.make(in: bundle)
+        #expect(server.unavailability(device: nil) == "the Mac's GPU has no Metal 4")
         if let device = MTLCreateSystemDefaultDevice(), device.supportsFamily(.metal4) {
-            #expect(ready.unavailability(device: device) == nil)
+            #expect(server.unavailability(device: device) == nil)
         }
+        var missing = server
+        missing.driverManifest = bundle.appending(path: "nothing")
+        #expect(missing.unavailability() == "the Vulkan driver is missing")
+        missing = server
+        missing.executable = bundle.appending(path: "nothing")
+        #expect(missing.unavailability() == "the render server is missing")
+        missing = server
+        missing.slots[7] = bundle.appending(path: "nothing")
+        #expect(missing.unavailability() == "the render server is missing")
+
+        // A build that signs neither program for App Sandbox, or one of them, runs without it.
+        let unconfined = "the render server is not signed for App Sandbox"
+        #expect(try StandIn.server(script: "exit 0").unavailability() == unconfined)
+        try RenderServerBundle.sign(server.executable, entitlements: "Slot")
+        #expect(server.unavailability() == unconfined, "a server that inherits no sandbox")
+        try RenderServerBundle.sign(server.executable, entitlements: "Server")
+        try RenderServerBundle.sign(server.slots[15])
+        #expect(server.unavailability() == unconfined, "a slot without one")
     }
 
-    // Only the socket and three variables cross, none of the worker's descriptors or environment. The stand-in reports
+    // Only the socket and the server's own variables cross, none of the worker's descriptors or environment. The stand-in reports
     // through the socket, read as it comes, not through files a throttled process writes late.
     @Test func startsWithNothingOfTheWorkers() async throws {
         let server = try StandIn.server(
@@ -284,6 +304,10 @@ struct RenderServerTests {
         #expect(environment["VK_DRIVER_FILES"] == server.driverManifest.path)
         #expect(environment["VK_LOADER_LAYERS_DISABLE"] == "~all~")
         #expect(environment["RENDER_SERVER_EXEC_PATH"] == server.executable.path)
+        #expect(environment["VKR_PIPELINE_CACHE_KEY"] == nil, "no key, so Venus starts every pipeline cache empty")
+        let bundle = server.driverManifest.deletingLastPathComponent().path
+        #expect(environment["XDG_CONFIG_HOME"] == bundle && environment["XDG_DATA_HOME"] == bundle)
+        #expect(environment["DXMT_CONFIG_FILE"] == "\(bundle)/dxmt.conf" && environment["DXMT_LOG_PATH"] == "none")
         for name in ["OSMATES_RENDER_SERVER_CANARY", "HOME", "TMPDIR", "USER"] {
             #expect(environment[name] == nil, "\(name)")
         }
@@ -311,19 +335,58 @@ struct RenderServerTests {
         #expect(getpgid(child) == process.pid, "its child is in its group")
         #expect(!process.hasEnded)
         process.stop()
-        #expect(process.hasEnded && Self.isGone(process.pid))
+        #expect(process.hasEnded)
+        #expect(Self.waitUntil { Self.isGone(process.pid) }, "ended and reaped")
         #expect(Self.waitUntil { Self.isGone(child) }, "the child went with it")
         var byte: UInt8 = 0
         #expect(recv(socket, &byte, 1, 0) == 0, "the server's end closed")
         process.stop()
     }
 
+    // A context a guest took over can leave the group and end the server, and goes with the machine all the same.
+    @Test func endsAContextThatLeftTheGroup() async throws {
+        let server = try StandIn.server(
+            script: #"""
+                exec /usr/bin/perl -MPOSIX -e '
+                    open(my $socket, "+<&=", $ARGV[0]); select($socket); $| = 1;
+                    if (my $child = fork) { print "$child\n"; waitpid($child, 0); exit }
+                    <$socket>; POSIX::setsid(); print "left\n"; sleep(600);
+                ' "$2"
+                """#)
+        let (process, socket) = try RenderServerProcess.launch(server)
+        defer {
+            process.stop()
+            close(socket)
+        }
+        let peer = LoopbackPeer(borrowing: socket)
+        func line() async throws -> String {
+            var line = ""
+            while !line.hasSuffix("\n") {
+                let read = try await peer.read(within: Self.standInWait)
+                try #require(!read.isEmpty, "the stand-in ended")
+                line += String(decoding: read, as: UTF8.self)
+            }
+            return line.trimmingCharacters(in: .newlines)
+        }
+        let context = try #require(pid_t(try await line()))
+        #expect(process.holdContexts())
+        #expect(send(socket, "go\n", 3, 0) == 3)
+        #expect(try await line() == "left")
+        #expect(getpgid(context) == context, "out of the server's group")
+        kill(process.pid, SIGKILL)
+        #expect(Self.waitUntil { process.hasEnded })
+        #expect(!process.holdContexts(), "a server that ended has no group to look in")
+        #expect(!Self.isGone(context))
+        process.stop()
+        #expect(Self.waitUntil { Self.isGone(context) }, "the context went with the machine")
+    }
+
     @Test func noticesAServerThatEnds() throws {
         let (process, socket) = try RenderServerProcess.launch(try StandIn.server(script: "exit 3"))
         defer { close(socket) }
         #expect(Self.waitUntil { process.hasEnded })
-        #expect(Self.isGone(process.pid), "reaped")
-        #expect(process.endedByItself == 3 << 8, "waitpid's status of exit 3")
+        #expect(Self.waitUntil { Self.isGone(process.pid) }, "reaped")
+        #expect(process.endedByItself)
         process.stop()
     }
 
@@ -333,24 +396,15 @@ struct RenderServerTests {
             try StandIn.server(script: #"/bin/cat <&"$2" > /dev/null; exit 255"#))
         process.willStop()
         close(socket)
-        #expect(Self.waitUntil { Self.hasExited(process.pid) }, "the server exits once its socket closes")
-        usleep(200_000)
-        #expect(process.endedByItself == nil)
-        #expect(!Self.isGone(process.pid), "left for stop to reap")
+        #expect(Self.waitUntil { Self.isGone(process.pid) }, "the server exits once its socket closes")
+        #expect(!process.endedByItself)
         process.stop()
-        #expect(Self.isGone(process.pid))
-    }
-
-    // Exited and not reaped yet.
-    static func hasExited(_ pid: pid_t) -> Bool {
-        var info = siginfo_t()
-        return waitid(P_PID, id_t(pid), &info, WEXITED | WNOHANG | WNOWAIT) == 0 && info.si_pid == pid
     }
 
     @Test func refusesAMissingServer() throws {
         let server = try StandIn.server(script: "exit 0")
-        try FileManager.default.removeItem(at: server.executable)
-        #expect(throws: RenderServerError.self) { _ = try RenderServerProcess.launch(server) }
+        try FileManager.default.removeItem(at: server.slots[0])
+        #expect(throws: RenderServerError.self) { _ = try server.launch() }
     }
 }
 
@@ -391,6 +445,29 @@ enum DXMTLibrary {
     }
 }
 
+// Holds a process still, as a context that doesn't answer, and ends it with this object or with a run that is cut off,
+// whose pipe closes.
+final class StoppedProcess {
+    private let holder = Process()
+    private let end = Pipe()
+
+    init(_ process: pid_t) throws {
+        let stopped = Pipe()
+        holder.executableURL = URL(filePath: "/bin/sh")
+        holder.arguments = ["-c", "kill -STOP $0; echo; read line; kill -KILL $0", String(process)]
+        holder.standardInput = end
+        holder.standardOutput = stopped
+        holder.standardError = FileHandle.nullDevice
+        try holder.run()
+        _ = try stopped.fileHandleForReading.read(upToCount: 1)
+    }
+
+    deinit {
+        try? end.fileHandleForWriting.close()
+        holder.waitUntilExit()
+    }
+}
+
 // Scripts in the render server's place, which take its arguments and environment and do what a test says.
 enum StandIn {
     static func server(script: String) throws -> RenderServer {
@@ -400,8 +477,10 @@ enum StandIn {
             try FileManager.default.createDirectory(
                 at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         }
-        try Data("#!/bin/sh\n\(script)\n".utf8).write(to: server.executable)
-        chmod(server.executable.path, 0o755)
+        for program in [server.executable] + server.slots {
+            try Data("#!/bin/sh\n\(script)\n".utf8).write(to: program)
+            chmod(program.path, 0o755)
+        }
         try Data("{}".utf8).write(to: server.driverManifest)
         return server
     }

@@ -496,7 +496,7 @@ import Testing
         #expect(replies.withLock { $0.map(R.fence) } == [1, 2, 3])
     }
 
-    // A fenced request that fails, or comes undecoded, still waits for the fences before it.
+    // A fenced request that fails, comes undecoded or gets no fence of the renderer's waits for the fences before it.
     @Test func refusalsKeepTheirPlaceAmongFences() {
         let device = makeDevice()
         send(device, R.contextCreate(1))
@@ -511,8 +511,11 @@ import Testing
         #expect(replies.withLock { $0.isEmpty })
         renderer.signal(3)
         let delivered = replies.withLock { $0 }
-        #expect(delivered.map(R.fence) == [1, 2, 3, nil], "the last claims no fence the renderer did not make")
-        #expect(delivered.map(R.type) == [0x1100, 0x1203, 0x1200, 0x1200])
+        #expect(delivered.map(R.fence) == [1, 2, 3, 4])
+        #expect(delivered.map(R.type) == [0x1100, 0x1203, 0x1200, 0x1100])
+        send(device, R.submit(1, [0], fence: 5))
+        #expect(replies.withLock { $0.map(R.fence) } == [1, 2, 3, 4, 5], "nothing before it")
+        #expect(!device.isWaitingForFences)
     }
 
     // MARK: - Reset
@@ -585,6 +588,36 @@ import Testing
         #expect(woken.wait(timeout: .now() + 5) == .success, "the new descriptor wakes the thread")
     }
 
+    @Test func fenceWatchReadsABoundedAmountPerWake() throws {
+        var ends: [Int32] = [0, 0]
+        try #require(pipe(&ends) == 0)
+        defer {
+            for end in ends {
+                close(end)
+            }
+        }
+        try #require(fcntl(ends[0], F_SETFL, O_NONBLOCK) == 0)
+        let written = [UInt8](repeating: 1, count: 4096)
+        #expect(write(ends[1], written, written.count) == written.count)
+        let left = Mutex<[Int64]>([])
+        let woken = DispatchSemaphore(value: 0)
+        let readEnd = ends[0]
+        let watch = FenceWatch(descriptor: readEnd, queue: DispatchQueue(label: "test.fence-flood")) {
+            // A pipe's size on macOS is what is left to read in it.
+            var status = stat()
+            _ = fstat(readEnd, &status)
+            left.withLock { $0.append(status.st_size) }
+            woken.signal()
+        }
+        defer { watch.cancel() }
+        #expect(woken.wait(timeout: .now() + 5) == .success)
+        let first = try #require(left.withLock { $0.first })
+        #expect(Int(first) == written.count - FenceWatch.readsPerWake * 32, "one wake reads 16 times 32 bytes")
+        while left.withLock({ $0.last }) != 0 {
+            #expect(woken.wait(timeout: .now() + 5) == .success, "the source fires again while bytes are left")
+        }
+    }
+
     @Test func reportsUnwatchedFencesOnlyWhenNoDescriptorWatchCoversThem() throws {
         var ends: [Int32] = [0, 0]
         try #require(pipe(&ends) == 0)
@@ -607,7 +640,7 @@ import Testing
         send(watched, R.contextCreate(1))
         send(watched, R.submit(1, [0], fence: 2))
         #expect(watched.counters.pendingFences == 1)
-        #expect(!watched.hasUnwatchedFences && !watched.isWaitingForFences)
+        #expect(!watched.hasUnwatchedFences && watched.isWaitingForFences)
         renderer.signal(2)
         #expect(watched.counters.pendingFences == 0)
     }

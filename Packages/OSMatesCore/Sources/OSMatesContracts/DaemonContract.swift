@@ -169,6 +169,8 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     // to the machine's listener from `sourcePort` (ADR-0160).
     case credentialRoutes(gateway: IPAddress, worker: Int32, machine: VirtualMachineID)
     case admitCredentialFlow(sourcePort: UInt16, host: CredentialHost, worker: Int32, machine: VirtualMachineID)
+    // The render server of the machine's run, which osmatesd starts (ADR-0254).
+    case startRenderServer(worker: Int32, machine: VirtualMachineID)
     // A view osmatesd opened ended in the worker, which the trail records by its device (ADR-0174).
     case remoteViewEnded(UUID, RemoteViewEnd, worker: Int32, machine: VirtualMachineID)
     // The guest's apps, an icon osmatesd asked for, and a launcher to open, from the machine's worker (ADR-0249 points
@@ -359,7 +361,8 @@ public indirect enum DaemonRequest: Codable, Equatable, Sendable {
     public var allowedCallers: Set<DaemonCaller> {
         switch self {
         case .checkIn, .rejoin, .report, .reportProgress, .reportStep, .reportSetUp, .record, .guestAsks,
-            .credentialRoutes, .admitCredentialFlow, .remoteViewEnded, .launcherApps, .launcherIcon, .openLauncher:
+            .credentialRoutes, .admitCredentialFlow, .startRenderServer, .remoteViewEnded, .launcherApps,
+            .launcherIcon, .openLauncher:
             [.worker]
         // Only through the helper, as the device it names (ADR-0174).
         case .openRemoteView, .sessionUndo:
@@ -550,6 +553,8 @@ public enum DaemonReply: Codable, Equatable, Sendable {
     case credential(CredentialSummary)
     case credentialTrust(GuestTrustState)
     case credentialRoutes(CredentialRoutes?)
+    // Its socket travels as the reply's attachment.
+    case renderServer(RenderServerIdentifier)
     case edition(Entitlement)
     case managedPolicy(ManagedPolicy)
     case account(AccountStatus)

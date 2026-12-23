@@ -1,0 +1,3 @@
+#!/bin/sh
+# 7-Zip's `b` for the benchmark's test: prints the fixture's report.
+cat "$(dirname "$(readlink -f "$0")")/../benchmark-fixtures/7zip-b.txt"

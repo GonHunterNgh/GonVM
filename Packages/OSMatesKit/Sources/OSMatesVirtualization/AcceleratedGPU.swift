@@ -122,6 +122,7 @@ public final class AcceleratedGPU: NSObject, AcceleratedDisplay, VZCustomVirtioD
 
     // Another GPU in the process waits for this, as virglrenderer keeps its state in the process; never on `queue`.
     public func stop() {
+        gpu.endProcesses()
         transport.queue.sync {
             transport.stop()
             driverRuns = false

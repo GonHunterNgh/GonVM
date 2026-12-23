@@ -11,8 +11,10 @@
 #   Secure Boot code the Windows suite's firmware-update step puts in a machine before it updates it (ADR-0172). 5 MB.
 # - bench: fio 3.43 (GPLv2) and iperf3 3.22 (BSD-3-Clause) for macOS on Apple silicon, built from their release
 #   tarballs: the benchmark runs them in a macOS guest, and iperf3 as the Mac's server (ADR-0171).
+# - 7zip: 7-Zip 26.06 (LGPL-2.1 with unRAR and BSD parts) as Igor Pavlov builds it, for macOS, Linux on arm64 and
+#   Windows on Arm: the benchmark runs `7zz b` on the Mac and in each guest (ADR-0171).
 # Downloaded for the tests only, never committed or put in the app.
-# Usage: scripts/test/fetch-test-tools.sh <folder> fio|windows-update|alsa|webview2|edk2|bench
+# Usage: scripts/test/fetch-test-tools.sh <folder> fio|windows-update|alsa|webview2|edk2|bench|7zip
 set -eu
 output=$1
 tool=$2
@@ -104,8 +106,24 @@ bench)
     install -m 0755 "$build/iperf-3.22/src/iperf3" "$output/bench/macos/iperf3"
     rm -rf "$build"
     ;;
+7zip)
+    releases=https://github.com/ip7z/7zip/releases/download/26.06
+    sources="$output/bench/sources"
+    fetch "$releases/7z2606-mac.tar.xz" "$sources/7z2606-mac.tar.xz" \
+        b6f17920b4240940461dac8ef4009891881ac44d2a5ead625ede2ec8472185dd
+    fetch "$releases/7z2606-linux-arm64.tar.xz" "$sources/7z2606-linux-arm64.tar.xz" \
+        edcc408aacce77da5223728f2eceb5e9f6dc713b8a9df934ad21e2a7f7560627
+    fetch "$releases/7z2606-arm64.exe" "$output/bench/windows/7z2606-arm64.exe" \
+        036a00d478ef81f4b4b85fb37b0f934d558341f3f51aa7d36d2a26454740e625
+    mkdir -p "$output/bench/macos" "$output/bench/linux"
+    tar -xJOf "$sources/7z2606-mac.tar.xz" 7zz >"$output/bench/macos/7zz.download"
+    tar -xJOf "$sources/7z2606-linux-arm64.tar.xz" 7zz >"$output/bench/linux/7zz.download"
+    chmod 755 "$output/bench/macos/7zz.download" "$output/bench/linux/7zz.download"
+    mv "$output/bench/macos/7zz.download" "$output/bench/macos/7zz"
+    mv "$output/bench/linux/7zz.download" "$output/bench/linux/7zz"
+    ;;
 *)
-    echo "usage: $0 <folder> fio|windows-update|alsa|webview2|edk2|bench" >&2
+    echo "usage: $0 <folder> fio|windows-update|alsa|webview2|edk2|bench|7zip" >&2
     exit 2
     ;;
 esac

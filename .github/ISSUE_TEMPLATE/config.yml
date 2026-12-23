@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
   - name: Question
-    url: https://github.com/osmates/osmates/discussions/categories/q-a
-    about: Ask how to do something in Q&A. Search there first.
+    url: https://github.com/GonHunterNgh/GonVM/issues
+    about: Ask how to do something or propose ideas in Issues. Search there first.
   - name: Security report
     url: https://github.com/GonHunterNgh/GonVM/security/policy
     about: Report vulnerabilities privately via GitHub Security Advisories or Nguyenthoai.tech@gmail.com. Don't open a public issue for it.
-  - name: User guide
-    url: https://osmates.com/docs
-    about: The app, the osmates command and MCP.
+  - name: Documentation
+    url: https://github.com/GonHunterNgh/GonVM#readme
+    about: Setup, stealth AI mode, MCP tools, and local builds.

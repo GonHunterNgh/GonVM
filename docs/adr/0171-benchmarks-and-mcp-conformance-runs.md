@@ -107,3 +107,24 @@ date: 2026-11-10
   groups' numbers. A machine without a display gets a `screenshot` row without a value, with the reason. With such a
   clone, `make mcp-conformance` skips `screen_capture` and lists it under `skipped` with the reason, neither passed nor
   failed. A release run of either uses a source machine with a display.
+- 2026-12-16, the numbers page: Windows and the cost of a machine for an agent. Each sample row has `load`, the Mac's
+  1-minute load average when it was taken, and `summary.json` gives each metric's `loadMin` and `loadMax`: the Mac that
+  measures is shared. Four groups join:
+  - `agent`: `clone-to-exec`, from `osmates vm clone` of the source through `vm start` of the clone to the output of
+    `vm exec` of the first program, tried every second, a new clone each time, 5 times. `run` stays the time of
+    `osmates run`.
+  - `boot` adds `boot-to-desktop`: after each start, `vm exec --desktop` of the first program is tried every second
+    until it runs as the user signed in at the screen. Windows signs in by itself only at its first start (the answer
+    file's `LogonCount` is 1), so on Windows `vm sign-in` types the password first, as a person would. A machine
+    without a display gets a row without a value. A desktop that never comes fails the run, and the other groups
+    still measure.
+  - `size`: `disk-allocated`, the source's `space.bundle.allocated` from `vm info`, once.
+  - `cpu`: 7-Zip 26.06's `b`, with `-mmt1` and with `-mmt<n>` for the guest's n CPUs, 5 times each, on the Mac before
+    the clone starts and then in the guest. The value is the total rating in MIPS. `make` fetches Igor Pavlov's builds
+    for macOS, Linux on arm64 and Windows on Arm by their SHA-256; Windows installs its build with `/S`.
+  `idle-cpu` and `idle-memory` no longer come from `vm info`, which reads only the worker. They sum the processes
+  that started with the clone's last start and run OSMates' worker bundle, or Apple's
+  `com.apple.Virtualization.VirtualMachine`: the CPU time `ps` gives over each interval, and `footprint`'s
+  `phys_footprint`. So a machine on Apple Virtualization and the render server of a 3D machine count too. `--commit`
+  names the commit of an app built elsewhere, such as a release, for runs that measure it in place of `make
+  benchmark`'s build.

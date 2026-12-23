@@ -269,6 +269,8 @@ public actor VirtualMachineSupervisor {
     // The library's networks with fixed addresses; nil leaves machines without them (ADR-0148 point 8, amended).
     let networkRecords: (any NetworkRecordStore)?
     let launcher: any WorkerLauncher
+    // Nil leaves machines without Vulkan and Direct3D (ADR-0254).
+    let renderServers: (any RenderServerLauncher)?
     let library: MachineLibrary
     // The person's credentials, which grants name; nil leaves machines without them (ADR-0160).
     let credentials: CredentialLibrary?
@@ -370,6 +372,8 @@ public actor VirtualMachineSupervisor {
     // Agents' leases, which outlive a stop in memory and a restart through the workers (ADR-0077 point 9).
     var leases = LeaseBook()
     var leaseWatch: Task<Void, Never>?
+    // The machines whose agent made no call for `MachineLease.agentIdle`, as their workers last heard.
+    var idleLeaseMachines: Set<VirtualMachineID> = []
     // The sessions whose process is watched, with the machines they took a snapshot of.
     var sessionMachines: [AgentSessionID: Set<VirtualMachineID>] = [:]
     var keepRemote: (@Sendable (RemoteSessionID, String) async -> Void)?
@@ -482,8 +486,10 @@ public actor VirtualMachineSupervisor {
         policy: OrganizationPolicy = .unmanaged,
         networkRecords: (any NetworkRecordStore)? = nil,
         releases: ReleaseCheck? = nil,
-        autoCompactPreference: @escaping @Sendable () -> Bool = { VirtualMachineSupervisor.sharedAutoCompactOnStop() }
+        autoCompactPreference: @escaping @Sendable () -> Bool = { VirtualMachineSupervisor.sharedAutoCompactOnStop() },
+        renderServers: (any RenderServerLauncher)? = nil
     ) {
+        self.renderServers = renderServers
         self.networkRecords = networkRecords
         self.releases = releases
         self.editions = editions
@@ -965,6 +971,7 @@ public actor VirtualMachineSupervisor {
         }
         try await library.delete(machine)
         await launchers?.machineDeleted(machine.id, name: machine.name)
+        await discardRenderCaches(of: machine.id, deleted: true)
         records[machine.id] = nil
         thumbnails[machine.id] = nil
         // An imported machine's identifier comes back when it is imported again (ADR-0117).

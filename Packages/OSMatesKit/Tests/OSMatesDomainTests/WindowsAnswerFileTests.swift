@@ -145,8 +145,8 @@ import Testing
                     "viofs\\viofs.inf", "pnputil.exe /add-driver %d:\\viofs\\viofs.inf /install", "viofs",
                     codes: Self.pnputil),
                 Self.onItsDisc(
-                    "winfsp\\winfsp-2.1.25156.msi",
-                    "start \"\" /wait msiexec.exe /i %d:\\winfsp\\winfsp-2.1.25156.msi /qn /norestart", "winfsp",
+                    "winfsp\\winfsp-2.2.26323.msi",
+                    "start \"\" /wait msiexec.exe /i %d:\\winfsp\\winfsp-2.2.26323.msi /qn /norestart", "winfsp",
                     codes: [0, 1638, 1641, 3010]),
                 Self.step(
                     "if not exist \"C:\\Program Files\\OSMates\" mkdir \"C:\\Program Files\\OSMates\"", "virtiofs"),

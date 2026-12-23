@@ -139,6 +139,32 @@ import Testing
         #expect(leaseWatch.sleepers == 1, "the watch still sleeps: no sweep came between")
     }
 
+    // An agent that holds the lease but stopped calling lets the worker rest the machine; its next call wakes it.
+    @Test func aLeaseWithoutCallsForAMinuteTellsTheWorkerItIsIdle() async throws {
+        let machine = try await mac(sound: nil)
+        let control = FakeMachineControl()
+        _ = try await start(machine, control: control)
+        let holder = holder()
+        _ = try await supervisor.takeControl(of: machine.id, for: holder)
+        try await eventually(timeout: .seconds(20)) { leaseWatch.sleepers == 1 }
+
+        // Leases are taken and renewed at the Mac's time; the watch reads the test's.
+        leaseTime.withLock { $0 = Date.now.addingTimeInterval(MachineLease.agentIdle + 1) }
+        leaseWatch.advance(by: .seconds(1))
+        try await eventually(timeout: .seconds(20)) {
+            control.shownControls.last??.idleSince != nil
+        }
+        #expect(control.shownControls.last??.isActivelyDriving == false)
+
+        _ = try await supervisor.takeControl(of: machine.id, for: holder)
+        leaseTime.withLock { $0 = .now }
+        try await eventually(timeout: .seconds(20)) { leaseWatch.sleepers == 1 }
+        leaseWatch.advance(by: .seconds(1))
+        try await eventually(timeout: .seconds(20)) {
+            control.shownControls.last??.isActivelyDriving == true
+        }
+    }
+
     // A worker that does not answer leaves `vm info` the run's streams, which still record (ADR-0144 point 9).
     @Test func infoWithoutTheWorkersAnswerKeepsTheRunsMicrophone() async throws {
         let mac = try await mac()

@@ -25,6 +25,32 @@ import Testing
         #expect(lease.lease.expiresAt == minutes(30))
     }
 
+    // A lease whose holder has made no call for a minute lets the machine rest; a call or a pause ends that.
+    @Test func aLeaseUnusedForAMinuteIsIdle() throws {
+        var book = LeaseBook()
+        _ = try book.acquire(machine, by: first, at: start)
+        let lease = try #require(book.lease(of: machine))
+        #expect(!lease.isIdle(at: start.addingTimeInterval(59)))
+        #expect(lease.isIdle(at: start.addingTimeInterval(60)))
+
+        book.renew(machine, by: first.session, at: start.addingTimeInterval(90))
+        #expect(try #require(book.lease(of: machine)).isIdle(at: start.addingTimeInterval(120)) == false)
+
+        _ = book.pause(machine, at: start.addingTimeInterval(200))
+        #expect(try #require(book.lease(of: machine)).isIdle(at: start.addingTimeInterval(400)) == false)
+    }
+
+    // A worker of an older osmatesd sends no idle mark, which reads as driving.
+    @Test func aControlStateWithoutItsIdleMarkDecodes() throws {
+        let state = ControlState(MachineLease(machine: machine, holder: first, acquiredAt: start))
+        var object = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as? [String: Any])
+        object["idleSince"] = nil
+        let decoded = try JSONDecoder().decode(ControlState.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(decoded.idleSince == nil)
+        #expect(decoded == state)
+    }
+
     @Test func refusesAnotherSessionNamingTheHolder() throws {
         var book = LeaseBook()
         _ = try book.acquire(machine, by: first, at: start)

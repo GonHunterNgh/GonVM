@@ -25,9 +25,10 @@ explains.
 
 ## Set up and build
 
-To build and test the app, you need an Apple silicon Mac with macOS 27, Xcode 27.1 or later,
-[rustup](https://rustup.rs) and Homebrew. OSMates runs on macOS 26.4 and later
-([ADR-0221](docs/adr/0221-current-and-previous-macos.md)), and every suite runs on 27. From the repository root:
+To build and install **GON VM** locally with ad-hoc signing (no paid Apple Developer certificate needed), see [Requirements & Install (Apple Silicon)](README.md#requirements--install-apple-silicon) (`make local-install` / `make local-dmg`).
+
+To run the full repository check suite, you need an Apple silicon Mac with macOS 26.4+, Xcode 27.1 or later,
+[rustup](https://rustup.rs) and Homebrew. From the repository root:
 
 ```sh
 brew install autoconf automake libtool meson ninja cmake pkgconf python@3.14 llvm spirv-llvm-translator spirv-tools
@@ -48,16 +49,12 @@ it. A build without it runs everything before OSMates 1.0, and runs as Free from
 
 ### Signing
 
-`make check` needs no signing, and `make build XCODEBUILD_FLAGS=CODE_SIGNING_ALLOWED=NO` builds every program, as CI
-does. That build can't run machines: its programs lack the virtualization and hypervisor entitlements, and only the
-OSMates team can sign the worker for now. [Signing](docs/development/setup.md#signing) says what's missing. A
-maintainer runs the signed checks your change needs, such as the [guest tests](docs/development/guest-tests.md) for
-workers, networking and the daemon.
+`make check` needs no signing, and `make local-install` builds and ad-hoc signs `/Applications/GON VM.app` using `Configs/LocalFork.xcconfig` so you can run machines locally without a paid Apple Developer account. Physical USB passthrough (`accessory-access.usb`) still requires a paid Developer ID.
 
 ## Change the SDKs or docs without a Mac
 
-The Python and TypeScript SDKs in `sdk/` and the Vagrant and Hermes integrations in `integrations/` drive OSMates
-through the `osmates` command, and their tests run against a fake of it. You don't need a Mac, Xcode, the
+The Python and TypeScript SDKs in `sdk/` and the Vagrant and Hermes integrations in `integrations/` drive GonVM
+through the `gonvm` / `osmates` command, and their tests run against a fake of it. You don't need a Mac, Xcode, the
 Accessibility permission or a guest to change them and run their tests: Linux is enough. On Windows, use WSL, since
 the tests start stand-in `osmates` scripts that Windows can't run directly.
 
@@ -73,9 +70,8 @@ Ruby each package needs, and `make test-sdk` runs all four from the repository r
 `sdk/` and `integrations/` gets CI's SDKs job on Ubuntu, along with the checks every pull request gets. The jobs that
 build and test the app skip it.
 
-The user guide lives in [osmates/docs](https://github.com/osmates/docs), which has its own checks and needs no Mac
-either. For Markdown in this repository, `scripts/check/check-links.sh` checks local links and anchors when
-[lychee](https://github.com/lycheeverse/lychee) is installed, and CI runs the other doc checks on GitHub's Macs. Leave
+For Markdown in this repository, `scripts/check/check-links.sh` checks local links and anchors when
+[lychee](https://github.com/lycheeverse/lychee) is installed, and CI runs `Docs links`, `Schemas`, and `Sign-off` on pull requests. Leave
 `docs/reference` alone: the build writes it.
 
 ## Code style and checks
@@ -104,8 +100,7 @@ script and SDK checks. `make test` runs all of them, and CI runs each in a job o
 [reference](docs/development/docs.md#generated-reference) with `make docs-reference` when a command or an MCP tool
 changes; CI fails if it differs from what the build prints.
 
-A change in behavior also needs the [user guide](https://github.com/osmates/docs) updated. Open a draft pull request in
-osmates/docs that names yours, such as `osmates/osmates#123`.
+Update [`README.md`](README.md) and [`README.vi.md`](README.vi.md) when user-facing behavior or setup steps change.
 
 ## Commits and pull requests
 
@@ -139,8 +134,7 @@ match the commit's author. Sign-off starts with the repository's publication; co
 
 - A maintainer reviews every pull request. CI on a pull request from outside the team waits for a maintainer to
   approve each run.
-- [CI](docs/development/testing.md#ci-checks) must pass. A change only in `sdk/` and `integrations/` runs the SDKs,
-  Schemas, Docs links and Sign-off checks, and any other change runs the lint, unit tests and builds as well.
+- Fast Ubuntu CI checks (`Docs links`, `Schemas`, `Sign-off`, plus `SDKs` when `sdk/`/`integrations/` change and `Agent on Linux` when `osmates-agent/` changes) must pass on every PR. Heavy macOS build/test jobs run manually via `workflow_dispatch`.
 - The reviewer may ask for changes. Push new commits to the same branch, signed off, rather than opening a new pull
   request.
 - A maintainer runs the signed and guest checks a change needs before merging it.

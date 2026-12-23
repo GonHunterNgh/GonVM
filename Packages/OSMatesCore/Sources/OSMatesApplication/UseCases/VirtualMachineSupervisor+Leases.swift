@@ -253,7 +253,9 @@ extension VirtualMachineSupervisor {
         let state = leases.lease(of: id).map { lease in
             ControlState(
                 lease, canUndo: shown?.canUndo ?? false, discardsOnReturn: keptForThePerson.contains(id),
-                recorded: shown?.recorded ?? false)
+                recorded: shown?.recorded ?? false,
+                idleSince: idleLeaseMachines.contains(id)
+                    ? lease.renewedAt.addingTimeInterval(MachineLease.agentIdle) : nil)
         }
         await queueControl(id) { try? await control.showControl(state) }.value
     }
@@ -338,9 +340,21 @@ extension VirtualMachineSupervisor {
 
     private func checkLeases() -> Bool {
         expireLeases()
+        noteIdleLeases()
         guard leases.leases.isEmpty else { return true }
         leaseWatch = nil
         return false
+    }
+
+    // A lease whose agent stopped calling lets its worker rest the machine, and its next call wakes it, within a check.
+    private func noteIdleLeases() {
+        let now = timing.leaseTime()
+        let idle = Set(leases.leases.values.filter { $0.isIdle(at: now) }.map(\.machine))
+        let changed = idle.symmetricDifference(idleLeaseMachines)
+        idleLeaseMachines = idle
+        for id in changed where leases.lease(of: id) != nil {
+            Task { await self.showControl(on: id) }
+        }
     }
 
     // MARK: Sessions

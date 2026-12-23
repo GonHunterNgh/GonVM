@@ -214,10 +214,20 @@ extension VirtualMachineToolbox {
                             + "\(DiskGrowth.spoken(disk.size)) on the Mac, from \(ImportProblem.shown(disk.from))."))
             }
             if let space = info.space {
-                let snapshots =
-                    space.snapshots.isEmpty ? "" : ", snapshots \(gibibytes(space.snapshotsTotal.allocated)) GiB of it"
-                lines.append(
-                    HostText(host: "Its bundle takes \(gibibytes(space.bundle.allocated)) GiB on the Mac\(snapshots)."))
+                // du counts a snapshot's clone of the disk again; the volume's exclusive figure does not.
+                if !space.snapshots.isEmpty, let exclusive = space.snapshotsExclusive {
+                    let total = gibibytes(space.outsideSnapshots + exclusive)
+                    lines.append(
+                        HostText(
+                            host: "Its bundle takes \(total) GiB on the Mac, snapshots \(gibibytes(exclusive)) GiB "
+                                + "of it beyond the blocks they share."))
+                } else {
+                    let snapshots =
+                        space.snapshots.isEmpty
+                        ? "" : ", snapshots \(gibibytes(space.snapshotsTotal.allocated)) GiB of it"
+                    lines.append(
+                        HostText(host: "Its bundle takes \(gibibytes(space.bundle.allocated)) GiB on the Mac\(snapshots)."))
+                }
             }
             if let job = info.diskGrowth {
                 lines.append("Its disk is growing (job \(job)); wait for it or cancel it.")
@@ -1626,6 +1636,9 @@ extension VirtualMachineToolbox {
     }
 
     func startMachine(_ arguments: [String: JSONValue], _ context: MCPCallContext) async throws -> MCPToolOutcome {
+        // Every other machine tool names its machine "vm"; vm_start takes it as well as "name".
+        var arguments = arguments
+        if arguments["name"] == nil, let vm = arguments["vm"] { arguments["name"] = vm }
         let request = try startRequest(arguments)
         // Reveal-on-finish: vm_start with open_window: true on an already-running VM reveals its window directly.
         if arguments["open_window"]?.boolValue == true, arguments["recovery"]?.boolValue != true,

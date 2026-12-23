@@ -354,18 +354,26 @@ import Testing
         #expect(device.counters.fencesCreated == 4 && device.counters.fencesCompleted == 4)
     }
 
-    // A ring past 63, a context that does not exist or a fence the renderer refused claims no fence.
-    @Test func aRingFenceItCannotMakeIsNotClaimed() {
+    // The guest waits for its fence on a ring past 63, on a context that does not exist and where the renderer refused
+    // one, which goes with the ring's fence before it.
+    @Test func answersARingFenceItCannotMake() {
         let device = makeDevice()
         send(device, R.contextCreate(1, contextInit: 2))
         clearReplies()
         send(device, R.submit(1, [0], fence: 20, ring: 64))
         send(device, R.submit(9, [0], fence: 21, ring: 0))
-        renderer.update { $0.failing = [.fence] }
+        #expect(delivered.map(R.fence) == [20, 21])
+        #expect(delivered.map(R.type) == [0x1205, 0x1204])
         send(device, R.submit(1, [0], fence: 22, ring: 0))
-        #expect(delivered.map(R.fence) == [nil, nil, nil])
-        #expect(delivered.map(R.type) == [0x1200, 0x1200, 0x1200])
-        #expect(renderer.current.submitted.isEmpty == false, "the last one's work still ran")
+        renderer.update { $0.failing = [.fence] }
+        send(device, R.submit(1, [0], fence: 23, ring: 0))
+        send(device, R.submit(1, [0], fence: 24, ring: 1))
+        #expect(delivered.map(R.fence) == [20, 21, 24], "nothing before it on ring 1")
+        renderer.signal(22, context: 1, ring: 0)
+        #expect(delivered.map(R.fence) == [20, 21, 24, 22, 23])
+        #expect(delivered.map(R.type).suffix(3) == [0x1100, 0x1100, 0x1100], "their work ran")
+        send(device, R.submit(1, [0], fence: 25, ring: 0))
+        #expect(delivered.map(R.fence).last == 25 && !device.isWaitingForFences)
         #expect(renderer.current.violations.isEmpty)
     }
 

@@ -300,14 +300,10 @@ fn watch_with(
             state.describe(&session)
         };
         let now = Instant::now();
-        if result["sequence"].as_u64() != params.after || now >= until {
+        if result["sequence"].as_u64() != params.after || now + interval >= until {
             return Ok(result);
         }
-        let sleep_for = interval.min(until.saturating_duration_since(now));
-        if sleep_for.is_zero() {
-            return Ok(result);
-        }
-        std::thread::sleep(sleep_for);
+        std::thread::sleep(interval);
         interval = (interval * 2).min(MAX_POLL);
     }
 }
