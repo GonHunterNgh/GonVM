@@ -912,7 +912,7 @@ SWIFT_EOF
         # Sandboxed RenderServer.app inside OSMatesWorker.app/Contents/Helpers (launched by osmatesd per ADR-0254/0255)
         rm -rf "$BUNDLE/Contents/Helpers/RenderServer.app"
         RS_APP="$WORKER/Contents/Helpers/RenderServer.app"
-        RS_META="$(stat -f '%m:%z' Packages/OSMatesKit/Frameworks/RenderServer/virgl_render_server Packages/OSMatesKit/Frameworks/libdxmt-native.xcframework/macos-arm64/libdxmt-native.dylib Packages/OSMatesKit/Frameworks/libvulkan.xcframework/macos-arm64/libvulkan.1.dylib Packages/OSMatesKit/Frameworks/libvulkan_kosmickrisp.xcframework/macos-arm64/libvulkan_kosmickrisp.dylib Packages/OSMatesKit/Frameworks/RenderServer/kosmickrisp_icd.json scripts/build/embed-render-server.sh Configs/RenderServer/Slot.c | tr '\n' ':')"
+        RS_META="$(stat -f '%m:%z' Packages/OSMatesKit/Frameworks/RenderServer/virgl_render_server Packages/OSMatesKit/Frameworks/libdxmt-native.xcframework/macos-arm64/libdxmt-native.dylib Packages/OSMatesKit/Frameworks/libvulkan.xcframework/macos-arm64/libvulkan.1.dylib Packages/OSMatesKit/Frameworks/libvulkan_kosmickrisp.xcframework/macos-arm64/libvulkan_kosmickrisp.dylib Packages/OSMatesKit/Frameworks/RenderServer/kosmickrisp_icd.json scripts/build/embed-render-server.sh Configs/RenderServer/Slot.c Configs/RenderServer/Info.plist Configs/RenderServer/Server.entitlements Configs/RenderServer/Slot.entitlements | tr '\n' ':')"
         if [ ! -d "$RS_APP" ] || ! stamp_matches "$STAMPS/render-server.meta" "$RS_META"; then
             echo "local-dev-build: embedding sandboxed RenderServer.app into OSMatesWorker.app..."
             sh scripts/build/embed-render-server.sh Packages/OSMatesKit/Frameworks "$RS_APP"

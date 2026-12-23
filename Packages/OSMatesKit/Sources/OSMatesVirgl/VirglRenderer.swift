@@ -123,9 +123,11 @@ public final class VirglRenderer: GPURenderer {
         guard claimed else { throw VirglRendererError.alreadyRunning }
         holdsClaim = true
         if let renderServer, let reason = renderServer.unavailability() {
+            self.launch = nil
             Self.logger.error("Venus and Direct3D are off: \(reason, privacy: .public)")
         } else {
             self.renderServer = renderServer
+            if renderServer == nil { self.launch = nil }
         }
         let direct3DLibrary = self.renderServer?.direct3D?.path
         let cookie = Unmanaged.passUnretained(self).toOpaque()
