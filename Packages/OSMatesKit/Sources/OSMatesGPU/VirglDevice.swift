@@ -513,6 +513,12 @@ final class VirglDevice {
     private func respond(
         to header: GPURequest.Header, with reply: Data?, deliver: @escaping @Sendable (Data) -> Void
     ) -> Pending {
+        let fenceFailureReply: (Data?) -> Data? = { existing in
+            // All OK response codes are below GPUResponse.unspecified; errors are at or above it.
+            guard let existing, GPURequest.Header(existing).type < GPUResponse.unspecified else { return existing }
+            self.refused(header.type, GPUResponse.unspecified)
+            return GPUReply.header(GPUResponse.unspecified, for: header)
+        }
         let entry: Pending
         switch timeline(of: header) {
         case .none:
@@ -526,18 +532,24 @@ final class VirglDevice {
             pending.append(entry)
         case .device:
             lastFence = lastFence == UInt32.max ? 1 : lastFence + 1
+            let entryReply: Data?
             if renderer.createFence(lastFence) {
                 counters.fencesCreated += 1
                 vrendWork = false
                 lastGLFence = lastFence
+                entryReply = reply
             } else {
                 rendererFailed("a fence", context: nil)
+                // Keep the guest's fence ID ordered behind prior work so the guest cannot deadlock (ADR-0193),
+                // but do not report OK for untracked async work.
+                entryReply = fenceFailureReply(reply)
             }
-            entry = Pending(fence: lastGLFence, reply: reply, header: header, deliver: deliver)
+            entry = Pending(fence: lastGLFence, reply: entryReply, header: header, deliver: deliver)
             pending.append(entry)
         case .ring(let ring):
-            entry = Pending(
-                ring: ringFence(header.fence, on: ring), reply: reply, header: header, deliver: deliver)
+            let result = ringFence(header.fence, on: ring)
+            let entryReply = result.failed ? fenceFailureReply(reply) : reply
+            entry = Pending(ring: result.fence, reply: entryReply, header: header, deliver: deliver)
             ringPending.append(entry)
         case .invalid:
             entry = Pending(reply: reply, header: header, deliver: deliver)
@@ -549,14 +561,14 @@ final class VirglDevice {
 
     // Where the renderer makes none, the one still waiting before it on the ring: the guest waits for every fence it
     // numbered, and takes one as the end of those before it.
-    private func ringFence(_ fence: UInt64, on ring: Ring) -> RingFence? {
-        guard contexts[ring.context] != nil else { return nil }
+    private func ringFence(_ fence: UInt64, on ring: Ring) -> (fence: RingFence?, failed: Bool) {
+        guard contexts[ring.context] != nil else { return (nil, false) }
         if renderer.createContextFence(fence, context: ring.context, ring: ring.index) {
             counters.fencesCreated += 1
-            return RingFence(ring: ring, fence: fence)
+            return (RingFence(ring: ring, fence: fence), false)
         }
         rendererFailed("a fence on ring \(ring.index)", context: nil)
-        return ringPending.last { $0.ring?.ring == ring && !$0.isSignaled }?.ring
+        return (ringPending.last { $0.ring?.ring == ring && !$0.isSignaled }?.ring, true)
     }
 
     func poll() {

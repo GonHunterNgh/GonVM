@@ -497,10 +497,11 @@ import Testing
     }
 
     // A fenced request that fails, comes undecoded or gets no fence of the renderer's waits for the fences before it.
-    @Test func refusalsKeepTheirPlaceAmongFences() {
+    @Test func refusalsKeepTheirPlaceAmongFences() throws {
         let device = makeDevice()
         send(device, R.contextCreate(1))
         clearReplies()
+        let refusedBefore = device.counters.refused
         send(device, R.submit(1, [0], fence: 1))
         send(device, R.create2D(0, fence: 2))
         device.refuse(GPURequest.Header(type: 0x0208, flags: 1, fence: 3), with: GPUResponse.unspecified) { reply in
@@ -512,10 +513,21 @@ import Testing
         renderer.signal(3)
         let delivered = replies.withLock { $0 }
         #expect(delivered.map(R.fence) == [1, 2, 3, 4])
-        #expect(delivered.map(R.type) == [0x1100, 0x1203, 0x1200, 0x1100])
+        #expect(delivered.map(R.type) == [0x1100, 0x1203, 0x1200, 0x1200])
         send(device, R.submit(1, [0], fence: 5))
         #expect(replies.withLock { $0.map(R.fence) } == [1, 2, 3, 4, 5], "nothing before it")
+        #expect(replies.withLock { $0.last.map(R.type) } == 0x1200, "fence failure does not claim OK")
         #expect(!device.isWaitingForFences)
+        send(device, R.create2D(0, fence: 6))
+        #expect(replies.withLock { $0.last.map(R.type) } == 0x1203, "specific refusal is preserved on fence failure")
+        #expect(device.counters.refused - refusedBefore == 5, "each refusal and converted fence failure is counted once")
+        renderer.update { $0.failing = [] }
+        send(device, R.submit(1, [0], fence: 7))
+        #expect(device.isWaitingForFences, "vrendWork stays set so the next request retries fence creation")
+        let retryFence = try #require(renderer.current.fences.last)
+        renderer.signal(retryFence)
+        #expect(replies.withLock { $0.last.map(R.fence) } == 7)
+        #expect(replies.withLock { $0.last.map(R.type) } == 0x1100)
     }
 
     // MARK: - Reset
