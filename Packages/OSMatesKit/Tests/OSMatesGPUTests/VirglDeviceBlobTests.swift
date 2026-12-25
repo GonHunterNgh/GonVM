@@ -369,11 +369,13 @@ import Testing
         send(device, R.submit(1, [0], fence: 23, ring: 0))
         send(device, R.submit(1, [0], fence: 24, ring: 1))
         #expect(delivered.map(R.fence) == [20, 21, 24], "nothing before it on ring 1")
+        #expect(delivered.map(R.type) == [0x1205, 0x1204, 0x1200])
         renderer.signal(22, context: 1, ring: 0)
         #expect(delivered.map(R.fence) == [20, 21, 24, 22, 23])
-        #expect(delivered.map(R.type).suffix(3) == [0x1100, 0x1100, 0x1100], "their work ran")
+        #expect(delivered.map(R.type).suffix(3) == [0x1200, 0x1100, 0x1200], "fence failures keep their id without claiming OK")
         send(device, R.submit(1, [0], fence: 25, ring: 0))
         #expect(delivered.map(R.fence).last == 25 && !device.isWaitingForFences)
+        #expect(delivered.map(R.type).last == 0x1200)
         #expect(renderer.current.violations.isEmpty)
     }
 

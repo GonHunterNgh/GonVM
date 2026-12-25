@@ -512,10 +512,17 @@ import Testing
         renderer.signal(3)
         let delivered = replies.withLock { $0 }
         #expect(delivered.map(R.fence) == [1, 2, 3, 4])
-        #expect(delivered.map(R.type) == [0x1100, 0x1203, 0x1200, 0x1100])
+        #expect(delivered.map(R.type) == [0x1100, 0x1203, 0x1200, 0x1200])
         send(device, R.submit(1, [0], fence: 5))
         #expect(replies.withLock { $0.map(R.fence) } == [1, 2, 3, 4, 5], "nothing before it")
+        #expect(replies.withLock { $0.last.map(R.type) } == 0x1200, "fence failure does not claim OK")
         #expect(!device.isWaitingForFences)
+        renderer.update { $0.failing = [] }
+        send(device, R.submit(1, [0], fence: 6))
+        #expect(device.isWaitingForFences, "vrendWork stays set so the next request retries fence creation")
+        renderer.signal(renderer.current.fences.last!)
+        #expect(replies.withLock { $0.last.map(R.fence) } == 6)
+        #expect(replies.withLock { $0.last.map(R.type) } == 0x1100)
     }
 
     // MARK: - Reset
