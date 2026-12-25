@@ -50,6 +50,11 @@ const SHELL_CLASSES: [&str; 4] = [
 ];
 const MENU_CLASS: &str = "#32768";
 const TIP_CLASS: &str = "tooltips_class32";
+// XAML's popups, whose windows leave room around the menu or tooltip for the shadow it draws itself.
+const XAML_POPUP_CLASSES: [&str; 2] = [
+    "Microsoft.UI.Content.PopupWindowSiteBridge",
+    "Xaml_WindowedPopupClass",
+];
 
 const WS_POPUP: u32 = 0x8000_0000;
 const WS_EX_TOPMOST: u32 = 0x0000_0008;
@@ -68,6 +73,16 @@ impl Frame {
             bottom: self.bottom.min(other.bottom),
         };
         (!frame.is_empty()).then_some(frame)
+    }
+
+    #[cfg(windows)]
+    pub fn union(&self, other: &Frame) -> Frame {
+        Frame {
+            left: self.left.min(other.left),
+            top: self.top.min(other.top),
+            right: self.right.max(other.right),
+            bottom: self.bottom.max(other.bottom),
+        }
     }
 }
 
@@ -215,6 +230,8 @@ pub struct Chained {
     pub frame: Option<Frame>,
     // GetWindowRect, with the invisible resize borders.
     pub outer: Frame,
+    // What a XAML popup draws in its window, None for any other window or while it is unknown.
+    pub content: Option<Frame>,
     pub minimized: bool,
     pub maximized: bool,
     pub cloaked: bool,
@@ -269,11 +286,19 @@ pub fn select(
             || window.cloaked
             || window.dpi == 0
             || is_shell(&window.class)
+            || is_overlay(window)
             || (!window.minimized && gpu != Some(window.monitor))
         {
             continue;
         }
-        let Some((frame, outer)) = fitted(window.frame, window.outer) else {
+        let content = window
+            .content
+            .and_then(|content| content.intersection(&window.outer));
+        let fitted = match content {
+            Some(content) => fitted(None, content),
+            None => fitted(window.frame, window.outer),
+        };
+        let Some((frame, outer)) = fitted else {
             continue;
         };
         let program = programs.get(&window.process);
@@ -330,6 +355,20 @@ fn is_shell(class: &str) -> bool {
     SHELL_CLASSES
         .iter()
         .any(|shell| shell.eq_ignore_ascii_case(class))
+}
+
+pub fn is_xaml_popup(window: &Chained) -> bool {
+    !window.cloaked && XAML_POPUP_CLASSES.contains(&window.class.as_str())
+}
+
+// A click-through window from one side of the screen to the other, as the one Windows shows its snap layouts in while a
+// window is dragged. It is mostly empty, so the Mac would show the desktop through it.
+fn is_overlay(window: &Chained) -> bool {
+    window.ex_style & WS_EX_TRANSPARENT != 0
+        && ((window.outer.left <= window.monitor.left
+            && window.outer.right >= window.monitor.right)
+            || (window.outer.top <= window.monitor.top
+                && window.outer.bottom >= window.monitor.bottom))
 }
 
 // DWM's frame inside GetWindowRect's, with at most 64 pixels of border a side; DWM's when the two disagree.
@@ -829,6 +868,48 @@ mod tests {
                 (4, rect(100, 100, 400, 400), rect(100, 100, 400, 400)),
             ]
         );
+    }
+
+    // The styles and frames Windows 11 gives its snap layouts and File Explorer's menu.
+    #[test]
+    fn a_click_through_window_across_the_screen_is_left_out_and_a_tooltip_is_not() {
+        let mut snap = window(1, 20, (0, 0, 2944, 720));
+        snap.class = "XamlExplorerHostIslandWindow".into();
+        snap.style = 0x9400_0000;
+        snap.ex_style = 0x0028_00a8;
+        snap.outer = rect(0, 0, 2944, 720);
+        let mut side = snap.clone();
+        side.handle = 2;
+        side.outer = rect(2000, 0, 2944, 1920);
+        side.frame = Some(side.outer);
+        let mut tip = snap.clone();
+        tip.handle = 3;
+        tip.outer = rect(100, 100, 300, 140);
+        tip.frame = Some(tip.outer);
+        let maximized = window(4, 10, (0, 0, 2944, 1824));
+        let windows = select_all(&[snap, side, tip, maximized]);
+        assert_eq!(windows.iter().map(|w| w.handle).collect::<Vec<_>>(), [3, 4]);
+    }
+
+    #[test]
+    fn a_xaml_popup_is_as_large_as_what_it_draws() {
+        let mut menu = window(1, 20, (1956, 951, 2316, 1445));
+        menu.class = "Microsoft.UI.Content.PopupWindowSiteBridge".into();
+        menu.outer = rect(1956, 951, 2316, 1445);
+        assert!(is_xaml_popup(&menu));
+        assert_eq!(select_all(&[menu.clone()])[0].frame, menu.outer);
+
+        menu.content = Some(rect(1978, 957, 2294, 1311));
+        let listed = &select_all(&[menu.clone()])[0];
+        assert_eq!(listed.frame, rect(1978, 957, 2294, 1311));
+        assert_eq!(listed.outer, listed.frame);
+
+        // Read before the popup moved to its place.
+        menu.content = Some(rect(0, 0, 316, 354));
+        assert_eq!(select_all(&[menu.clone()])[0].frame, menu.outer);
+        menu.cloaked = true;
+        assert!(!is_xaml_popup(&menu));
+        assert!(!is_xaml_popup(&window(2, 10, (0, 0, 10, 10))));
     }
 
     #[test]

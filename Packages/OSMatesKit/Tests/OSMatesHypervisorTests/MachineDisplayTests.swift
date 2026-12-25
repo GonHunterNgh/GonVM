@@ -161,6 +161,37 @@ import Testing
         #expect(display.size?.width == 64 && display.image()?.width == 64)
     }
 
+    // GNOME turns the screen off when it locks, long after Linux gave the ramfb up to its GPU driver.
+    @Test(.timeLimit(.minutes(1))) func aLinuxScreenThatIsOffIsBlackAtItsSize() async throws {
+        let clock = clock
+        let display = MachineDisplay(ramfb: ramfb, isBlackWhenOff: true, epoch: Self.epoch) {
+            clock.time.withLock { $0 }
+        }
+        display.attach(gpu)
+        setRamfbMode()
+        #expect(display.size?.width == 64, "the firmware's, before the GPU draws")
+        gpu.enabled.withLock { $0 = true }
+        display.gpuPresented(width: 1920, height: 1200, isDrawn: true)
+        let drawn = display.frame
+        gpu.enabled.withLock { $0 = false }
+        #expect(display.size?.width == 1920 && display.frame == drawn, "the last frame, for a second")
+        clock.advance(by: .seconds(1))
+        let off = display.frame
+        #expect(off.epoch == drawn.epoch && off.number == drawn.number + 1 && display.frame == off, "one frame")
+        #expect(display.shownFramebuffer?.isGPU == true)
+        let shot = try #require(await display.capture())
+        #expect(shot.width == 1920 && shot.height == 1200)
+        gpu.enabled.withLock { $0 = true }
+        display.gpuPresented(width: 1920, height: 1200, isDrawn: true)
+        #expect(display.size?.width == 1920)
+        gpu.enabled.withLock { $0 = false }
+        display.guestRestarted()
+        clock.advance(by: .seconds(2))
+        _ = display.size
+        clock.advance(by: .seconds(2))
+        #expect(display.size?.width == 64, "a restart shows the firmware again")
+    }
+
     // viogpudo destroys the scanout's framebuffer before it makes the one of the new mode (ADR-0044).
     @Test func keepsTheLastGPUFrameWhileTheScanoutIsReplaced() throws {
         setRamfbMode()

@@ -384,7 +384,12 @@ final class FramebufferView: NSView, NSDraggingSource, NSFilePromiseProviderDele
         sampler = Timer.scheduledTimer(withTimeInterval: Self.seconds(interval), repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.followFramebuffer()
+                // A screen that goes off wakes nobody.
+                if self.display.frame != self.shownFrame {
+                    self.refresh()
+                } else {
+                    self.followFramebuffer()
+                }
                 self.apply()
             }
         }

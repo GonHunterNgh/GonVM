@@ -208,7 +208,7 @@ public final class HypervisorMachine: RunningMachine, MachineContext, @unchecked
         let scale = spec.display?.scale ?? 1
         displays =
             ramfb.map { ramfb in
-                [MachineDisplay(ramfb: ramfb, scale: scale)]
+                [MachineDisplay(ramfb: ramfb, scale: scale, isBlackWhenOff: spec.guestSystem == .linux)]
                     + (1..<max(spec.scanouts, 1)).map { _ in MachineDisplay(ramfb: nil, scale: scale) }
             } ?? []
         let connected = Set(0..<max(spec.displays, 1))

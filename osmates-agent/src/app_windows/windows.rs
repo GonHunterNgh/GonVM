@@ -44,10 +44,11 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_SYSCOMMAND,
 };
 
+use super::popups::PopupReader;
 use super::{
     ActParams, Action, After, Answer, Chained, Display, Frame, HOOKS, Program, ROUNDED_BUILD,
-    Shortcuts, ThreadAnswers, Window, Woke, guid_text, known_folder_form, moves, placements,
-    position_flags, select, with_foreground, work_area,
+    Shortcuts, ThreadAnswers, Window, Woke, guid_text, is_xaml_popup, known_folder_form, moves,
+    placements, position_flags, select, with_foreground, work_area,
 };
 use crate::accessibility::windows::answers;
 use crate::apps::windows::{Apartment, known_folder_path, taken};
@@ -87,6 +88,8 @@ pub struct Watcher {
     shortcuts: Shortcuts,
     build: u32,
     own_integrity: u32,
+    // Started at the first XAML popup.
+    popups: Option<PopupReader>,
     _apartment: Option<Apartment>,
 }
 
@@ -123,6 +126,7 @@ impl Watcher {
                 GetCurrentProcess()
             })
             .unwrap_or(0x2000),
+            popups: None,
             _apartment: apartment,
         }
     }
@@ -174,7 +178,10 @@ impl Watcher {
             .map_err(|error| RpcError::system("cannot list the processes", &error))?;
         self.programs
             .retain(|process, program| names.get(process) == Some(&program.image));
-        let chain = chain(self.build >= ROUNDED_BUILD);
+        let mut chain = chain(self.build >= ROUNDED_BUILD);
+        if apps {
+            self.read_popups(&mut chain);
+        }
         for window in &chain {
             if let (Some(image), false) = (
                 names.get(&window.process),
@@ -192,6 +199,26 @@ impl Watcher {
             self.build,
             |handle| apps.then(|| window_app(handle)).flatten(),
         ))
+    }
+
+    fn read_popups(&mut self, chain: &mut [Chained]) {
+        let mut popups: Vec<&mut Chained> = chain
+            .iter_mut()
+            .filter(|window| is_xaml_popup(window))
+            .collect();
+        if popups.is_empty() {
+            return;
+        }
+        let reader = self.popups.get_or_insert_with(|| {
+            PopupReader::start(|| {
+                GENERATION.fetch_add(1, Ordering::Relaxed);
+            })
+        });
+        let handles: Vec<u64> = popups.iter().map(|window| window.handle).collect();
+        let contents = reader.contents(&handles);
+        for window in &mut popups {
+            window.content = contents.get(&window.handle).copied();
+        }
     }
 
     fn listed(&mut self) -> Result<Vec<Window>, RpcError> {
@@ -398,6 +425,7 @@ fn chained(handle: *mut c_void, corners: bool) -> Chained {
             title: title(handle),
             frame,
             outer: self::frame(outer),
+            content: None,
             minimized: IsIconic(handle) != 0,
             maximized: IsZoomed(handle) != 0,
             cloaked: dwm::<u32>(handle, DWMWA_CLOAKED).unwrap_or(0) != 0,

@@ -351,6 +351,11 @@ fork and exec when the worker handed it none names nothing. Each Direct3D contex
     - `879dcf20` makes `--empty` run without a socket and remove also links, folders and what a context locked, and the
       server end its contexts over the limit instead of waiting on its own pipe. `RenderServerSandboxTests` covers both
       commits.
+  - `d7699cdf` neptune: keep what a write map leaves unwritten. Unmapping copies the guest's whole slot back, but only
+    a map for reading filled the slot first, so a partial write zeroed the rest of a staging buffer or texture.
+    `tests/test_neptune_resource.c` covers a Direct3D 11 texture and a Direct3D 12 buffer.
+  - `41b67769` server: say why a context's process ended. A failed operation and an exit or signal nobody asked for are
+    warnings now, which the system log keeps.
 - Merge requests not carried: !1688 (fences through a pipe where there is no eventfd) is superseded by upstream's
   eventfd emulation (!1727), pipes that a renderer started with `VIRGL_RENDERER_THREAD_SYNC` uses. The worker starts it
   so: vrend's sync thread and the render server make a pipe readable on a fence, and the renderer's thread polls when
