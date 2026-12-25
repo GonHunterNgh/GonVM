@@ -25,31 +25,49 @@ const MAX_DEPTH: usize = 4;
 const MAX_PARTS: usize = 8;
 
 type Contents = HashMap<u64, Frame>;
+type Known = HashMap<u64, (Frame, Frame)>;
 
 pub struct PopupReader {
-    asked: Sender<(u64, Vec<u64>)>,
-    answers: Receiver<(u64, Contents)>,
+    asked: Sender<(u64, Vec<(u64, Frame)>)>,
+    answers: Receiver<(u64, Known)>,
     request: u64,
-    known: Contents,
+    known: Known,
 }
 
 impl PopupReader {
     // `late` runs once an answer comes that a list did not wait for.
     pub fn start(late: impl Fn() + Send + 'static) -> PopupReader {
-        let (asked, requests) = channel::<(u64, Vec<u64>)>();
+        let (asked, requests) = channel::<(u64, Vec<(u64, Frame)>)>();
         let (send, answers) = channel();
         std::thread::spawn(move || {
-            let Ok(reader) = Reader::new() else { return };
-            while let Ok((request, windows)) = requests.recv() {
+            let Ok(reader) = Reader::new() else {
+                eprintln!("osmates-agent: popup reader could not start UI Automation");
+                return;
+            };
+            let mut pending: Option<(u64, Vec<(u64, Frame)>)> = None;
+            loop {
+                let first = match pending.take() {
+                    Some(req) => req,
+                    None => match requests.recv() {
+                        Ok(req) => req,
+                        Err(_) => return,
+                    },
+                };
+                // Only the latest request matters; drop superseded ones so a stalled UIA thread cannot queue endlessly.
+                let (request, windows) = std::iter::from_fn(|| requests.try_recv().ok())
+                    .last()
+                    .unwrap_or(first);
                 let started = Instant::now();
                 let contents = windows
                     .into_iter()
-                    .filter_map(|window| Some((window, reader.content(window)?)))
+                    .filter_map(|(window, outer)| Some((window, (outer, reader.content(window)?))))
                     .collect();
                 if send.send((request, contents)).is_err() {
                     return;
                 }
-                if started.elapsed() >= WAIT {
+                if let Ok(newer) = requests.try_recv() {
+                    pending = Some(newer);
+                } else if started.elapsed() >= WAIT {
                     late();
                 }
             }
@@ -58,13 +76,15 @@ impl PopupReader {
             asked,
             answers,
             request: 0,
-            known: Contents::new(),
+            known: Known::new(),
         }
     }
 
-    // A popup keeps what it drew last while it closes, as its elements go before its window does.
-    pub fn contents(&mut self, windows: &[u64]) -> &Contents {
-        self.known.retain(|window, _| windows.contains(window));
+    // A popup keeps what it drew last while it closes (if its window bounds are unchanged),
+    // as its elements go before its window does.
+    pub fn contents(&mut self, windows: &[(u64, Frame)]) -> Contents {
+        self.known
+            .retain(|window, (outer, _)| windows.iter().any(|(h, o)| h == window && o == outer));
         self.request += 1;
         if self.asked.send((self.request, windows.to_vec())).is_ok() {
             let until = Instant::now() + WAIT;
@@ -72,17 +92,18 @@ impl PopupReader {
                 .answers
                 .recv_timeout(until.saturating_duration_since(Instant::now()))
             {
-                self.known.extend(
-                    contents
-                        .into_iter()
-                        .filter(|(window, _)| windows.contains(window)),
-                );
+                self.known.extend(contents.into_iter().filter(|(window, (outer, _))| {
+                    windows.iter().any(|(h, o)| h == window && o == outer)
+                }));
                 if request == self.request {
                     break;
                 }
             }
         }
-        &self.known
+        self.known
+            .iter()
+            .map(|(window, (_, content))| (*window, *content))
+            .collect()
     }
 }
 

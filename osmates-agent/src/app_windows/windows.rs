@@ -214,7 +214,7 @@ impl Watcher {
                 GENERATION.fetch_add(1, Ordering::Relaxed);
             })
         });
-        let handles: Vec<u64> = popups.iter().map(|window| window.handle).collect();
+        let handles: Vec<(u64, Frame)> = popups.iter().map(|window| (window.handle, window.outer)).collect();
         let contents = reader.contents(&handles);
         for window in &mut popups {
             window.content = contents.get(&window.handle).copied();

@@ -114,9 +114,10 @@ final class MachineDisplay: Sendable {
         var epoch: DisplayEpoch
         var noted: (width: Int, height: Int)?
         var epochStarts: UInt64 = 0
-        // Whether the guest's screen is off, and how many times it went off, each a frame.
+        // Whether the guest's screen is off, how many times it went off, and its cached black frame.
         var isOff = false
         var turnedOff: UInt64 = 0
+        var blackImage: (width: Int, height: Int, image: CGImage)?
         // The GPU drew in this boot, since when the ramfb shows, and the source last reported (ADR-0114).
         var drewThisBoot = false
         var firmwareSince: ContinuousClock.Instant?
@@ -281,11 +282,19 @@ final class MachineDisplay: Sendable {
         var showsGPU: Bool
         var scale: Int
         var ramfb: Ramfb.Mode?
+        var drewThisBoot: Bool?
+        var lastWidth: Int?
+        var lastHeight: Int?
     }
 
     var saved: SavedState {
-        let (showsGPU, scale) = state.withLock { ($0.showsGPU, $0.scale) }
-        return SavedState(showsGPU: showsGPU, scale: scale, ramfb: ramfb?.mode)
+        let (showsGPU, scale, drewThisBoot, lastSize) = state.withLock {
+            ($0.showsGPU, $0.scale, $0.drewThisBoot, $0.lastSize)
+        }
+        return SavedState(
+            showsGPU: showsGPU, scale: scale, ramfb: ramfb?.mode,
+            drewThisBoot: drewThisBoot ? true : nil,
+            lastWidth: lastSize?.width, lastHeight: lastSize?.height)
     }
 
     func restore(_ saved: SavedState) throws {
@@ -297,7 +306,13 @@ final class MachineDisplay: Sendable {
         } else if saved.ramfb != nil {
             throw DeviceState.invalid("the display", "has a firmware framebuffer, which only the first display has")
         }
-        let drew = state.withLock { $0.gpu }?.isDrawn ?? false
+        let drew = (state.withLock { $0.gpu }?.isDrawn ?? false) || (saved.drewThisBoot ?? false)
+        let savedLastSize: (width: Int, height: Int)? =
+            if let width = saved.lastWidth, let height = saved.lastHeight, width > 0, height > 0 {
+                (width: width, height: height)
+            } else {
+                nil
+            }
         let initialDigest = saved.showsGPU ? currentRamfbDigest() : nil
         state.withLock { state in
             let time = now()
@@ -312,8 +327,9 @@ final class MachineDisplay: Sendable {
                 state.ramfbDigest = nil
                 state.sampled = nil
             }
-            // What showed at the save was reported then.
+            // What showed at the save was reported then; keep lastSize so a screen-off Linux guest stays black.
             state.drewThisBoot = drew
+            state.lastSize = savedLastSize ?? state.lastSize
             state.firmwareSince = nil
             state.reported = drew ? (saved.showsGPU ? .gpu : .firmware) : nil
         }
@@ -608,7 +624,15 @@ final class MachineDisplay: Sendable {
         case .lastFrame:
             return state.withLock { $0.lastImage }
         case .off:
-            return state.withLock { $0.lastSize }.flatMap { Self.black(width: $0.width, height: $0.height) }
+            return state.withLock { state in
+                guard let last = state.lastSize else { return nil }
+                if let cached = state.blackImage, cached.width == last.width, cached.height == last.height {
+                    return cached.image
+                }
+                guard let image = Self.black(width: last.width, height: last.height) else { return nil }
+                state.blackImage = (last.width, last.height, image)
+                return image
+            }
         case .nothing:
             return nil
         }

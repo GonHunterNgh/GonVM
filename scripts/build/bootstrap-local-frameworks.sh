@@ -147,7 +147,6 @@ VIRGL_URL=$(manifest virglrenderer source.url)
 VIRGL_SHA256=$(manifest virglrenderer source.sha256)
 VENUS_REVISION=$(manifest venus-protocol version)
 VENUS_URL=$(manifest venus-protocol source.url)
-VENUS_SHA256=$(manifest venus-protocol source.sha256)
 DXN_REVISION=$(manifest directx-native version)
 DXN_URL=$(manifest directx-native source.url)
 DXN_SHA256=$(manifest directx-native source.sha256)
@@ -176,8 +175,24 @@ subproject() {
     [ -n "$folder" ] || fail "virglrenderer $1.wrap names no directory"
     unpack "$1" "$2" "$work/source/virglrenderer/subprojects/$folder"
 }
-fetch "$VENUS_URL" "venus-protocol-$VENUS_REVISION.tar.gz" "$VENUS_SHA256"
-subproject venus-protocol "venus-protocol-$VENUS_REVISION.tar.gz"
+case "$VENUS_URL" in
+    *'/-/'*) venus_git="${VENUS_URL%%/-/*}.git" ;;
+    *) fail "venus-protocol source.url must be a GitLab tree URL containing '/-/': $VENUS_URL" ;;
+esac
+step "fetching venus-protocol $VENUS_REVISION"
+venus_archive="venus-protocol-$VENUS_REVISION.tar.gz"
+venus_clone="$work/downloads/venus-protocol-$VENUS_REVISION.git"
+rm -rf "$venus_clone"
+git init --quiet --bare "$venus_clone" || fail "git init failed for venus-protocol"
+git -C "$venus_clone" -c maintenance.auto=false fetch --quiet --depth 1 "$venus_git" "$VENUS_REVISION" ||
+    fail "$venus_git does not have commit $VENUS_REVISION"
+[ "$(git -C "$venus_clone" rev-parse FETCH_HEAD)" = "$VENUS_REVISION" ] ||
+    fail "$venus_git returned a different commit than $VENUS_REVISION"
+rm -f "$work/downloads/$venus_archive"
+git -C "$venus_clone" archive --prefix "venus-protocol-$VENUS_REVISION/" --output "$work/downloads/$venus_archive" "$VENUS_REVISION" ||
+    fail "git archive failed for venus-protocol $VENUS_REVISION"
+rm -rf "$venus_clone"
+subproject venus-protocol "$venus_archive"
 fetch "$DXN_URL" "directx-native-$DXN_REVISION.tar.gz" "$DXN_SHA256"
 subproject directx-native "directx-native-$DXN_REVISION.tar.gz"
 

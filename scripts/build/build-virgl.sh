@@ -143,10 +143,13 @@ fetch() {
 # For a host whose archives of one commit differ from one request to the next, as GitLab's do.
 archive_commit() {
     clone="$work/downloads/$3.git"
+    archive="$work/downloads/$3.tar.gz"
     rm -rf "$clone"
-    git init --quiet --bare "$clone"
+    git init --quiet --bare "$clone" || fail "git init failed for $3"
     git -C "$clone" -c maintenance.auto=false fetch --quiet --depth 1 "$1" "$2" || fail "$1 does not have commit $2"
-    git -C "$clone" archive --prefix "$3/" --output "$work/downloads/$3.tar.gz" "$2"
+    [ "$(git -C "$clone" rev-parse FETCH_HEAD)" = "$2" ] || fail "$1 returned a different commit than $2"
+    rm -f "$archive"
+    git -C "$clone" archive --prefix "$3/" --output "$archive" "$2" || fail "git archive failed for $3"
     rm -rf "$clone"
 }
 
@@ -333,8 +336,12 @@ subproject() {
 if [ -n "${VENUS_LOCAL_ARCHIVE:-}" ] && [ -f "$work/downloads/$VENUS_LOCAL_ARCHIVE" ]; then
     subproject venus-protocol "$VENUS_LOCAL_ARCHIVE"
 else
+    case "$VENUS_URL" in
+        *'/-/'*) venus_git="${VENUS_URL%%/-/*}.git" ;;
+        *) fail "venus-protocol source.url must be a GitLab tree URL containing '/-/': $VENUS_URL" ;;
+    esac
     step "fetching venus-protocol $VENUS_REVISION"
-    archive_commit "${VENUS_URL%%/-/*}.git" "$VENUS_REVISION" "venus-protocol-$VENUS_REVISION"
+    archive_commit "$venus_git" "$VENUS_REVISION" "venus-protocol-$VENUS_REVISION"
     subproject venus-protocol "venus-protocol-$VENUS_REVISION.tar.gz"
 fi
 fetch "$DXN_URL" "directx-native-$DXN_REVISION.tar.gz" "$DXN_SHA256"
