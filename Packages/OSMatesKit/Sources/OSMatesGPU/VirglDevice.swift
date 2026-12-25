@@ -514,7 +514,9 @@ final class VirglDevice {
         to header: GPURequest.Header, with reply: Data?, deliver: @escaping @Sendable (Data) -> Void
     ) -> Pending {
         let fenceFailureReply: (Data?) -> Data? = { existing in
+            // All OK response codes are below GPUResponse.unspecified; errors are at or above it.
             guard let existing, GPURequest.Header(existing).type < GPUResponse.unspecified else { return existing }
+            self.refused(header.type, GPUResponse.unspecified)
             return GPUReply.header(GPUResponse.unspecified, for: header)
         }
         let entry: Pending
