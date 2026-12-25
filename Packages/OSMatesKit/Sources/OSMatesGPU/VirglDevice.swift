@@ -623,9 +623,7 @@ final class VirglDevice {
             for (id, resource) in resources where resource.isMapped {
                 unmap(id, then: .nothing)
             }
-            let dropped = kept
-            kept.removeAll()
-            dropped.forEach(drop)
+            dropAllKept()
             // A map the host has not answered yet is unmapped once it answers.
             isResetting = hostOperations > 0
         }
@@ -946,6 +944,10 @@ final class VirglDevice {
             // Its rings' fences went with it, so their replies go now.
             for entry in ringPending where entry.ring?.ring.context == id {
                 entry.isSignaled = true
+            }
+            // A kept mapping would keep the machine from saving its memory (ADR-0248).
+            if !hasDirect3DContext {
+                dropAllKept()
             }
             flush()
             return reply(GPUResponse.noData)
@@ -1400,9 +1402,7 @@ final class VirglDevice {
     func trimMemory(aggressive: Bool = false) {
         releaseScratchBuffers()
         if aggressive, !isResetting, !kept.isEmpty {
-            let dropped = kept
-            kept.removeAll()
-            dropped.forEach(drop)
+            dropAllKept()
         }
     }
 
@@ -1505,7 +1505,7 @@ final class VirglDevice {
     // Leaves a Direct3D blob's memory where the guest saw it, as only that render server reuses a blob's memory;
     // false when the renderer cannot keep its mapping.
     private func keep(_ id: UInt32) -> Bool {
-        guard sharedMemory != nil, resources[id]?.capset == GPUProtocol.Capset.direct3D,
+        guard sharedMemory != nil, hasDirect3DContext, resources[id]?.capset == GPUProtocol.Capset.direct3D,
             let range = mapped?.range(of: id), let memory = renderer.keepMemory(ofBlob: id)
         else { return false }
         _ = mapped?.remove(resource: id)
@@ -1516,6 +1516,10 @@ final class VirglDevice {
             drop(kept.removeFirst())
         }
         return true
+    }
+
+    private var hasDirect3DContext: Bool {
+        contexts.values.contains { $0.capset == GPUProtocol.Capset.direct3D }
     }
 
     private var keptBytes: UInt64 { kept.reduce(0) { $0 + $1.length } }
@@ -1541,6 +1545,12 @@ final class VirglDevice {
         let before = hostOperations
         doomed.forEach(drop)
         return hostOperations > before
+    }
+
+    private func dropAllKept() {
+        let dropped = kept
+        kept.removeAll()
+        dropped.forEach(drop)
     }
 
     private func drop(_ entry: Kept) {

@@ -130,7 +130,8 @@ date: 2026-11-12
      with no `hv_vm_map`, and the guest's stage 2 entries for it are already there. Any other map that meets a kept
      mapping, a map of its memory at another offset, or one that would pass the mapped-bytes limit with the kept ones
      first unmaps them and waits for the host, so the guest never sees two memories at one offset or one memory at
-     two. A reset or a stop unmaps them; their memory goes only after that, as any blob's.
+     two. A reset, a stop or the end of the last Direct3D context unmaps them, and no mapping is kept without such a
+     context; their memory goes only after that, as any blob's.
    - The VM's page is Hypervisor.framework's IPA granule, fixed when the VM is made, before any driver runs. A 3D
      driver that takes no `BLOB_ALIGNMENT`, Linux's before 7.2 or the Windows 3D driver package, places and sizes
      blobs on its own 4 KiB pages, which a stage 2 of 16 KiB pages cannot map. A machine whose GPU has the region has

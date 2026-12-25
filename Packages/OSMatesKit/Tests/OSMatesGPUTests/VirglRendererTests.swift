@@ -766,7 +766,7 @@ struct VirglRendererTests {
         let fenced = try send(gpu, R.submit(1, [], fence: 1 << 40, ring: 0), ram: ram)
         #expect(R.type(of: fenced) == 0x1100 && R.fence(of: fenced) == 1 << 40)
         let ring1 = try send(gpu, R.submit(1, [], fence: (1 << 40) + 1, ring: 1), ram: ram)
-        #expect(R.type(of: ring1) == 0x1100 && R.fence(of: ring1) == (1 << 40) + 1, "vrend has ring 0 alone")
+        #expect(R.type(of: ring1) == 0x1200 && R.fence(of: ring1) == (1 << 40) + 1, "vrend has ring 0 alone")
 
         let guest = R.createBlob(3, memory: 1, flags: 1, blob: 0, size: 16384, entries: [(TestRAM.base, 16384)])
         #expect(R.type(of: try send(gpu, guest, ram: ram)) == 0x1100)
@@ -886,6 +886,9 @@ struct VirglRendererTests {
         }
         defer { gpu.stop() }
         gpu.driverReady(features: .offered)
+        let region = FakeGPUSharedMemory(size: 1 << 22)
+        region.update { $0.answersAtOnce = true }
+        gpu.attach(sharedMemory: region)
         let process = try #require(made.process)
         let ram = TestRAM()
         #expect(R.type(of: try send(gpu, R.contextCreate(1, contextInit: 4), ram: ram)) == 0x1100)

@@ -45,6 +45,8 @@ extension VirtioGPURequests {
                 + [UInt8](repeating: 0, count: 64 - name.count))
     }
 
+    static func contextDestroy(_ id: UInt32) -> GPURequest { request(header(0x0201, context: id)) }
+
     static func submit(_ context: UInt32, _ commands: [UInt32], fence: UInt64? = nil, ring: UInt8? = nil)
         -> GPURequest
     {

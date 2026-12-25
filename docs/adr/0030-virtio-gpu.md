@@ -105,3 +105,5 @@ Manager draws through the ramfb's GOP.
   EDID gives its physical size, a size past a detailed timing prefers its half, and HDR adds its CTA-861 blocks.
 - Point 3 is amended by [ADR-0252](0252-120-hz-for-each-guest-display-driver.md) (2026-12-14): a Linux display past
   a detailed timing gets the size at 120 Hz in a DisplayID 1.3 extension; Windows' bytes stay.
+- Point 4 is amended (2026-12-24): a Linux guest's screen that is off, as GNOME's is once it locks, is black at its last
+  size. Its GPU driver took the ramfb over at the start, so the ramfb has only old boot text.

@@ -250,6 +250,30 @@ import Testing
         #expect(renderer.current.violations.isEmpty && region.current.violations.isEmpty)
     }
 
+    // Windows' driver destroys its contexts before a save, and frees some blobs only after them.
+    @Test func keepsNoMappingPastTheLastDirect3DContext() {
+        let device = makeDevice()
+        renderer.update { $0.memoryOf = [3: 70, 4: 71] }
+        for context: UInt32 in [1, 2] {
+            #expect(type(device, R.contextCreate(context, contextInit: 7)) == 0x1100)
+        }
+        for id: UInt32 in [3, 4] {
+            #expect(type(device, R.createBlob(id, context: 1)) == 0x1100)
+            #expect(type(device, R.mapBlob(id, at: UInt64(id - 3) * 16384)) == nil)
+            region.answer()
+        }
+        #expect(type(device, R.unmapBlob(3)) == 0x1100)
+        #expect(type(device, R.contextDestroy(1)) == 0x1100)
+        #expect(region.current.mapped.count == 2, "another Direct3D context is left")
+        #expect(type(device, R.contextDestroy(2)) == 0x1100)
+        region.answer()
+        #expect(region.current.mapped.keys.sorted() == [16384])
+        #expect(type(device, R.unref(4)) == nil, "it waits for the unmap")
+        region.answer()
+        #expect(region.current.mapped.isEmpty && renderer.current.kept == 0)
+        #expect(renderer.current.violations.isEmpty && region.current.violations.isEmpty)
+    }
+
     // Refusal counters track per-(command, response) breakdowns while bounding distinct keys against guest spam.
     @Test func recordsRefusalBreakdownByCommandAndResponse() {
         let device = makeDevice()

@@ -11,6 +11,8 @@ use crate::protocol::RpcError;
 #[cfg(any(windows, test))]
 pub mod list;
 #[cfg(windows)]
+mod popups;
+#[cfg(windows)]
 pub mod windows;
 
 #[cfg(windows)]

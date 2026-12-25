@@ -281,10 +281,10 @@ fn raw(element: &IUIAutomationElement) -> Raw {
 }
 
 // The thread's place in the MTA, which it leaves when this drops.
-struct Apartment(PhantomData<*const ()>);
+pub(crate) struct Apartment(PhantomData<*const ()>);
 
 impl Apartment {
-    fn enter() -> windows::core::Result<Apartment> {
+    pub(crate) fn enter() -> windows::core::Result<Apartment> {
         // SAFETY: no memory requirements; Drop pairs it with CoUninitialize on this thread.
         unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.ok()?;
         Ok(Apartment(PhantomData))

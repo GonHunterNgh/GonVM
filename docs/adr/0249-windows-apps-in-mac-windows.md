@@ -79,8 +79,12 @@ date: 2026-12-09
    `Shell_SecondaryTrayWnd`). Main windows, windows owned by another (dialogs), popups, tool windows, menus and
    tooltips each become one. The Start menu, Search and the shell's other windows sit in bands of their own, which
    neither `GetTopWindow`'s chain nor `EnumWindows` reaches; the one that holds the foreground is listed first, above
-   every desktop window, so the Start menu shows while Windows has it open. A window with no frame is left out. The
-   agent lists at most 128; the worker shows the 64 nearest the top and logs the rest.
+   every desktop window, so the Start menu shows while Windows has it open. A window with no frame is left out, and so
+   is a click-through one (`WS_EX_TRANSPARENT`) that reaches from one side of the screen to the other: Windows shows
+   its snap layouts in one while a window is dragged, and the desktop is what shows through it. A XAML popup
+   (`Microsoft.UI.Content.PopupWindowSiteBridge`, `Xaml_WindowedPopupClass`) has room around its menu for a shadow it
+   draws itself, so its `frame` and `outer` are the rectangle UI Automation gives its content, or the window's while
+   that is unknown. The agent lists at most 128; the worker shows the 64 nearest the top and logs the rest.
 5. **The agent's methods** (Windows, through the resident helper; unknown fields refused):
    - `windows/watch`: params `after` (a generation) and `waitMs` up to 10,000, parked as ADR-0202 point 3 has it. It
      answers `generation`, `woke`, `display` (the GPU source's rectangle and DPI), `workArea`, `foreground` and

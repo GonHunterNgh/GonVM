@@ -572,7 +572,7 @@ final class AcceleratedVirtioGPU: VirtioPCIFunction, StatefulDevice, MachineGPU,
             guard holdsNoContextLocked else {
                 let counters = gpu.counters
                 Self.logger.notice(
-                    "The accelerated GPU is not saved: its renderer holds \(counters.contexts) contexts, \(counters.resources) resources, \(counters.mappedBytes >> 10) KiB mapped and \(counters.pendingFences) fences of the guest's"
+                    "The accelerated GPU is not saved: its renderer holds \(counters.contexts) contexts, \(counters.resources) resources, \(counters.mappedBytes >> 10) KiB mapped, \(self.hostVisible?.mapped.count ?? 0) mappings in the region and \(counters.pendingFences) fences of the guest's"
                 )
                 throw HypervisorError.snapshotFailed(AcceleratedGraphics.gpuInUse)
             }
